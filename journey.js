@@ -1,0 +1,650 @@
+/* Become Fit. No remote scripts, credentials, tracking or photo storage. */
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const on = (id,event,fn,options) => $(id).addEventListener(event,fn,options);
+const tap = (id,fn) => on(id,'click',fn);
+const visible = (id,show) => { $(id).hidden = !show };
+const write = (id,txt) => { $(id).textContent = txt };
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const film = $('movie'), sheet = $('sheet');
+const localIP = s => /^(?:127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(?:1[6-9]|2[0-9]|3[01])\.\d+\.\d+)$/.test(s);
+const sameDevice = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+const privateSite = ((localIP(location.hostname) && location.protocol === 'https:') || sameDevice) && location.pathname==='/';
+const params = new URLSearchParams(location.hash.substring(1));
+let invitation = privateSite && /^[\w-]{43}$/.test(params.get('pair') || '') ? params.get('pair') : '';
+const afterScan = Boolean(invitation && params.has('intro'));
+if (params.has('pair')) {history.replaceState(null,'',location.pathname);params.delete('pair')}
+const views = ['左转近照','右转近照','左转全身','右转全身','后侧全身','正背全身'];
+const takes = [
+ ['正脸近照','平视镜头，自然光下露出完整的头发','正脸'],
+ ['正面全身','放松站好，从头顶拍到鞋底','全身'],
+ ['侧身全身','侧身自然站立，这张可以跳过','侧身'],
+];
+const pictures = [[0,0],[1,0],[0,1]];
+const samples = [['study',0,0],['study',.5,0],['capture',1,1],['study',1,0],['study',.5,1],['study',1,1]];
+const state = {mode:'cover',paired:false,sample:false,stage:'input',files:[null,null,null],batch:null,i:0,
+  mute:false,busy:false,offline:false,seen:false,awaitingData:false,timer:0,instance:0};
+let nTimer,waiting,missing;
+const icon = (name,elem='loginIcon') => $(elem).querySelector('use').setAttribute('href','#'+name);
+function say(text) {
+ clearTimeout(nTimer);write('notice',text);visible('notice',true);
+ nTimer=setTimeout(()=>visible('notice',false),4600);
+}
+function storage(key,value) {
+ try {
+  if(value===undefined) return localStorage.getItem('bf.'+key);
+  localStorage.setItem('bf.'+key,value);
+ } catch {}
+}
+function scene(id) {
+ if(sheet.open)sheet.close();
+ for(const s of ['cover','screening','login','studio']) visible(s,id===s);
+ state.mode=id;
+ document.body.dataset.view=id;
+ visible('notice',false);
+ if(id!=='screening'){
+  clearTimeout(waiting);clearTimeout(missing);
+  film.pause();
+  $('world').classList.remove('playing');
+  $('playhead').style.transform='scaleX(0)';
+ }
+ if(id==='login')loginCopy();
+ if(id==='cover')visible('direct',reduced||!!storage('seen')||state.paired);
+ wash();
+ window.scrollTo(0,0);
+}
+function ask(title,info,button,fn,secondary='',alt=null,field=null) {
+ if(sheet.open)sheet.close();
+ write('sheetTitle',title);write('sheetInfo',info);
+ $('sheetFields').replaceChildren();
+ if(field)$('sheetFields').appendChild(field);
+ const b=$('sheetButton');
+ b.disabled=false; b.textContent=button; b.onclick=fn;
+ visible('sheetLink',!!secondary);
+ $('sheetLink').textContent=secondary;
+ $('sheetLink').onclick=alt||(()=>sheet.close());
+ sheet.showModal();
+ if(field)field.focus({preventScroll:true});
+}
+tap('closeSheet',()=>sheet.close());
+sheet.addEventListener('click',ev=>{
+ if(ev.target!==sheet)return;
+ const r=sheet.getBoundingClientRect();
+ if(ev.clientX<r.left||ev.clientY<r.top||ev.clientX>r.right||ev.clientY>r.bottom)sheet.close();
+});
+function audioState(muted) {
+ state.mute=muted;
+ film.muted=muted;
+ $('sound').setAttribute('aria-pressed',String(muted));
+ $('sound').setAttribute('aria-label',muted?'打开声音':'静音');
+ $('enter').setAttribute('aria-label',muted?'静音播放开场':'播放有声开场');
+}
+// Extend the actual lens colors beyond the portrait canvas on broad screens.
+const isWide=matchMedia('(min-aspect-ratio: 59/100)');
+const bounce=$('bounce');
+const light=bounce.getContext('2d',{alpha:false});
+let lastGlow=-1,cinemaTransform='',tracking=0;
+function wash(){
+ if(!isWide.matches||!light||document.hidden)return;
+ const atMovie=state.mode==='screening'&&film.readyState>=2&&$('world').classList.contains('playing');
+ const src=atMovie?film:$(state.mode==='studio'||state.mode==='login'?'last':'first');
+ if(!atMovie&&!src.naturalWidth)return;
+ try{
+  // Spread only the panorama at the outer edges. The center keeps its original focus.
+  const w=atMovie?src.videoWidth:src.naturalWidth,h=atMovie?src.videoHeight:src.naturalHeight;
+  const dst=bounce.width/2;
+  light.drawImage(src,0,0,Math.max(1,w*.24),h,0,0,dst,bounce.height);
+  light.drawImage(src,w*.76,0,w*.24,h,dst,0,dst,bounce.height);
+  bounce.classList.add('lit');
+ }catch{}
+}
+function followFrame(now){
+ if(state.mode!=='screening'||document.hidden||film.paused||!isWide.matches||reduced){tracking=0;return}
+ if(now-lastGlow>114){wash();lastGlow=now}
+ tracking=requestAnimationFrame(followFrame);
+}
+function adapt(){
+ wash();
+ if(!tracking&&state.mode==='screening'&&!film.paused)tracking=requestAnimationFrame(followFrame)
+}
+isWide.addEventListener?.('change',adapt);
+on('first','load',wash);
+on('last','load',wash);
+
+
+function initCinema() {
+ state.seen=!!storage('seen');
+ audioState(storage('mute')==='yes');
+ const dataSaver=navigator.connection?.saveData||['slow-2g','2g','3g'].includes(navigator.connection?.effectiveType);
+ film.preload=dataSaver||reduced||state.seen?'none':'metadata';
+ film.src=dataSaver?'assets/bloom-lite.mp4':'assets/bloom.mp4';
+ for(let i=0;i<29;i++){
+  const speck=document.createElement('i');
+  speck.style.cssText='top:'+((i*31.15+14)%100)+'%;left:'+((i*77.33+4)%100)+'%;animation-delay:-'+(i*.71)+'s;animation-duration:'+(7+(i*47)%11)+'s';
+  $('embers').append(speck);
+ }
+ scene(afterScan?'login':'cover');
+}
+let run=0;
+function enter() {
+ ++run;
+ storage('seen','yes');
+ state.seen=true;
+ scene('login');
+}
+function screeningError() {
+ if(state.mode!=='screening')return;
+ film.pause();clearTimeout(waiting);clearTimeout(missing);
+ write('playingNote','');
+ ask('影片加载中断','可以换用轻量版本，或直接进入私人空间。','播放轻量版',()=>{
+  sheet.close();film.src='assets/bloom-lite.mp4';start();
+ },'直接进入',enter);
+}
+function playNow() {
+ const ticket=++run;
+ film.muted=state.mute;
+ film.play().catch(err=>{
+  if(ticket!==run||state.mode!=='screening'||err.name==='AbortError')return;
+  if(err.name==='NotAllowedError') {
+   $('pause').setAttribute('aria-label','继续播放');
+   write('playingNote','轻触继续');return;
+  }
+  screeningError();
+ });
+}
+function start() {
+ const poster=state.mode==='cover'?'first':'last';
+ cinemaTransform=state.mode==='screening'?'':getComputedStyle($(poster)).transform;
+ for(const a of film.getAnimations())a.cancel();
+ scene('screening');clearTimeout(waiting);clearTimeout(missing);
+ write('playingNote','');
+ if(film.readyState>0)film.currentTime=0;
+ playNow();
+}
+function buffering() {
+ if(state.mode!=='screening')return;
+ clearTimeout(waiting);clearTimeout(missing);
+ waiting=setTimeout(()=>{if(!film.paused)write('playingNote','正在载入影片')},700);
+ missing=setTimeout(()=>{if(!film.paused)screeningError()},23000);
+}
+tap('cover',ev=>{if(!ev.target.closest('#direct'))start()});
+tap('direct',enter);
+tap('home',()=>scene('cover'));
+tap('skip',enter);tap('replay',start);
+tap('sound',()=>{audioState(!state.mute);storage('mute',state.mute?'yes':'no')});
+tap('pause',()=>film.paused?playNow():film.pause());
+film.addEventListener('waiting',buffering);
+film.addEventListener('ended',enter);
+film.addEventListener('playing',()=>{
+ clearTimeout(waiting);clearTimeout(missing);write('playingNote','');
+ if(state.mode!=='screening'){film.pause();return}
+ $('pause').setAttribute('aria-label','暂停影片');
+ if(!reduced&&cinemaTransform&&cinemaTransform!=='none'&&film.currentTime<1){
+  film.animate([{transform:cinemaTransform},{transform:'none'}],{duration:1400,easing:'cubic-bezier(.15,.57,.31,1)'});
+ }
+ cinemaTransform='';
+ $('world').classList.add('playing');adapt();
+});
+film.addEventListener('pause',()=>{
+ if(state.mode==='screening'&&!film.ended){
+  clearTimeout(waiting);clearTimeout(missing);write('playingNote','');
+  $('pause').setAttribute('aria-label','继续播放');
+ }
+});
+film.addEventListener('timeupdate',()=>{
+ if(film.duration&&state.mode==='screening')$('playhead').style.transform='scaleX('+Math.min(1,film.currentTime/film.duration)+')';
+});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden && state.mode==='screening')film.pause();
+ if(!document.hidden && state.paired && pending())poll(20);
+});
+function loginCopy() {
+ if(!privateSite) {
+  write('loginHint','照片只在你的手机和 Mac 之间传输');
+  write('loginText','扫码登录');icon('scan');return;
+ }
+ const waiting=state.paired&&state.batch;
+ write('loginHint',state.paired?'已连接你的 Mac · 影像最多保留 24 小时':invitation?'已识别配对码 · 照片交给你的 Mac 处理':'照片只在你的手机和 Mac 之间传输');
+ write('loginText',waiting?'继续查看':state.paired?'选择照片':invitation?'登录私人空间':'输入配对码');
+ icon(state.paired?'arr':'lock');
+}
+async function api(path,init={}) {
+ if(!privateSite)throw Error('请用配对码登录私人空间。');
+ const ctl=new AbortController();
+ const timer=setTimeout(()=>ctl.abort(),init.body instanceof FormData?90000:10000);
+ try {
+  const res=await fetch('/api/'+path,{credentials:'same-origin',redirect:'error',cache:'no-store',signal:ctl.signal,...init,headers:{'X-Become':'1',...init.headers}});
+  if(!res.headers.get('Content-Type')?.includes('application/json'))throw Error('请确认 Mac 上的私人空间已启动。');
+  const json=await res.json();
+  if(!res.ok)throw Object.assign(Error(json.error||'请稍后再试。'),{status:res.status});
+  return json;
+ } catch(err) {
+  if(err.name==='AbortError'||err.name==='TypeError')throw Error('没有连上 Mac，请检查同一 Wi-Fi 下的私人空间。');
+  throw err;
+ } finally {clearTimeout(timer)}
+}
+async function resume(){
+ if(!privateSite)return;
+ try {
+  const session=await api('session');
+  if(state.busy)return;
+  if(session.paired){state.paired=true;state.batch=session.batch;invitation=''}
+  if(state.mode==='login')loginCopy();
+  if(state.mode==='cover'&&state.paired)visible('direct',true);
+ }catch {}
+}
+function pairingInfo() {
+ ask('与 Mac 配对','在 Mac 上打开 Become Fit 私测入口。两台设备连同一个 Wi-Fi，用手机相机扫描 Mac 上的配对码。也可以在这里拍下二维码。配对码只在本机识别。','拍摄配对码',()=>{sheet.close();$('qrInput').click()},'先看示例',demo);
+}
+function pairManually(note='') {
+ invitation='';
+ const field=document.createElement('input');
+ field.type='text';field.inputMode='numeric';field.maxLength=8;
+ field.autocomplete='one-time-code';field.placeholder='0000 0000';
+ field.setAttribute('aria-label','8 位配对码');
+ field.oninput=()=>{field.value=field.value.replace(/\D/g,'').slice(0,8)};
+ const submit=()=>{
+  if(!/^\d{8}$/.test(field.value)){write('sheetInfo','请输入 8 位配对码。');field.focus();return}
+  sheet.close();link(field.value);
+ };
+ field.addEventListener('keydown',e=>{if(e.key==='Enter')submit()});
+ ask('登录私人空间',note||'输入 Mac 配对页显示的 8 位数字。请只在自己的设备上使用。','登录',submit,'取消',null,field);
+ loginCopy();
+}
+async function link(code,replace=false) {
+ if(state.busy)return;
+ state.busy=true;$('loginButton').disabled=true;
+ try {
+  const s=await api('pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(replace?{code,replace:true}:{code})});
+  state.paired=s.paired;state.batch=s.batch;invitation='';loginCopy();
+  if(state.mode==='login')openPrivate();
+ }catch(e){
+  if(state.mode!=='login')return;
+  if(e.status===409)ask('确认更换设备',e.message,'清除并重新配对',()=>{sheet.close();link(code,true)},'保留原设备');
+  else pairManually(e.message)
+ }
+ finally{state.busy=false;$('loginButton').disabled=false}
+}
+tap('loginButton',()=>{
+ if(!privateSite)return pairingInfo();
+ if(state.paired)return openPrivate();
+ if(invitation)return link(invitation);
+ pairManually();
+});
+function reader() {
+ if(window.jsQR)return Promise.resolve();
+ return new Promise((ok,fail)=>{
+  const s=document.createElement('script');
+  s.src='assets/qr-reader.js';s.onload=ok;s.onerror=fail;document.head.append(s);
+ });
+}
+function readImage(file) {
+ return new Promise((ok,fail)=>{
+  const src=URL.createObjectURL(file);
+  const img=new Image();
+  img.onload=()=>{URL.revokeObjectURL(src);ok(img)};
+  img.onerror=()=>{URL.revokeObjectURL(src);fail(new Error('无法读取照片，请换一张照片。'))};
+  img.src=src;
+ });
+}
+on('qrInput','change',async ev=>{
+ const file=ev.target.files[0];ev.target.value='';
+ if(!file)return;
+ try {
+  if(file.size>24e6)throw Error();
+  const [img]=await Promise.all([readImage(file),reader()]);
+  const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
+  const ratio=Math.min(1,1450/Math.max(img.width,img.height));
+  canvas.width=img.width*ratio;canvas.height=img.height*ratio;
+  g.drawImage(img,0,0,canvas.width,canvas.height);
+  const pic=g.getImageData(0,0,canvas.width,canvas.height);
+  const match=window.jsQR(pic.data,pic.width,pic.height,{inversionAttempts:'dontInvert'});
+  canvas.width=canvas.height=1;
+  if(!match)throw Error();
+  const u=new URL(match.data);
+  if(u.protocol!=='https:'||u.username||u.password||u.pathname!=='/'||u.search||u.port!=='8743'||!localIP(u.hostname)||u.hostname==='127.0.0.1'||!/^#pair=[\w-]{43}$/.test(u.hash))throw Error();
+  ask('连接私人空间','请确认 Mac 上的地址是 '+u.host+'。如系统提示证书未受信任，请先与 Mac 的指纹核对，无法核对时请勿上传。','前往登录',()=>{location.assign(u.href+'&intro=1')},'取消');
+ }catch{
+  ask('未识别到配对码','请用手机系统相机直接扫描你 Mac 上最新的 Become Fit 二维码。','重新拍摄',()=>{sheet.close();$('qrInput').click()},'取消');
+ }
+});
+
+
+function releaseFiles(){
+ for(const f of state.files)if(f?.src)URL.revokeObjectURL(f.src);
+ state.files=[null,null,null];
+}
+function clearPersonal(){
+ ++state.instance;clearTimeout(state.timer);
+ state.batch=null;state.offline=false;releaseFiles();
+ $('subject').replaceChildren();$('navigator').replaceChildren();
+}
+function pending(){return ['queued','running'].includes(state.batch?.status)}
+function demo(){
+ state.sample=true;state.stage='input';state.i=0;state.busy=false;
+ clearTimeout(state.timer);scene('studio');paint();
+}
+function openPrivate(){
+ state.sample=false;state.stage=state.batch?'views':'input';state.i=0;
+ state.offline=false;state.busy=false;
+ scene('studio');paint();if(state.batch)poll(10);
+}
+tap('sample',demo);
+function sprite(el,type,x,y,mini=false){
+ if(mini){
+  el.style.backgroundImage='url("assets/'+type+'.webp")';
+  el.style.backgroundSize=type==='study'?'302% 202%':'202% 202%';
+ }else{el.classList.add(type,'fit-height')}
+ el.style.backgroundPosition=x*100+'% '+y*100+'%';
+}
+function displayed() {
+ return state.sample?[0,1,2,3,4,5]:(state.batch?.images||[]);
+}
+function renderNavigation(isOutput){
+ const nav=$('navigator');
+ nav.replaceChildren();
+ nav.classList.toggle('views',isOutput);
+ const list=isOutput?views:takes;
+ const done=displayed();
+ list.forEach((entry,n)=>{
+  const btn=document.createElement('button');
+  btn.setAttribute('aria-label',isOutput?entry:entry[0]);
+  btn.setAttribute('aria-current',String(n===state.i));
+  btn.onclick=()=>moveTo(n);
+  if(isOutput){
+   const thumb=document.createElement('span');thumb.className='thumb';
+   if(state.sample)sprite(thumb,...samples[n],true);
+   else if(done.includes(n))thumb.style.backgroundImage='url("/api/image/'+n+'")';
+   else{btn.textContent='0'+(n+1);btn.disabled=true}
+   if(!btn.disabled)btn.appendChild(thumb);
+  }else{
+   btn.textContent=entry[2];
+   if(!state.sample&&state.files[n]){
+    const tick=document.createElement('span');tick.className='tick';tick.textContent=' ✓';
+    btn.append(tick);
+   }
+  }
+  nav.append(btn);
+ });
+}
+function moveTo(n) {
+ if(state.busy||n===state.i||n<0)return;
+ if(state.stage==='input'&&n>2)return;
+ if(state.stage==='views'&&!displayed().includes(n))return;
+ state.i=n;paint();
+}
+const step=d=>moveTo(state.i+d);
+tap('goLeft',()=>step(-1));tap('goRight',()=>step(1));
+let swipe=null;
+on('mat','touchstart',e=>{
+ if(e.touches.length!==1){swipe=null;return}
+ const t=e.touches[0];
+ swipe=[t.clientX,t.clientY]
+},{passive:true});
+on('mat','touchend',e=>{
+ if(!swipe||!e.changedTouches.length)return;
+ const t=e.changedTouches[0],dx=t.clientX-swipe[0],dy=t.clientY-swipe[1];
+ if(Math.abs(dx)>39&&Math.abs(dx)>Math.abs(dy)*1.3)step(dx>0?-1:1);
+ swipe=null;
+});
+document.addEventListener('keydown',e=>{
+ if(sheet.open)return;
+ if(state.mode==='studio'){
+  if(e.key==='ArrowLeft')step(-1);
+  if(e.key==='ArrowRight')step(1);
+ }
+ if(e.key==='Escape'&&state.mode==='screening')enter();
+});
+function setAction(label,fn,graphic='arr',secondary='',alt=null){
+ const a=$('action'),b=$('other');
+ a.querySelector('span').textContent=label;
+ icon(graphic,'action');a.classList.toggle('flip',graphic==='back');
+ a.disabled=!fn||state.busy;a.onclick=fn;
+ visible('other',!!secondary);b.textContent=secondary;b.disabled=!alt||state.busy;b.onclick=alt;
+}
+function showPhoto(url,caption) {
+ const photo=new Image();
+ photo.alt=caption;photo.decoding='async';photo.draggable=false;
+ photo.onerror=()=>{
+  if(!photo.isConnected)return;
+  if(state.stage==='views')reconcile('照片暂时不可用，正在重新连接。');
+  else write('label','预览不可用');
+ };
+ photo.src=url;
+ $('subject').appendChild(photo);
+}
+function paint(){
+ if(state.mode!=='studio')return;
+ const n=state.i,results=state.stage==='views',sample=state.sample;
+ const done=displayed(),waiting=results&&!sample&&!done.length;
+ const area=$('subject'),selected=state.files[n];
+ const title=waiting?'正在生成':results?views[n]:takes[n][0];
+ const spinner=state.busy||(waiting&&pending());
+ area.className='';area.style.backgroundPosition='';area.replaceChildren();
+ area.setAttribute('aria-label',title);
+ $('photoWell').classList.toggle('processing',spinner);
+ $('photoWell').querySelector('.veil').hidden=!spinner;
+ $('prevPage').disabled=state.busy;
+ $('options').disabled=state.busy;
+ $('goLeft').disabled=n===0||state.busy;
+ $('goRight').disabled=(results?!done.includes(n+1):n===2)||state.busy;
+ write('count',waiting?'0  /  6':'0'+(n+1)+(results?'  /  06':'  /  03'));
+ write('identity',sample?'示例  ·  BECOME FIT':'BECOME FIT');
+ write('photoTitle',waiting&&state.batch?.status==='error'?'生成中断':title);
+ write('batchState','');write('label','');
+ visible('replace',!sample&&!results&&!!selected&&!state.busy);
+ visible('focusLines',!results&&!state.busy);
+ renderNavigation(results);
+ if(!results){
+  const prepared=state.files[0]&&state.files[1];
+  write('photoHint',takes[n][1]);
+  if(sample||!selected){
+   sprite(area,'capture',...pictures[n]);
+   if(!sample)area.classList.add('guide');
+   write('label',sample?'':'拍摄示例');
+  }else if(selected.src)showPhoto(selected.src,title);
+  else write('label','已选 · HEIC 照片');
+  if(sample){
+   setAction('查看 6 个角度',()=>{
+    state.stage='views';state.i=0;paint()
+   },'arr','返回登录',()=>scene('login'));
+  }else if(state.busy)setAction(state.preparing?'正在读取照片':'正在传送到 Mac',null,'lock');
+  else if(prepared){
+   const extra=state.files[2]?'移除侧身照':'补一张侧身照';
+   setAction('生成 6 个角度',submit,'arr',extra,()=>{
+    if(state.files[2]){
+     if(state.files[2].src)URL.revokeObjectURL(state.files[2].src);
+     state.files[2]=null;state.i=1;paint();
+    }else{state.i=2;paint();choose()}
+   });
+  }else{
+   const missing=state.files[0]?1:0;
+   const which=!selected?n:missing;
+   setAction('选择'+takes[which][0],()=>{if(which!==n){state.i=which;paint()}choose()},'plus',
+     '照片只交给已配对的 Mac',privacy);
+  }
+ }else{
+  write('photoHint',sample?'虚构人物示例 · 滑动切换角度':waiting?'首次加载模型需要一点时间':n>=4?'AI 推测的背面细节，仅供参考':'AI 生成的视角参考，细节可能有偏差');
+  if(sample){
+   sprite(area,...samples[n]);
+   setAction('回看 3 张原图',()=>{state.stage='input';state.i=0;paint()},'back','返回登录',()=>scene('login'));
+  }else{
+   if(waiting){
+    if(state.files[0]?.src)showPhoto(state.files[0].src,'正脸近照');
+    else{area.classList.add('standby')}
+    if(state.batch?.status==='error')write('photoHint','未生成图片。可以检查 Mac 后重新开始。');
+   }else{showPhoto('/api/image/'+n,title)}
+   if(state.batch?.status==='error'){
+    write('batchState',state.batch.error||'生成中断，已完成的图片仍可保存。');
+   }else if(pending()){
+    write('batchState','已生成 '+done.length+' / 6 · 可先查看已完成的图片');
+   }
+   if(state.offline){
+    write('batchState','与 Mac 的连接已中断');
+    setAction('重新连接',()=>poll(1),'restart','查看连接说明',privacy);
+   }else if(!waiting)setAction('保存这一张',saveCurrent,'download',pending()?'停止并清除':'删除本次照片',confirmDiscard);
+   else if(state.batch?.status==='error')setAction('清除并重新选择',()=>discard(false),'restart','照片与隐私',privacy);
+   else setAction('正在生成第 1 张',null,'lock','停止并清除',confirmDiscard);
+  }
+ }
+ area.classList.remove('in');void area.offsetWidth;area.classList.add('in');
+}
+function privacy() {
+ if(state.sample){
+  ask('示例照片','这组照片由 AI 生成，人物为虚构成年人。示例用来演示视角和操作，登录后才会为你单独生成。','知道了',()=>sheet.close());return;
+ }
+ ask('照片与隐私','请选择你本人的成年近照。提交后，配对的 Mac 会在本地生成六张参考图。未拍到的部分由 AI 推测。\n\n处理结束会删除 Mac 上的输入照片，生成结果随会话到期清除，最长 24 小时。已保存到手机的副本由你管理。','知道了',()=>sheet.close(),'清除并退出登录',()=>confirmDiscard(true));
+}
+tap('options',privacy);
+function choose(){
+ if(state.busy||state.sample||state.stage!=='input'||!state.paired)return;
+ $('photoInput').click();
+}
+tap('replace',choose);
+tap('subject',()=>{
+ if(state.stage==='input'&&!state.sample)choose()
+});
+async function preparePhoto(source,heic){
+ // Work in the browser's upright orientation, strip metadata before sending.
+ const image=await readImage(source).catch(e=>{if(!heic)throw e;return null});
+ if(!image){
+  if(source.size>12*1024*1024)throw Error('这张 HEIC 无法在手机上预览，请先导出为 JPG。');
+  return {file:source.type==='image/heic'||source.type==='image/heif'?source:source.slice(0,source.size,'image/heic'),preview:false};
+ }
+ const w=image.naturalWidth,h=image.naturalHeight;
+ if(w*h>60000000||Math.min(w,h)<96||Math.max(w,h)>5*Math.min(w,h))throw Error('请选择常规画幅、6000 万像素以内的照片。');
+ const canvas=document.createElement('canvas');
+ try {
+  const scale=Math.min(1,2048/Math.max(w,h));
+  canvas.width=Math.max(1,Math.round(w*scale));
+  canvas.height=Math.max(1,Math.round(h*scale));
+  const ctx=canvas.getContext('2d',{alpha:false});
+  if(!ctx)throw Error();
+  ctx.imageSmoothingQuality='high';
+  ctx.fillStyle='#e6e6e6';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(image,0,0,canvas.width,canvas.height);
+  const file=await new Promise((ok,fail)=>canvas.toBlob(b=>b?ok(b):fail(Error()),'image/jpeg',.963));
+  if(!file.size||file.size>12*1024*1024)throw Error();
+  return {file,preview:true};
+ }catch{
+  throw Error('暂时读不了这张照片，请换一张较小的 JPG。');
+ }finally{
+  image.removeAttribute('src');
+  canvas.width=canvas.height=1;
+ }
+}
+on('photoInput','change',async ev=>{
+ const f=ev.target.files[0];ev.target.value='';
+ if(!f||state.sample||!state.paired||state.busy||state.stage!=='input')return;
+ const seq=state.instance,slot=state.i;
+ const sourceKey=JSON.stringify([f.name,f.size,f.lastModified]);
+ state.busy=true;state.preparing=true;paint();
+ try {
+  const heic=/heic|heif/i.test(f.type)||/\.(heic|heif)$/i.test(f.name);
+  if(!heic&&!/^(image\/(png|jpeg|webp))$/.test(f.type))throw Error('请选择 JPG、PNG、WebP 或 HEIC 照片。');
+  if(f.size>40*1024*1024||f.size===0)throw Error('请选择一张 40 MB 以内的照片。');
+  if(state.files.some((v,i)=>v&&slot!==i&&v.sourceKey===sourceKey))throw Error('这张已经选过了，换一个角度吧。');
+  const {file,preview}=await preparePhoto(f,heic);
+  if(seq!==state.instance||state.sample||state.mode!=='studio'||!state.paired||state.stage!=='input')return;
+  if(state.files[slot]?.src)URL.revokeObjectURL(state.files[slot].src);
+  state.files[slot]={file,sourceKey,src:preview?URL.createObjectURL(file):''};
+  state.i=!state.files[0]?0:!state.files[1]?1:slot;
+ }catch(e){say(e.message)}
+ finally{
+  state.preparing=false;state.busy=false;
+  if(seq===state.instance&&state.mode==='studio')paint();
+ }
+});
+async function submit(){
+ if(state.busy||!state.paired||state.sample||!state.files[0]||!state.files[1])return;
+ state.busy=true;paint();
+ const data=new FormData();
+ state.files.forEach((item,n)=>{
+  if(item)data.append('photos',item.file,'reference'+n+'.'+(item.file.type.split('/')[1]||'jpg').replace(/[^\w]/g,''));
+ });
+ try {
+  const {batch}=await api('batch',{method:'POST',body:data});
+  state.batch=batch;state.stage='views';state.i=0;state.offline=false;poll(350);
+ }catch(e){
+  if(e.status===401)expire();
+  else if(e.status===409||!e.status){
+   try{
+    const s=await api('batch');
+    if(s.batch){state.batch=s.batch;state.stage='views';state.i=0;poll(200)}else say(e.message)
+   }catch{say(e.message)}
+  }else say(e.message);
+ }finally{state.busy=false;paint()}
+}
+function poll(ms=1500){
+ clearTimeout(state.timer);
+ const seq=state.instance;
+ state.timer=setTimeout(async()=>{
+  if(!state.paired||state.sample||seq!==state.instance||state.mode!=='studio')return;
+  try{
+   const {batch}=await api('batch');
+   if(seq!==state.instance||state.sample||state.mode!=='studio')return;
+   if(!batch){clearPersonal();openPrivate();say('这组照片已清除。');return}
+   const changed=state.offline||!state.batch||batch.status!==state.batch.status||batch.completed!==state.batch.completed;
+   state.batch=batch;state.offline=false;
+   if(!pending())releaseFiles();
+   if(changed)paint();
+   if(pending()&&!document.hidden)poll();
+   else if(!pending())poll(30000);
+  }catch(err){
+   if(seq!==state.instance||state.sample||state.mode!=='studio')return;
+   if(err.status===401){expire();return}
+   if(!state.offline){state.offline=true;paint()}
+   if(!document.hidden)poll(5500);
+  }
+ },ms);
+}
+function reconcile(message) {
+ if(!state.paired||state.sample)return;
+ say(message);poll(500);
+}
+function expire(){
+ state.paired=false;clearPersonal();scene('login');say('登录已失效，请重新配对。');
+}
+function confirmDiscard(logout=false) {
+ if(typeof logout!=='boolean')logout=false;
+ const hasBatch=Boolean(state.batch);
+ ask(logout?'清除并退出登录':'删除本次照片',
+  hasBatch?'将停止这次生成，删除 Mac 上的照片和结果。保存到手机的副本会保留。':'将清除在这里选择的照片。手机相册里的原件会保留。',
+  logout?'清除并退出':'确认删除',()=>discard(logout),'取消');
+}
+async function discard(logout){
+ if(state.busy||state.sample)return;
+ $('sheetButton').disabled=true;state.busy=true;
+ clearTimeout(state.timer);++state.instance;
+ try {
+  if(logout||state.batch)await api(logout?'logout':'batch',{method:logout?'POST':'DELETE'});
+  clearPersonal();state.busy=false;sheet.close();
+  if(logout){state.paired=false;scene('login')}
+  else openPrivate();
+  say('已清除。');
+ }catch(e){
+  state.busy=false;
+  if(e.status===401){expire();return}
+  $('sheetButton').disabled=false;
+  if(sheet.open)write('sheetInfo','尚未确认删除。'+e.message);else say(e.message);
+  if(pending())poll();
+ }
+}
+function saveCurrent(){
+ if(state.sample||!state.paired||!displayed().includes(state.i))return;
+ const a=document.createElement('a');a.href='/api/image/'+state.i+'?download=1';a.download='Become-'+(state.i+1)+'.png';
+ document.body.append(a);a.click();a.remove();
+}
+tap('prevPage',()=>{
+ if(state.busy)return;
+ if(state.sample&&state.stage==='views'){state.stage='input';state.i=0;paint();return}
+ clearTimeout(state.timer);
+ if(!state.sample){
+  releaseFiles();$('subject').replaceChildren();$('navigator').replaceChildren();
+ }
+ scene('login');
+});
+initCinema();resume();
+})();
