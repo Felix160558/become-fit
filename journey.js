@@ -118,7 +118,7 @@ function initCinema() {
  audioState(storage('mute')==='yes');
  const dataSaver=navigator.connection?.saveData||['slow-2g','2g','3g'].includes(navigator.connection?.effectiveType);
  film.preload=dataSaver||reduced||state.seen?'none':'metadata';
- film.src=dataSaver?'assets/bloom-lite.mp4':'assets/bloom.mp4';
+ film.src=dataSaver?'assets/bloom-lite.mp4?v=3':'assets/bloom.mp4?v=3';
  for(let i=0;i<29;i++){
   const speck=document.createElement('i');
   speck.style.cssText='top:'+((i*31.15+14)%100)+'%;left:'+((i*77.33+4)%100)+'%;animation-delay:-'+(i*.71)+'s;animation-duration:'+(7+(i*47)%11)+'s';
@@ -138,7 +138,7 @@ function screeningError() {
  film.pause();clearTimeout(waiting);clearTimeout(missing);
  write('playingNote','');
  ask('影片加载中断','可以换用轻量版本，或直接进入私人空间。','播放轻量版',()=>{
-  sheet.close();film.src='assets/bloom-lite.mp4';start();
+  sheet.close();film.src='assets/bloom-lite.mp4?v=3';start();
  },'直接进入',enter);
 }
 function playNow() {
