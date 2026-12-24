@@ -1,8 +1,8 @@
 # Become Fit
 
-[遇见更好的自己](https://felix160558.github.io/become-fit/) · [观看 12 秒竖屏短片《初照》](https://felix160558.github.io/become-fit/assets/bloom.mp4?v=3)
+[遇见更好的自己](https://felix160558.github.io/become-fit/) · [观看 14.5 秒竖屏短片《初照》](https://felix160558.github.io/become-fit/assets/bloom.mp4?v=4)
 
-在手机上轻触封面。玫瑰散开，镜头沿着开花的鹿角一路后退。神鹿沿山坡奔出两步，纵身一跃。它的肩背化为山脊，金光照上雪峰，雾下露出一弯湖水。
+在手机上轻触封面。玫瑰散开，镜头沿着开花的鹿角一路后退。神鹿沿山坡奔出两步，纵身一跃。它的肩背化为山脊，山腰的雾缓缓散开。晨光照上雪峰，湖面映出细碎的金色。
 
 ## 体验
 

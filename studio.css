@@ -99,8 +99,8 @@ h1,h2{font-family:var(--serif);font-weight:400;text-wrap:balance}
 noscript{position:absolute;inset:60% 6% auto;padding:16px;background:#081927;text-align:center}noscript a{text-decoration:underline}
 @media (min-aspect-ratio: 59/100){
  .cinema{width:min(100%,calc(var(--h) * .592));left:50%;transform:translateX(-50%);mask-image:linear-gradient(90deg,transparent,#000 11%,#000 89%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 11%,#000 89%,transparent)}
- .horizon{background-image:linear-gradient(180deg,#000a17b0,#031325af),url(assets/rose.webp?v=3);background-size:cover;background-position:50% 44%;filter:blur(92px);transform:scale(1.28)}
- body[data-view="screening"] .horizon,body[data-view="login"] .horizon{background-image:linear-gradient(180deg,#03101acd,#00121ad2),url(assets/alpine.webp?v=3);opacity:.75}
+ .horizon{background-image:linear-gradient(180deg,#000a17b0,#031325af),url(assets/rose.webp?v=4);background-size:cover;background-position:50% 44%;filter:blur(92px);transform:scale(1.28)}
+ body[data-view="screening"] .horizon,body[data-view="login"] .horizon{background-image:linear-gradient(180deg,#03101acd,#00121ad2),url(assets/alpine.webp?v=4);opacity:.75}
  body[data-view="studio"] .cinema{transform:translateX(-50%) scale(1.09)}
 }
 @media(max-height:690px){
@@ -241,7 +241,7 @@ body[data-view=login] #last{transition:none}
  .mat{container-type:size}
  #photoWell{height:min(100cqh,121.5cqw);width:min(66.6666cqh,81cqw);max-height:100%}
 }
-#subject.standby{background:center / cover url(assets/rose.webp?v=3)}
+#subject.standby{background:center / cover url(assets/rose.webp?v=4)}
 #subject.guide{cursor:pointer}
 #sheetFields input{color-scheme:dark}
 #navigator.views .thumb{background-size:cover}
