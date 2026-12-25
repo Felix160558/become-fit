@@ -23,34 +23,22 @@ const takes = [
 ];
 const pictures = [[0,0],[1,0],[0,1]];
 const samples = [['study',0,0],['study',.5,0],['capture',1,1],['study',1,0],['study',.5,1],['study',1,1]];
-const state = {mode:'cover',paired:false,sample:false,stage:'input',files:[null,null,null],batch:null,i:0,
-  mute:false,busy:false,offline:false,seen:false,awaitingData:false,timer:0,instance:0};
-let nTimer,waiting,missing;
+const state = {mode:'screening',paired:false,sample:false,stage:'input',files:[null,null,null],batch:null,i:0,
+  busy:false,offline:false,timer:0,instance:0};
+let nTimer;
 const icon = (name,elem='loginIcon') => $(elem).querySelector('use').setAttribute('href','#'+name);
 function say(text) {
  clearTimeout(nTimer);write('notice',text);visible('notice',true);
  nTimer=setTimeout(()=>visible('notice',false),4600);
 }
-function storage(key,value) {
- try {
-  if(value===undefined) return localStorage.getItem('bf.'+key);
-  localStorage.setItem('bf.'+key,value);
- } catch {}
-}
 function scene(id) {
  if(sheet.open)sheet.close();
- for(const s of ['cover','screening','login','studio']) visible(s,id===s);
+ for(const s of ['screening','login','studio']) visible(s,id===s);
  state.mode=id;
  document.body.dataset.view=id;
  visible('notice',false);
- if(id!=='screening'){
-  clearTimeout(waiting);clearTimeout(missing);
-  film.pause();
-  $('world').classList.remove('playing');
-  $('playhead').style.transform='scaleX(0)';
- }
+ if(id!=='screening')stopIntro();
  if(id==='login')loginCopy();
- if(id==='cover')visible('direct',reduced||!!storage('seen')||state.paired);
  wash();
  window.scrollTo(0,0);
 }
@@ -73,21 +61,14 @@ sheet.addEventListener('click',ev=>{
  const r=sheet.getBoundingClientRect();
  if(ev.clientX<r.left||ev.clientY<r.top||ev.clientX>r.right||ev.clientY>r.bottom)sheet.close();
 });
-function audioState(muted) {
- state.mute=muted;
- film.muted=muted;
- $('sound').setAttribute('aria-pressed',String(muted));
- $('sound').setAttribute('aria-label',muted?'打开声音':'静音');
- $('enter').setAttribute('aria-label',muted?'静音播放开场':'播放有声开场');
-}
 // Extend the actual lens colors beyond the portrait canvas on broad screens.
 const isWide=matchMedia('(min-aspect-ratio: 59/100)');
 const bounce=$('bounce');
 const light=bounce.getContext('2d',{alpha:false});
-let lastGlow=-1,cinemaTransform='',tracking=0;
+let lastGlow=-1,tracking=0;
 function wash(){
  if(!isWide.matches||!light||document.hidden)return;
- const atMovie=state.mode==='screening'&&film.readyState>=2&&$('world').classList.contains('playing');
+ const atMovie=state.mode==='screening'&&film.readyState>=2&&!film.hidden;
  const src=atMovie?film:$(state.mode==='studio'||state.mode==='login'?'last':'first');
  if(!atMovie&&!src.naturalWidth)return;
  try{
@@ -112,93 +93,136 @@ isWide.addEventListener?.('change',adapt);
 on('first','load',wash);
 on('last','load',wash);
 
-
-function initCinema() {
- state.seen=!!storage('seen');
- audioState(storage('mute')==='yes');
- const dataSaver=navigator.connection?.saveData||['slow-2g','2g','3g'].includes(navigator.connection?.effectiveType);
- film.preload=dataSaver||reduced||state.seen?'none':'metadata';
- film.src=dataSaver?'assets/bloom-lite.mp4?v=4':'assets/bloom.mp4?v=4';
+// Start in the film itself. play() lets us distinguish policy denial from a bad file.
+const opening=$('screening');
+const full='assets/bloom.mp4?v=4',lite='assets/bloom-lite.mp4?v=4';
+const dataSaver=navigator.connection?.saveData||['slow-2g','2g','3g'].includes(navigator.connection?.effectiveType);
+const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+let attempt=0,deadline,asleep=document.hidden,relaunch=false,choosingQR=false;
+let lastTime=0,resumeAt=0;
+const watching=()=>state.mode==='screening'&&!asleep;
+function stopIntro(){
+ ++attempt;
+ clearTimeout(deadline);
+ film.pause();
+ // Keep the final video frame behind the login text until the matching image is ready.
+ if($('last').naturalWidth||!film.ended)film.hidden=true;
+}
+on('last','load',()=>{if(state.mode!=='screening')film.hidden=true});
+function enter(){
+ if(state.mode==='screening')scene('login');
+}
+function waitForProgress(){
+ clearTimeout(deadline);
+ lastTime=film.currentTime;
+ deadline=setTimeout(recover,10000);
+}
+function recover(){
+ if(!watching())return;
+ if(film.getAttribute('src')!==full)return enter();
+ resumeAt=film.currentTime;
+ film.src=lite;
+ playIntro(!film.muted);
+}
+on('movie','loadedmetadata',()=>{
+ if(state.mode==='screening'&&resumeAt>0&&resumeAt<film.duration)film.currentTime=resumeAt;
+ resumeAt=0;
+});
+function allowTap(enabled){
+ opening.setAttribute('aria-label',enabled?'轻触播放声音':'初照，14.5 秒有声短片');
+ if(enabled){
+  opening.setAttribute('role','button');
+  opening.tabIndex=0;
+ }else{
+  opening.removeAttribute('role');
+  opening.removeAttribute('tabindex');
+ }
+}
+async function playIntro(sound){
+ if(!watching())return;
+ const ticket=++attempt;
+ film.hidden=false;
+ film.muted=!sound;
+ allowTap(!sound);
+ waitForProgress();
+ try{
+  await film.play();
+ }catch(error){
+  if(ticket!==attempt||!watching())return;
+  if(error.name==='NotAllowedError'){
+   if(sound)return playIntro(false);
+   // If even silent playback needs a gesture, leave the rose briefly, never a modal.
+   film.hidden=true;
+   clearTimeout(deadline);
+   deadline=setTimeout(enter,3500);
+  }else if(error.name!=='AbortError')recover();
+ }
+}
+function start(){
+ if(state.busy||sheet.open)return;
+ resumeAt=0;
+ scene('screening');
+ const src=(dataSaver||film.getAttribute('src')===lite)?lite:full;
+ if(film.getAttribute('src')!==src||film.error)film.src=src;
+ else if(film.readyState)film.currentTime=0;
+ playIntro(true);
+}
+function hear(){
+ // Stay inside the trusted gesture. Never rewind, pause or reload a running film.
+ if(watching()&&(film.muted||film.paused))playIntro(true);
+}
+tap('screening',hear);
+on('screening','keydown',e=>{
+ if(e.key==='Enter'||e.key===' '){e.preventDefault();hear()}
+});
+tap('home',start);
+on('movie','playing',()=>{
+ if(!watching()){film.pause();return}
+ waitForProgress();
+ adapt();
+});
+on('movie','timeupdate',()=>{
+ if(watching()&&!film.paused&&film.currentTime>lastTime)waitForProgress();
+});
+on('movie','error',()=>{if(film.error)recover()});
+on('movie','ended',()=>{if(film.ended)enter()});
+on('movie','pause',()=>{
+ if(watching()&&film.paused&&!film.ended&&!film.error&&!film.hidden)allowTap(true);
+});
+function suspend(){
+ if(asleep)return;
+ asleep=true;
+ relaunch=installed&&!privateSite&&state.mode==='login'&&!sheet.open&&!choosingQR;
+ if(state.mode==='screening'){
+  ++attempt;
+  clearTimeout(deadline);
+  film.pause();
+ }
+}
+function wake(){
+ if(!asleep||document.hidden)return;
+ asleep=false;
+ if(relaunch&&state.mode==='login'&&!choosingQR)start();
+ else if(watching()){
+  if(film.ended)enter();
+  else if(film.error)recover();
+  else playIntro(!film.muted);
+ }
+ relaunch=false;
+ if(state.paired&&pending())poll(20);
+}
+document.addEventListener('visibilitychange',()=>document.hidden?suspend():wake());
+window.addEventListener('pagehide',suspend);
+window.addEventListener('pageshow',wake);
+function initCinema(){
  for(let i=0;i<29;i++){
   const speck=document.createElement('i');
   speck.style.cssText='top:'+((i*31.15+14)%100)+'%;left:'+((i*77.33+4)%100)+'%;animation-delay:-'+(i*.71)+'s;animation-duration:'+(7+(i*47)%11)+'s';
   $('embers').append(speck);
  }
- scene(afterScan?'login':'cover');
+ if(afterScan)enter();
+ else start();
 }
-let run=0;
-function enter() {
- ++run;
- storage('seen','yes');
- state.seen=true;
- scene('login');
-}
-function screeningError() {
- if(state.mode!=='screening')return;
- film.pause();clearTimeout(waiting);clearTimeout(missing);
- write('playingNote','');
- ask('影片加载中断','可以换用轻量版本，或直接进入私人空间。','播放轻量版',()=>{
-  sheet.close();film.src='assets/bloom-lite.mp4?v=4';start();
- },'直接进入',enter);
-}
-function playNow() {
- const ticket=++run;
- film.muted=state.mute;
- film.play().catch(err=>{
-  if(ticket!==run||state.mode!=='screening'||err.name==='AbortError')return;
-  if(err.name==='NotAllowedError') {
-   $('pause').setAttribute('aria-label','继续播放');
-   write('playingNote','轻触继续');return;
-  }
-  screeningError();
- });
-}
-function start() {
- const poster=state.mode==='cover'?'first':'last';
- cinemaTransform=state.mode==='screening'?'':getComputedStyle($(poster)).transform;
- for(const a of film.getAnimations())a.cancel();
- scene('screening');clearTimeout(waiting);clearTimeout(missing);
- write('playingNote','');
- if(film.readyState>0)film.currentTime=0;
- playNow();
-}
-function buffering() {
- if(state.mode!=='screening')return;
- clearTimeout(waiting);clearTimeout(missing);
- waiting=setTimeout(()=>{if(!film.paused)write('playingNote','正在载入影片')},700);
- missing=setTimeout(()=>{if(!film.paused)screeningError()},23000);
-}
-tap('cover',ev=>{if(!ev.target.closest('#direct'))start()});
-tap('direct',enter);
-tap('home',()=>scene('cover'));
-tap('skip',enter);tap('replay',start);
-tap('sound',()=>{audioState(!state.mute);storage('mute',state.mute?'yes':'no')});
-tap('pause',()=>film.paused?playNow():film.pause());
-film.addEventListener('waiting',buffering);
-film.addEventListener('ended',enter);
-film.addEventListener('playing',()=>{
- clearTimeout(waiting);clearTimeout(missing);write('playingNote','');
- if(state.mode!=='screening'){film.pause();return}
- $('pause').setAttribute('aria-label','暂停影片');
- if(!reduced&&cinemaTransform&&cinemaTransform!=='none'&&film.currentTime<1){
-  film.animate([{transform:cinemaTransform},{transform:'none'}],{duration:1400,easing:'cubic-bezier(.15,.57,.31,1)'});
- }
- cinemaTransform='';
- $('world').classList.add('playing');adapt();
-});
-film.addEventListener('pause',()=>{
- if(state.mode==='screening'&&!film.ended){
-  clearTimeout(waiting);clearTimeout(missing);write('playingNote','');
-  $('pause').setAttribute('aria-label','继续播放');
- }
-});
-film.addEventListener('timeupdate',()=>{
- if(film.duration&&state.mode==='screening')$('playhead').style.transform='scaleX('+Math.min(1,film.currentTime/film.duration)+')';
-});
-document.addEventListener('visibilitychange',()=>{
- if(document.hidden && state.mode==='screening')film.pause();
- if(!document.hidden && state.paired && pending())poll(20);
-});
 function loginCopy() {
  if(!privateSite) {
   write('loginHint','照片只在你的手机和 Mac 之间传输');
@@ -231,11 +255,15 @@ async function resume(){
   if(state.busy)return;
   if(session.paired){state.paired=true;state.batch=session.batch;invitation=''}
   if(state.mode==='login')loginCopy();
-  if(state.mode==='cover'&&state.paired)visible('direct',true);
  }catch {}
 }
+function chooseQR(){
+ sheet.close();
+ choosingQR=true;
+ $('qrInput').click();
+}
 function pairingInfo() {
- ask('与 Mac 配对','在 Mac 上打开 Become Fit 私测入口。两台设备连同一个 Wi-Fi，用手机相机扫描 Mac 上的配对码。也可以在这里拍下二维码。配对码只在本机识别。','拍摄配对码',()=>{sheet.close();$('qrInput').click()},'先看示例',demo);
+ ask('与 Mac 配对','在 Mac 上打开 Become Fit 私测入口。两台设备连同一个 Wi-Fi，用手机相机扫描 Mac 上的配对码。也可以在这里拍下二维码。配对码只在本机识别。','拍摄配对码',chooseQR,'先看示例',demo);
 }
 function pairManually(note='') {
  invitation='';
@@ -288,7 +316,9 @@ function readImage(file) {
   img.src=src;
  });
 }
+on('qrInput','cancel',()=>{choosingQR=false});
 on('qrInput','change',async ev=>{
+ choosingQR=false;
  const file=ev.target.files[0];ev.target.value='';
  if(!file)return;
  try {
@@ -306,7 +336,7 @@ on('qrInput','change',async ev=>{
   if(u.protocol!=='https:'||u.username||u.password||u.pathname!=='/'||u.search||u.port!=='8743'||!localIP(u.hostname)||u.hostname==='127.0.0.1'||!/^#pair=[\w-]{43}$/.test(u.hash))throw Error();
   ask('连接私人空间','请确认 Mac 上的地址是 '+u.host+'。如系统提示证书未受信任，请先与 Mac 的指纹核对，无法核对时请勿上传。','前往登录',()=>{location.assign(u.href+'&intro=1')},'取消');
  }catch{
-  ask('未识别到配对码','请用手机系统相机直接扫描你 Mac 上最新的 Become Fit 二维码。','重新拍摄',()=>{sheet.close();$('qrInput').click()},'取消');
+  ask('未识别到配对码','请用手机系统相机直接扫描你 Mac 上最新的 Become Fit 二维码。','重新拍摄',chooseQR,'取消');
  }
 });
 
