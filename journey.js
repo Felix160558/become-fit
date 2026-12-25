@@ -7,7 +7,7 @@ const tap = (id,fn) => on(id,'click',fn);
 const visible = (id,show) => { $(id).hidden = !show };
 const write = (id,txt) => { $(id).textContent = txt };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const film = $('movie'), sheet = $('sheet');
+const film = $('movie'), sheet = $('sheet'), retreat = $('retreat'), valley = $('valley');
 const localIP = s => /^(?:127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(?:1[6-9]|2[0-9]|3[01])\.\d+\.\d+)$/.test(s);
 const sameDevice = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
 const privateSite = ((localIP(location.hostname) && location.protocol === 'https:') || sameDevice) && location.pathname==='/';
@@ -33,12 +33,19 @@ function say(text) {
 }
 function scene(id) {
  if(sheet.open)sheet.close();
- for(const s of ['screening','login','studio']) visible(s,id===s);
+ for(const s of ['screening','login','picker','studio']) visible(s,id===s);
+ if(id!=='picker'){
+  visible('valley',false);valley.classList.remove('show');
+  document.body.classList.remove('still-arrival');
+ }
  state.mode=id;
  document.body.dataset.view=id;
  visible('notice',false);
  if(id!=='screening')stopIntro();
- if(id==='login')loginCopy();
+ if(id==='login'){
+  loginCopy();
+  prepareRetreat();
+ }
  wash();
  window.scrollTo(0,0);
 }
@@ -68,8 +75,9 @@ const light=bounce.getContext('2d',{alpha:false});
 let lastGlow=-1,tracking=0;
 function wash(){
  if(!isWide.matches||!light||document.hidden)return;
- const atMovie=state.mode==='screening'&&film.readyState>=2&&!film.hidden;
- const src=atMovie?film:$(state.mode==='studio'||state.mode==='login'?'last':'first');
+ const moving=state.mode==='pulling'&&!retreat.hidden&&retreat.readyState>=2;
+ const atMovie=moving||state.mode==='screening'&&film.readyState>=2&&!film.hidden;
+ const src=moving?retreat:atMovie?film:$(state.mode==='picker'?'far':state.mode==='screening'?'first':'last');
  if(!atMovie&&!src.naturalWidth)return;
  try{
   // Spread only the panorama at the outer edges. The center keeps its original focus.
@@ -92,6 +100,7 @@ function adapt(){
 isWide.addEventListener?.('change',adapt);
 on('first','load',wash);
 on('last','load',wash);
+on('far','load',wash);
 
 // Start in the film itself. play() lets us distinguish policy denial from a bad file.
 const opening=$('screening');
@@ -195,7 +204,7 @@ async function playIntro(sound){
  }
 }
 function start(){
- if(state.busy||sheet.open)return;
+ if(state.busy||sheet.open||state.mode==='pulling')return;
  resumeAt=0;
  scene('screening');
  const src=film.getAttribute('src')===fallback?fallback:preferred;
@@ -223,6 +232,7 @@ on('movie','timeupdate',()=>{
  if(film.getAttribute('src')!==compact||film.buffered.length&&film.buffered.end(0)>=film.duration-.1){
   if(film.currentTime>1.2)prepareLogin();
   if(film.currentTime>2.5)enableCache();
+  if(watching()&&!$('far').src&&film.currentTime>5&&film.buffered.length&&film.buffered.end(0)>=film.duration-.1)prepareRetreat();
  }
  if(watching()&&!film.paused&&film.currentTime>lastTime)waitForProgress();
 });
@@ -239,6 +249,9 @@ function suspend(){
  if(asleep)return;
  asleep=true;
  relaunch=installed&&!privateSite&&state.mode==='login'&&!sheet.open&&!choosingQR;
+ if(state.mode==='pulling'){
+  clearTimeout(pullTimeout);retreat.pause();
+ }
  if(state.mode==='screening'){
   ++attempt;
   clearTimeout(deadline);
@@ -248,6 +261,7 @@ function suspend(){
 function wake(){
  if(!asleep||document.hidden)return;
  asleep=false;
+ if(state.mode==='pulling')playRetreat();
  if(relaunch&&state.mode==='login'&&!choosingQR)start();
  else if(watching()){
   if(film.ended)enter();
@@ -332,8 +346,9 @@ async function link(code,replace=false) {
  state.busy=true;$('loginButton').disabled=true;
  try {
   const s=await api('pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(replace?{code,replace:true}:{code})});
-  state.paired=s.paired;state.batch=s.batch;invitation='';loginCopy();
-  if(state.mode==='login')openPrivate();
+  if(!s.paired)throw Error('请重新配对。');
+  state.paired=true;state.batch=s.batch;invitation='';
+  if(state.mode==='login')enterPrivate();
  }catch(e){
   if(state.mode!=='login')return;
   if(e.status===409)ask('确认更换设备',e.message,'清除并重新配对',()=>{sheet.close();link(code,true)},'保留原设备');
@@ -342,8 +357,9 @@ async function link(code,replace=false) {
  finally{state.busy=false;$('loginButton').disabled=false}
 }
 tap('loginButton',()=>{
+ if(state.mode!=='login'||state.busy)return;
  if(!privateSite)return pairingInfo();
- if(state.paired)return openPrivate();
+ if(state.paired)return enterPrivate();
  if(invitation)return link(invitation);
  pairManually();
 });
@@ -398,9 +414,108 @@ function clearPersonal(){
  $('subject').replaceChildren();$('navigator').replaceChildren();
 }
 function pending(){return ['queued','running'].includes(state.batch?.status)}
-function demo(){
- state.sample=true;state.stage='input';state.i=0;state.busy=false;
- clearTimeout(state.timer);scene('studio');paint();
+// The public demonstration and the authenticated hand-off share one camera.
+// A complete, same-origin clip avoids a second buffered pause during the move.
+let pullReady, pullTimeout, frameID, pullID=0;
+const tinyPull='assets/retreat-lite.mp4?v=11';
+async function loadPull(src){
+ const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),12000);
+ try{
+  const response=await fetch(src,{signal:abort.signal,redirect:'error',credentials:'omit'});
+  if(response.status!==200)throw Error();
+  const clip=await response.blob();
+  if(clip.type.split(';')[0]!=='video/mp4'||!clip.size)throw Error();
+  return URL.createObjectURL(clip);
+ }finally{clearTimeout(timer)}
+}
+function prepareRetreat(requested=false){
+ if(!$('far').src)$('far').src='assets/horizon.webp?v=11';
+ if(reduced||(dataSaver&&!requested))return;
+ if(!pullReady){
+  const light=dataSaver||preferred===compact||film.getAttribute('src')===compact;
+  const source=light?loadPull(tinyPull):loadPull('assets/retreat.mp4?v=11').catch(()=>loadPull(tinyPull));
+  pullReady=source.then(url=>{
+   retreat.preload='auto';retreat.src=url;
+   return true;
+  }).catch(()=>{pullReady=null;return false});
+ }
+ return pullReady;
+}
+function pullBeat(){
+ if(state.mode!=='pulling'||asleep)return;
+ const t=retreat.currentTime;
+ const ease=n=>{const u=Math.max(0,Math.min(n,1));return u*u*(3-2*u)};
+ document.body.style.setProperty('--depart',1-ease((t-.083)/.55));
+ if(t>=4.85){
+  $('picker').style.setProperty('--arrive',ease((t-4.85)/.867));
+  visible('picker',true);
+ }
+ if(isWide.matches&&performance.now()-lastGlow>114){wash();lastGlow=performance.now()}
+ frameID=requestAnimationFrame(pullBeat);
+}
+function finishRetreat(){
+ if(state.mode!=='pulling')return;
+ ++pullID;clearTimeout(pullTimeout);cancelAnimationFrame(frameID);
+ const complete=retreat.ended||retreat.currentTime>5.6;
+ retreat.pause();
+ document.body.classList.remove('pulling');
+ document.body.classList.toggle('still-arrival',!complete);
+ document.body.style.removeProperty('--depart');
+ $('picker').style.removeProperty('--arrive');
+ $('picker').inert=$('login').inert=$('home').inert=false;
+ valley.classList.add('show');
+ if(!complete)retreat.hidden=true;
+ if($('far').naturalWidth)retreat.classList.add('settled');
+ scene('picker');
+}
+on('far','load',()=>{if(state.mode==='picker')retreat.classList.add('settled')});
+on('retreat','ended',()=>{if(retreat.ended)finishRetreat()});
+on('retreat','error',()=>{if(retreat.error)finishRetreat()});
+on('retreat','timeupdate',()=>{
+ if(state.mode!=='pulling'||asleep||retreat.paused)return;
+ clearTimeout(pullTimeout);pullTimeout=setTimeout(finishRetreat,1800);
+});
+async function playRetreat(){
+ const ticket=++pullID;
+ if(reduced||(retreat.ended&&!retreat.hidden))return finishRetreat();
+ clearTimeout(pullTimeout);pullTimeout=setTimeout(finishRetreat,dataSaver?5500:2700);
+ const ok=await prepareRetreat(true);
+ if(ticket!==pullID||asleep)return;
+ if(!ok||retreat.error)return finishRetreat();
+ if(retreat.hidden){
+  retreat.hidden=false;retreat.muted=true;
+  if(retreat.currentTime)retreat.currentTime=0;
+ }
+ try{
+  await retreat.play();
+  if(ticket!==pullID||asleep)return;
+  valley.classList.add('show');
+  cancelAnimationFrame(frameID);pullBeat();
+ }catch{if(ticket===pullID&&!asleep)finishRetreat()}
+}
+function beginRetreat(sample){
+ if(state.mode!=='login'||(sample?state.busy:!state.paired))return;
+ if(sheet.open)sheet.close();
+ clearTimeout(state.timer);
+ state.sample=sample;state.stage='input';state.i=0;
+ state.mode='pulling';
+ write('pickPhotos',sample?'查看示例照片':'选择照片');
+ document.body.classList.add('pulling');
+ $('picker').inert=$('login').inert=$('home').inert=true;
+ visible('notice',false);visible('valley',true);
+ retreat.hidden=true;retreat.classList.remove('settled');
+ if(!asleep)playRetreat();
+}
+tap('pickBack',()=>{if(!state.busy)scene('login')});
+tap('pickPhotos',()=>{
+ if(state.mode!=='picker'||state.busy)return;
+ if(state.sample){scene('studio');paint()}
+ else if(state.paired)$('firstPhotos').click();
+});
+function demo(){beginRetreat(true)}
+function enterPrivate(){
+ if(state.batch)return openPrivate();
+ beginRetreat(false);
 }
 function openPrivate(){
  state.sample=false;state.stage=state.batch?'views':'input';state.i=0;
@@ -612,21 +727,53 @@ async function preparePhoto(source,heic){
   canvas.width=canvas.height=1;
  }
 }
+async function makeReference(f,others){
+ const sourceKey=JSON.stringify([f.name,f.size,f.lastModified]);
+ const heic=/heic|heif/i.test(f.type)||/\.(heic|heif)$/i.test(f.name);
+ if(!heic&&!/^(image\/(png|jpeg|webp))$/.test(f.type))throw Error('请选择 JPG、PNG、WebP 或 HEIC 照片。');
+ if(f.size>40*1024*1024||f.size===0)throw Error('请选择一张 40 MB 以内的照片。');
+ if(others.some(item=>item?.sourceKey===sourceKey))throw Error('这张已经选过了，换一个角度吧。');
+ const {file,preview}=await preparePhoto(f,heic);
+ return {file,sourceKey,src:preview?URL.createObjectURL(file):''};
+}
+// Keep gallery selection local until the existing review screen's explicit submit.
+on('firstPhotos','change',async ev=>{
+ const files=Array.from(ev.target.files);ev.target.value='';
+ if(!files.length||state.mode!=='picker'||state.sample||!state.paired||state.busy)return;
+ if(files.length>3)return say('先选正脸，再选全身。最多可加一张侧身照。');
+ const seq=state.instance,prepared=[];
+ state.busy=true;
+ $('picker').setAttribute('aria-busy','true');
+ write('pickPhotos','正在读取照片');
+ try{
+  for(const file of files)prepared.push(await makeReference(file,prepared));
+  if(seq!==state.instance||state.mode!=='picker'||!state.paired)return;
+  releaseFiles();
+  prepared.forEach((item,i)=>{state.files[i]=item});
+  prepared.length=0;
+  state.i=files.length===1?1:0;
+  scene('studio');
+ }catch(e){say(e.message)}
+ finally{
+  for(const item of prepared)if(item.src)URL.revokeObjectURL(item.src);
+  $('picker').removeAttribute('aria-busy');
+  write('pickPhotos','选择照片');
+  state.busy=false;paint();
+ }
+});
 on('photoInput','change',async ev=>{
  const f=ev.target.files[0];ev.target.value='';
  if(!f||state.sample||!state.paired||state.busy||state.stage!=='input')return;
  const seq=state.instance,slot=state.i;
- const sourceKey=JSON.stringify([f.name,f.size,f.lastModified]);
  state.busy=true;state.preparing=true;paint();
  try {
-  const heic=/heic|heif/i.test(f.type)||/\.(heic|heif)$/i.test(f.name);
-  if(!heic&&!/^(image\/(png|jpeg|webp))$/.test(f.type))throw Error('请选择 JPG、PNG、WebP 或 HEIC 照片。');
-  if(f.size>40*1024*1024||f.size===0)throw Error('请选择一张 40 MB 以内的照片。');
-  if(state.files.some((v,i)=>v&&slot!==i&&v.sourceKey===sourceKey))throw Error('这张已经选过了，换一个角度吧。');
-  const {file,preview}=await preparePhoto(f,heic);
-  if(seq!==state.instance||state.sample||state.mode!=='studio'||!state.paired||state.stage!=='input')return;
+  const photo=await makeReference(f,state.files.filter((_,i)=>i!==slot));
+  if(seq!==state.instance||state.sample||state.mode!=='studio'||!state.paired||state.stage!=='input'){
+   if(photo.src)URL.revokeObjectURL(photo.src);
+   return;
+  }
   if(state.files[slot]?.src)URL.revokeObjectURL(state.files[slot].src);
-  state.files[slot]={file,sourceKey,src:preview?URL.createObjectURL(file):''};
+  state.files[slot]=photo;
   state.i=!state.files[0]?0:!state.files[1]?1:slot;
  }catch(e){say(e.message)}
  finally{

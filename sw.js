@@ -1,12 +1,12 @@
-/* Only the public Become Fit intro. Bump the release when the shell changes. */
+/* Only the public Become Fit shell and scenery. Bump the release when the shell changes. */
 'use strict';
 const base=self.registration.scope;
 const url=path=>new URL(path,base).href;
 const prefix='become-fit:/become-fit/:';
-const release=prefix+'7';
-const page=url('?v=7');
-const entries=new Set(['','index.html','?v=4','?v=5','?v=6','?v=7'].map(url));
-const shell=['journey.js?v=7','studio.css?v=6'].map(url);
+const release=prefix+'11';
+const page=url('?v=11');
+const entries=new Set(['','index.html','?v=4','?v=5','?v=6','?v=7','?v=11'].map(url));
+const shell=['journey.js?v=11','studio.css?v=11'].map(url);
 const scenery=['assets/alpine.webp?v=4','assets/roman.woff2','assets/song.woff2',
  'assets/signet.svg','assets/icon.png'].map(url);
 const assets=new Set([...shell,...scenery]);
@@ -15,12 +15,19 @@ const films=new Map([
  [phone,5502355],[compact,1614323],
  [url('assets/bloom-lite.mp4?v=4'),4309526],
 ]);
+// These files are never prefetched at install or by an opening-film message.
+const transition=new Map([
+ [url('assets/retreat.mp4?v=11'),['video/mp4',1935054]],
+ [url('assets/retreat-lite.mp4?v=11'),['video/mp4',613910]],
+ [url('assets/horizon.webp?v=11'),['image/webp',46780]],
+]);
 const openCache=()=>caches.open(release);
 
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  if(new URL(base).pathname!=='/become-fit/')throw Error('Unexpected scope');
  const response=await fetch(page,{cache:'no-cache'});
- if(response.status!==200||response.redirected||!(await response.clone().text()).includes('src="journey.js?v=7"')){
+ const html=await response.clone().text();
+ if(response.status!==200||response.redirected||!html.includes('src="journey.js?v=11"')||!html.includes('href="studio.css?v=11"')){
   throw Error('Release not ready');
  }
  const cache=await openCache();
@@ -31,13 +38,15 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  const names=await caches.keys();
  // Preserve unchanged, verified public files already saved by the previous release.
- if(names.includes(prefix+'6')){
+ const previous=[prefix+'7',prefix+'6'].find(name=>names.includes(name));
+ if(previous){
   try{
-   const before=await caches.open(prefix+'6'),current=await openCache();
-   for(const src of [phone,...scenery]){
+   const before=await caches.open(previous),current=await openCache();
+   for(const src of [...films.keys(),...scenery]){
     const saved=await before.match(src);
-    if(!saved||saved.status!==200)continue;
-    if(src===phone&&Number(saved.headers.get('Content-Length'))!==films.get(phone))continue;
+    if(!saved||saved.status!==200||saved.redirected||saved.headers.has('Content-Range'))continue;
+    if(films.has(src)&&(Number(saved.headers.get('Content-Length'))!==films.get(src)||
+       saved.headers.get('Content-Type')?.split(';')[0]!=='video/mp4'))continue;
     await current.put(src,saved);
    }
   }catch{}
@@ -95,11 +104,33 @@ async function read(request,key){
  const range=request.headers.get('Range');
  return range?partial(hit,range):hit;
 }
+async function storeTransition(key,response){
+ const [mime,size]=transition.get(key);
+ if(response.status!==200||response.redirected||response.headers.has('Content-Range')||
+    response.headers.get('Content-Type')?.split(';')[0]!==mime)return;
+ const data=await response.blob();
+ if(data.size!==size)return;
+ const headers=mime==='video/mp4'?videoHeaders(size):{'Content-Type':mime,'Content-Length':String(size)};
+ const cache=await openCache();
+ await cache.put(key,new Response(data,{headers}));
+}
 self.addEventListener('fetch',event=>{
  const req=event.request;
  if(req.method!=='GET')return;
  const key=req.mode==='navigate'&&entries.has(req.url)?page:req.url;
- if(key!==page&&!assets.has(key)&&!films.has(key))return;
- if(req.headers.has('Range')&&!films.has(key))return;
- event.respondWith(read(req,key).catch(()=>null).then(hit=>hit||fetch(req)));
+ const scenic=transition.has(key);
+ if(!scenic&&key!==page&&!assets.has(key)&&!films.has(key))return;
+ const ranged=req.headers.has('Range');
+ if(ranged&&!films.has(key)&&transition.get(key)?.[0]!=='video/mp4')return;
+ // Return the original stream immediately. Persist a copy of the same request
+ // in the background, so a cold start never downloads the transition twice.
+ let savingScene;
+ const result=read(req,key).catch(()=>null).then(async hit=>{
+  if(hit)return hit;
+  const response=await fetch(req);
+  if(scenic&&!ranged)savingScene=storeTransition(key,response.clone()).catch(()=>{});
+  return response;
+ });
+ event.respondWith(result);
+ if(scenic&&!ranged)event.waitUntil(result.then(()=>savingScene).catch(()=>{}));
 });

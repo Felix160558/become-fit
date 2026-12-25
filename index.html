@@ -14,7 +14,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/signet.svg">
   <link rel="apple-touch-icon" href="assets/icon.png">
   <title>Become Fit · 遇见更好的自己</title>
-  <script defer fetchpriority="high" src="journey.js?v=7"></script>
+  <script defer fetchpriority="high" src="journey.js?v=11"></script>
   <!-- The first frame travels with this document. Keep the rest off the critical path. -->
   <style>
     html,body{margin:0;background:#050e17}
@@ -25,7 +25,7 @@
     @media(min-aspect-ratio:59/100){.cinema{width:51.6vh;width:51.6dvh;left:50%;transform:translateX(-50%)}}
     @media(max-aspect-ratio:9/20){.plate,#movie{object-fit:contain}}
   </style>
-  <link id="design" rel="stylesheet" media="print" href="studio.css?v=6" fetchpriority="low">
+  <link id="design" rel="stylesheet" media="print" href="studio.css?v=11" fetchpriority="low">
 </head>
 <body data-view="screening">
 <svg aria-hidden="true" width="0" height="0" class="defs" xmlns="http://www.w3.org/2000/svg">
@@ -57,6 +57,10 @@
   <img id="last" class="plate" data-src="assets/alpine.webp?v=4" alt="" decoding="async" fetchpriority="low">
  </div>
  <div class="shade" aria-hidden="true"></div>
+ <div id="valley" class="cinema" aria-hidden="true" hidden>
+  <img id="far" class="plate" alt="" decoding="async">
+  <video id="retreat" class="plate" muted playsinline webkit-playsinline preload="none" disablepictureinpicture disableremoteplayback tabindex="-1" hidden></video>
+ </div>
  <div id="embers" aria-hidden="true"></div>
  <header class="nav">
   <button class="mark" id="home" aria-label="Become Fit，重播开场"><svg><use href="#emblem"/></svg><span>BECOME FIT</span></button>
@@ -69,6 +73,11 @@
    <button id="loginButton" class="primary"><svg id="loginIcon"><use href="#scan"/></svg><span id="loginText">扫码登录</span></button>
    <button id="sample" class="text">先看示例 <svg><use href="#arr"/></svg></button>
   </div>
+ </section>
+ <section id="picker" class="scene" hidden aria-labelledby="pickTitle">
+  <button id="pickBack" aria-label="返回登录"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button>
+  <h1 id="pickTitle">一张正脸，一张全身</h1>
+  <button id="pickPhotos" class="primary">选择照片</button>
  </section>
  <section id="studio" class="subpage" hidden aria-label="照片与视角">
   <div class="panel">
@@ -110,6 +119,7 @@
  </dialog>
  <div id="notice" hidden role="status"></div>
  <input id="photoInput" type="file" accept="image/jpeg,image/png,image/heic,image/heif,image/webp" hidden>
+ <input id="firstPhotos" type="file" accept="image/jpeg,image/png,image/heic,image/heif,image/webp" multiple hidden>
  <input id="qrInput" type="file" accept="image/*" hidden>
  <noscript>需要开启 JavaScript 才能播放影片。<a href="assets/bloom.mp4?v=4">直接观看《初照》</a></noscript>
 </main>

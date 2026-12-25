@@ -59,6 +59,35 @@ h1,h2{font-family:var(--serif);font-weight:400;text-wrap:balance}
 .text{height:45px;padding:0 6px;color:#edd5b1;font-size:14px;letter-spacing:.12em}
 .text svg{width:19px;height:19px}
 .arrival .text{margin-top:12px}
+/* The pullback is already graded. Keep the type separate and tappable at every screen size. */
+#valley{
+ opacity:0;transition:opacity .24s ease;
+ background:linear-gradient(#07182e,#506681 34%,#d3a792 48%,#838997 52%,#102339 73%,#020b17);
+}
+#valley .plate{object-fit:cover}
+#valley.show{opacity:1}
+#retreat{transition:opacity .16s linear}
+#retreat.settled{opacity:0}
+body[data-view="picker"] #last{opacity:1}
+body[data-view="picker"] #embers,body.pulling #embers{opacity:0}
+body.pulling #login,body.pulling .nav{opacity:var(--depart,1);pointer-events:none}
+body.pulling .nav>*{pointer-events:none}
+#picker{position:absolute;inset:0;opacity:var(--arrive,1);color:#fff6e7}
+#picker[aria-busy="true"] #pickPhotos{opacity:.65}
+#pickBack{position:absolute;top:max(calc(var(--safe-t) + 4px),calc(4.81 * var(--unit)));left:max(11px,env(safe-area-inset-left));width:46px;height:46px;display:grid;place-items:center}
+#pickBack svg{width:21px;height:21px;stroke-width:1.5}
+#pickTitle,#pickPhotos{position:absolute;inset-inline:0;margin:auto}
+#pickTitle{bottom:max(calc(23.94 * var(--unit)),calc(118px + var(--safe-b)));font:400 clamp(21px,min(6.49vw,3.16vh),30px)/1.46 "Songti SC",STSong,"Noto Serif CJK SC",serif;letter-spacing:.08em;text-indent:.08em}
+#pickPhotos{bottom:max(calc(12.44 * var(--unit)),calc(20px + var(--safe-b)));width:min(80%,360px);letter-spacing:.115em;text-indent:.115em;box-shadow:none}
+@media(max-height:540px) and (orientation:landscape){
+ #pickTitle,#pickPhotos{left:56%;right:3%;width:41%}
+ #pickTitle{bottom:54%}
+ #pickPhotos{bottom:26%}
+}
+@media(prefers-reduced-motion:no-preference){
+ body.still-arrival #picker{animation:fade .46s both}
+ body.still-arrival #valley{transition-duration:.6s}
+}
 noscript{position:absolute;inset:60% 6% auto;padding:16px;background:#081927;text-align:center}noscript a{text-decoration:underline}
 @media (min-aspect-ratio: 59/100){
  .cinema{width:min(100%,calc(var(--h) * .592));left:50%;transform:translateX(-50%);mask-image:linear-gradient(90deg,transparent,#000 11%,#000 89%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 11%,#000 89%,transparent)}
