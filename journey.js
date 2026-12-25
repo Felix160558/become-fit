@@ -96,10 +96,20 @@ on('last','load',wash);
 // Start in the film itself. play() lets us distinguish policy denial from a bad file.
 const opening=$('screening');
 const full='assets/bloom.mp4?v=4',phone='assets/bloom-phone.mp4?v=6',lite='assets/bloom-lite.mp4?v=4';
+const compact='assets/bloom-compact.mp4?v=7';
 const dataSaver=navigator.connection?.saveData||['slow-2g','2g','3g'].includes(navigator.connection?.effectiveType);
 const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const mobile=installed||matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 760px)').matches;
-const preferred=dataSaver?lite:mobile?phone:full;
+// No separate speed test. Use delivered bytes only, excluding DNS, TLS and TTFB.
+function slowStart(){
+ const doc=performance.getEntriesByType('navigation')[0];
+ const script=performance.getEntriesByName(document.currentScript?.src||'')[0];
+ if(!doc?.transferSize||!script?.transferSize||!doc.encodedBodySize||!script.encodedBodySize)return false;
+ const ms=doc.responseEnd-doc.responseStart+script.responseEnd-script.responseStart;
+ return ms>100&&(doc.encodedBodySize+script.encodedBodySize)*8<1800*ms;
+}
+const fallback=mobile?compact:lite;
+const preferred=(dataSaver||(mobile&&slowStart()))?fallback:mobile?phone:full;
 const publicSite=!privateSite&&location.pathname==='/become-fit/'&&
  (location.hostname==='felix160558.github.io'||sameDevice);
 let cacheReady;
@@ -140,13 +150,14 @@ function enter(){
 function waitForProgress(){
  clearTimeout(deadline);
  lastTime=film.currentTime;
- deadline=setTimeout(recover,10000);
+ const timeout=film.getAttribute('src')===phone?(lastTime>0?5000:3400):10000;
+ deadline=setTimeout(recover,timeout);
 }
 function recover(){
  if(!watching())return;
- if(film.getAttribute('src')===lite)return enter();
+ if(film.getAttribute('src')===fallback)return enter();
  resumeAt=film.currentTime;
- film.src=lite;
+ film.src=fallback;
  playIntro(!film.muted);
 }
 on('movie','loadedmetadata',()=>{
@@ -187,7 +198,7 @@ function start(){
  if(state.busy||sheet.open)return;
  resumeAt=0;
  scene('screening');
- const src=film.getAttribute('src')===lite?lite:preferred;
+ const src=film.getAttribute('src')===fallback?fallback:preferred;
  if(film.getAttribute('src')!==src||film.error)film.src=src;
  else if(film.readyState)film.currentTime=0;
  playIntro(true);
@@ -207,8 +218,12 @@ on('movie','playing',()=>{
  adapt();
 });
 on('movie','timeupdate',()=>{
- if(film.currentTime>1.2)prepareLogin();
- if(film.currentTime>2.5)enableCache();
+ // Give a constrained connection to the movie until the last frames arrive.
+ // stopIntro also prepares the background if the user leaves the film early.
+ if(film.getAttribute('src')!==compact||film.buffered.length&&film.buffered.end(0)>=film.duration-.1){
+  if(film.currentTime>1.2)prepareLogin();
+  if(film.currentTime>2.5)enableCache();
+ }
  if(watching()&&!film.paused&&film.currentTime>lastTime)waitForProgress();
 });
 on('movie','error',()=>{if(film.error)recover()});
