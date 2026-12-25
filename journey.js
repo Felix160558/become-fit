@@ -95,13 +95,38 @@ on('last','load',wash);
 
 // Start in the film itself. play() lets us distinguish policy denial from a bad file.
 const opening=$('screening');
-const full='assets/bloom.mp4?v=4',lite='assets/bloom-lite.mp4?v=4';
+const full='assets/bloom.mp4?v=4',phone='assets/bloom-phone.mp4?v=6',lite='assets/bloom-lite.mp4?v=4';
 const dataSaver=navigator.connection?.saveData||['slow-2g','2g','3g'].includes(navigator.connection?.effectiveType);
 const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const mobile=installed||matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 760px)').matches;
+const preferred=dataSaver?lite:mobile?phone:full;
+const publicSite=!privateSite&&location.pathname==='/become-fit/'&&
+ (location.hostname==='felix160558.github.io'||sameDevice);
+let cacheReady;
+function enableCache(){
+ if(cacheReady||!publicSite||!('serviceWorker' in navigator))return;
+ cacheReady=navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'})
+  .then(()=>navigator.serviceWorker.ready).catch(()=>null);
+}
+function rememberOpening(){
+ enableCache();
+ const src=film.currentSrc;
+ cacheReady?.then(registration=>registration?.active?.postMessage({
+  film:!dataSaver&&mobile?src:null
+ }));
+}
 let attempt=0,deadline,asleep=document.hidden,relaunch=false,choosingQR=false;
 let lastTime=0,resumeAt=0;
 const watching=()=>state.mode==='screening'&&!asleep;
+function prepareLogin(){
+ const last=$('last');
+ if(last.src)return;
+ last.src=last.dataset.src;
+ document.fonts?.load('400 28px Silk').catch(()=>{});
+ document.fonts?.load('500 16px Cormorant').catch(()=>{});
+}
 function stopIntro(){
+ prepareLogin();
  ++attempt;
  clearTimeout(deadline);
  film.pause();
@@ -119,7 +144,7 @@ function waitForProgress(){
 }
 function recover(){
  if(!watching())return;
- if(film.getAttribute('src')!==full)return enter();
+ if(film.getAttribute('src')===lite)return enter();
  resumeAt=film.currentTime;
  film.src=lite;
  playIntro(!film.muted);
@@ -162,7 +187,7 @@ function start(){
  if(state.busy||sheet.open)return;
  resumeAt=0;
  scene('screening');
- const src=(dataSaver||film.getAttribute('src')===lite)?lite:full;
+ const src=film.getAttribute('src')===lite?lite:preferred;
  if(film.getAttribute('src')!==src||film.error)film.src=src;
  else if(film.readyState)film.currentTime=0;
  playIntro(true);
@@ -182,10 +207,16 @@ on('movie','playing',()=>{
  adapt();
 });
 on('movie','timeupdate',()=>{
+ if(film.currentTime>1.2)prepareLogin();
+ if(film.currentTime>2.5)enableCache();
  if(watching()&&!film.paused&&film.currentTime>lastTime)waitForProgress();
 });
 on('movie','error',()=>{if(film.error)recover()});
-on('movie','ended',()=>{if(film.ended)enter()});
+on('movie','ended',()=>{
+ if(!film.ended)return;
+ enter();
+ rememberOpening();
+});
 on('movie','pause',()=>{
  if(watching()&&film.paused&&!film.ended&&!film.error&&!film.hidden)allowTap(true);
 });
@@ -215,13 +246,14 @@ document.addEventListener('visibilitychange',()=>document.hidden?suspend():wake(
 window.addEventListener('pagehide',suspend);
 window.addEventListener('pageshow',wake);
 function initCinema(){
+ if(!afterScan)start();
+ $('design').media='all';
+ if(afterScan)enter();
  for(let i=0;i<29;i++){
   const speck=document.createElement('i');
   speck.style.cssText='top:'+((i*31.15+14)%100)+'%;left:'+((i*77.33+4)%100)+'%;animation-delay:-'+(i*.71)+'s;animation-duration:'+(7+(i*47)%11)+'s';
   $('embers').append(speck);
  }
- if(afterScan)enter();
- else start();
 }
 function loginCopy() {
  if(!privateSite) {
