@@ -3,10 +3,10 @@
 const base=self.registration.scope;
 const url=path=>new URL(path,base).href;
 const prefix='become-fit:/become-fit/:';
-const release=prefix+'20';
-const page=url('?v=20');
-const entries=new Set(['','index.html','?v=4','?v=5','?v=6','?v=7','?v=11','?v=17','?v=18','?v=19','?v=20','?try=20'].map(url));
-const shell=['journey.js?v=20','invite.js?v=20','studio.css?v=20','assets/aydew-512.png?v=19','apple-touch-icon.png','manifest.webmanifest?v=19'].map(url);
+const release=prefix+'20.1';
+const page=url('?v=20.1');
+const entries=new Set(['','index.html','?v=4','?v=5','?v=6','?v=7','?v=11','?v=17','?v=18','?v=19','?v=20','?v=20.1','?try=20'].map(url));
+const shell=['journey.js?v=20.1','invite.js?v=20','studio.css?v=20','assets/aydew-512.png?v=19','apple-touch-icon.png','manifest.webmanifest?v=19'].map(url);
 const scenery=['assets/alpine.webp?v=4','assets/roman.woff2','assets/song.woff2',
  'assets/signet.svg?v=19','assets/icon.png?v=19'].map(url);
 const extras=['assets/capture.webp','assets/study.webp'].map(url);
@@ -32,7 +32,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
  if(new URL(base).pathname!=='/become-fit/')throw Error('Unexpected scope');
  const response=await fetch(page,{cache:'no-cache'});
  const html=await response.clone().text();
- if(response.status!==200||response.redirected||!html.includes('src="journey.js?v=20"')||
+ if(response.status!==200||response.redirected||!html.includes('src="journey.js?v=20.1"')||
     !html.includes('href="studio.css?v=20"')||!html.includes('src="invite.js?v=20"'))throw Error('Release not ready');
  const cache=await openCache();
  await cache.addAll(shell.map(src=>new Request(src,{cache:'force-cache'})));
@@ -41,11 +41,12 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  const names=await caches.keys();
- const previous=['19','18','17','11','7','6'].map(v=>prefix+v).find(name=>names.includes(name));
+ const previous=['20','19','18','17','11','7','6'].map(v=>prefix+v).find(name=>names.includes(name));
  if(previous){
   try{
    const before=await caches.open(previous),current=await openCache();
-   for(const src of [...media.keys(),...scenery,...extras,...dayFiles.filter(src=>!src.includes('?v=20'))]){
+   const sameDaily=previous===prefix+'20'?[daily,...dayFiles]:dayFiles.filter(src=>!src.includes('?v=20'));
+   for(const src of [...media.keys(),...scenery,...extras,...sameDaily]){
     const saved=await before.match(src);
     if(!saved||saved.status!==200||saved.redirected||saved.headers.has('Content-Range'))continue;
     const expected=media.get(src);

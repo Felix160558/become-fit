@@ -155,7 +155,7 @@ const fallback=mobile?compact:lite;
 const preferred=(dataSaver||(mobile&&slowStart()))?fallback:mobile?phone:full;
 const publicSite=!privateSite&&location.pathname==='/become-fit/'&&
  (location.hostname==='felix160558.github.io'||sameDevice);
-const filmCache='become-fit:/become-fit/:20';
+const filmCache='become-fit:/become-fit/:20.1';
 const sizes=new Map([[phone,5502355],[compact,1614323]]);
 let worker,storage,cacheReady,queuedExtras=false;
 if(publicSite){
@@ -528,7 +528,11 @@ function prepareRetreat(requested=false){
  if(reduced||(dataSaver&&!requested))return;
  if(!pullReady){
   const light=dataSaver||cut===compact;
-  const source=light?loadPull(tinyPull):loadPull('assets/retreat.mp4?v=11').catch(()=>loadPull(tinyPull));
+  const source=light?loadPull(tinyPull):loadPull('assets/retreat.mp4?v=11').catch(error=>{
+   // Navigating away can cancel a preload. Do not start a second request on a hidden page.
+   if(asleep||document.hidden)throw error;
+   return loadPull(tinyPull);
+  });
   pullReady=source.then(url=>{
    retreat.preload='auto';retreat.src=url;
    return true;
