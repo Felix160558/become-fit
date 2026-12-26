@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'sha256-CAx6nQVPUizlvU0RdJdfULfAGO3HXX8N71gXK89NctI=' 'sha256-X4yzX/oCMvb6XoNse7ODjFitpXaemmTFRM4rvxxxal4=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-nFfvQj41zv7zwu8PkMRgHTNW8XM0o1bfKJqSu3aZo8U='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'sha256-CAx6nQVPUizlvU0RdJdfULfAGO3HXX8N71gXK89NctI=' 'sha256-X4yzX/oCMvb6XoNse7ODjFitpXaemmTFRM4rvxxxal4=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-9LYriQNJhgl/kWYsj/nYeXWRNS8SpWQ7SFTAey2fnqU='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
 <meta name="theme-color" content="#e0ebf6">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="AYDEW 私人">
 <title>AYDEW · 私人日常</title>
-<meta name="aydew-private-release" content="3.2">
+<meta name="aydew-private-release" content="3.3">
 <script>'use strict';
 const pocketEntry=(()=>{
   let initial=location.hash;
@@ -53,11 +53,11 @@ const pocketEntry=(()=>{
   return {initial:()=>{const code=initial;initial='';return code},decode};
 })();
 </script>
-<link rel="preload" href="./song.woff2?edition=3.1" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./song.woff2?edition=3.3" as="font" type="font/woff2" crossorigin>
 <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="../assets/aydew-180.png">
-<style>@font-face{font-family:"AYDEW Song";src:url("./song.woff2?edition=3.1") format("woff2");font-weight:400 650;font-display:swap;font-style:normal}
+<style>@font-face{font-family:"AYDEW Song";src:url("./song.woff2?edition=3.3") format("woff2");font-weight:400 650;font-display:swap;font-style:normal}
 :root{--song:"AYDEW Song","Songti SC",STSong,"SimSun","Noto Serif CJK SC",serif;--paper:#fdfbf8;--ink:#142f43;--text:#273e4b;--muted:#546978;--gold:#97591d;--rule:#3149601b;--sun:#d3934f;--ridge:url("../assets/alpine.webp");--nature:url("../daily/art/morning.webp");--ease:cubic-bezier(.17,.74,.21,1);--pad:clamp(18px,6.4vw,34px);--safe:max(9px,env(safe-area-inset-top));--floor:max(17px,env(safe-area-inset-bottom));color:var(--text);font:450 16px/1.6 var(--song);background:#e9eff1;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%;color-scheme:light}
 *,*:before,*:after{box-sizing:border-box;font-family:var(--song);-webkit-tap-highlight-color:transparent}
 body,h1,h2,h3,p,figure,ul{margin:0}button,input,select,textarea,option{border:0;border-radius:0;outline-offset:3px;padding:0;margin:0;background:none;color:inherit;text-align:inherit;font:inherit;font-family:var(--song);appearance:none;-webkit-appearance:none}
@@ -235,11 +235,15 @@ input::-webkit-date-and-time-value{text-align:left}input::-webkit-datetime-edit{
 .apic,.previewpair img{width:100%;aspect-ratio:3/4;border-radius:60px 60px 16px 16px;overflow:hidden;display:grid;place-items:center;background:linear-gradient(152deg,#e0eaf0,#f0f0eb 66%,#fbeddb);box-shadow:inset 0 0 0 1px #3254720b}
 .apic svg{width:23px;height:23px;stroke-width:1.3;color:#547181}
 .apic img,.previewpair img{width:100%;height:100%;object-fit:cover;object-position:center 30%}
+.apic{position:relative}.apic img{display:block;position:absolute;inset:0}
+.apic img.pairStart,#pendingPair figure:first-child img{object-position:50% 84%}
 .triptych .center .apic{background:linear-gradient(152deg,#fcf2de,#f9e3c6 68%,#f3d9b5);outline:1px solid #dbb17a;outline-offset:3px}
 .center .apic svg{width:29px;height:29px;color:#8c531d}.atile b{margin-top:10px}.atile small{font-size:12px;letter-spacing:.035em;color:var(--muted)}
 .alink,.pactions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 19px}
 .alink .subtle,.photobox .subtle{font-size:14px;color:var(--tone);min-height:44px;letter-spacing:.04em}
-.alink:empty{display:none}
+.alink:empty,.receive:empty{display:none}
+.receive{text-align:center}
+.receive .subtle{color:var(--tone);letter-spacing:.05em;min-height:44px;font-size:14px;padding:0 10px}
 .album-note{display:inline-flex;align-items:center;min-height:44px;color:var(--tone);font-size:14px;letter-spacing:.04em}
 #album .quiet,.photobox .quiet{margin:5px auto 0;font-size:13px;line-height:1.65;text-align:center}
 .albumhistory{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:18px}.albumhistory .atile{letter-spacing:.01em;font-size:12px}
@@ -1081,7 +1085,7 @@ async function restoreOnOpen(el,g,db,snapshot){
   }
  }catch(e){
   if(!view())return;
-  if(e.message==='stale'||!stillCurrent()){
+  if(e.message==='cancel'||e.message==='stale'||!stillCurrent()){
    controls.innerHTML=saved;
    if(explain)explain.hidden=false;
    return;
@@ -1159,6 +1163,121 @@ async function unlock(scanned){
 await unlock(pocketEntry.initial());
 const forgetTransfer=()=>{handoff.discard();try{localStorage.setItem(restoreKey,'off')}catch{}};
 const privacyHint='初始资料来自私人码。添加到主屏幕时，手机可在 30 分钟内接收一次加密的初始资料。两个入口的后续记录分别保存在各自浏览器，清空浏览器会删除本机记录。旧版首次打开「我的资料」时，会尝试将同一入口仍有效的两张内测影像加密保存到空相册。';
+
+// A signed photo pair from the owner's computer. No profile data, keys,
+// history, body measurements or ratings travel in the package.
+const pairPublic='MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEgDJUaweRlg9utXHrq_uj9v4iX2yEJEwHbuBhsPgdoXLU9BQ5WHUjltC5LFfuy8uvN8GfFs8FQ9ivvA_BN1sZ5g';
+const pairLimit=3800000;
+let currentPacket=null,waitingPair=null;
+function resetPacket(){currentPacket=null;waitingPair=null;packetSnapshot=null}
+function pairView(g){return albumLive(g)&&s.p.adult==='yes'&&!backgroundShot&&canStore&&!broken}
+async function checkPacket(text){
+ if(typeof text!=='string'||text.length>pairLimit)throw Error('format');
+ text=text.trim();
+ const parts=text.split('.');
+ if(parts.length!==4||parts[0]!=='AYDEW1'||parts[3].length!==86||parts.slice(1).some(x=>!/^[a-zA-Z0-9_-]+$/.test(x)))throw Error('format');
+ const decode=x=>Uint8Array.from(atob(x.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+ const data=new TextEncoder().encode(text.slice(0,text.lastIndexOf('.')));
+ const pub=await crypto.subtle.importKey('spki',decode(pairPublic),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+ if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},pub,decode(parts[3]),data))throw Error('signature');
+ const source=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),x=>x.toString(16).padStart(2,'0')).join('');
+ const entries=await Promise.all(['start','ideal'].map(async(id,i)=>{
+  const bytes=decode(parts[i+1]);
+  if(bytes.length<100||bytes.length>1300000||bytes[0]!==255||bytes[1]!==216||bytes.at(-2)!==255||bytes.at(-1)!==217)throw Error('format');
+  const blob=new Blob([bytes],{type:'image/jpeg'}),u=URL.createObjectURL(blob),img=new Image();
+  try{
+   img.src=u;await img.decode();
+   if(img.naturalWidth<96||img.naturalHeight<96||img.naturalWidth*img.naturalHeight>6000000)throw Error('format');
+  }finally{URL.revokeObjectURL(u)}
+  return {id,blob,meta:{package:source,at:Date.now()}};
+ }));
+ return {entries,source};
+}
+const matchesPacket=(rows,p)=>rows[0]?.meta?.package===p.source&&rows[2]?.meta?.package===p.source;
+function packetButtons(){
+ if(isMac)return '';
+ return minor('pastePair','粘贴私人影像');
+}
+async function receivePacket(packet,g,snapshot){
+ if(!pairView(g)||act!=='profile')throw Error('cancel');
+ const album=await getAlbum(), {ids,rev}=snapshot;
+ const rows=await Promise.all(roleKeys().map(id=>ids.includes(id)?album.read(id):null));
+ if(!pairView(g)||act!=='profile')return;
+ if((await album.list()).rev!==rev)throw Error('stale');
+ if(!pairView(g)||act!=='profile')return;
+ if(matchesPacket(rows,packet)){msg('两张照片已经在这里了');return}
+ if(rows[0]||rows[2]){
+  stack.push('profile');act='accepting';
+  show('替换这组照片？','<div id="pendingPair" class="previewpair"></div>'+quiet('只更新起点和理想照。今天的照片和打卡记录保留。')+primary('acceptPair','确认替换')+minor('back','保留原照'));
+  waitingPair={entries:packet.entries,rev};
+  $('pendingPair').innerHTML=packet.entries.map(x=>'<figure><img alt="'+photoLabel(x.id)+'" src="'+photoURL(x.blob)+'"><figcaption>'+photoLabel(x.id)+'</figcaption></figure>').join('');
+  return;
+ }
+ await savePacket(packet.entries,g,rev);
+}
+async function savePacket(entries,g,rev){
+ const ok=()=>pairView(g)&&['profile','accepting'].includes(act)&&localStorage.getItem(storage)===raw;
+ if(!ok())return;
+ await (await getAlbum()).put(entries,rev,ok);
+ if(!isMac)try{localStorage.setItem(restoreKey,'off')}catch{}
+ if(pairView(g)){stack=[];open('profile',false)}
+}
+function offerLocalFile(g,text){
+ if(!pairView(g)||act!=='profile')return;
+ const el=$('album').querySelector('.receive');
+ if(el)el.innerHTML=quiet(text)+minor('pastePair','重新粘贴')+minor('pairFile','从文件接收');
+}
+function choosePacket(onFile){
+ const f=document.createElement('input');f.type='file';f.hidden=true;
+ f.addEventListener('change',()=>{const file=f.files?.[0];if(file)onFile(file)},{once:true});f.click();
+}
+async function usePacket(a,el){
+ const g=albumEpoch;
+ if(!pairView(g)){if(backgroundShot)msg('等本次分析完成后再试');return}
+ if(a==='acceptPair'){
+  if(!waitingPair||act!=='accepting')return;
+  el.disabled=true;
+  try{await savePacket(waitingPair.entries,g,waitingPair.rev)}
+  catch(e){if(pairView(g)){el.disabled=false;msg(photoIssue(e))}}
+  return;
+ }
+ if(act!=='profile')return;
+ if(a==='copyPair'){
+  if(!isMac||!currentPacket)return;
+  try{await navigator.clipboard.writeText(currentPacket.text);if(pairView(g))msg('已复制，请在手机「我的资料」粘贴。')}
+  catch{if(pairView(g))msg('复制未完成，可使用私人影像文件。')}
+  return;
+ }
+ const snapshot=packetSnapshot;
+ if(!snapshot)return;
+ if(cancelBridge)cancelBridge();
+ async function handle(supply){
+  el.disabled=true;
+  try{
+   const content=await supply();
+   if(!pairView(g))return;
+   const packet=await checkPacket(content);
+   if(pairView(g))await receivePacket(packet,g,snapshot);
+  }catch(e){
+   if(!pairView(g))return;
+   if(e.message==='stale'||e.name==='QuotaExceededError')return msg(photoIssue(e));
+   offerLocalFile(g,'请先在电脑上复制私人影像，或选择影像文件。');
+  }finally{if(el.isConnected)el.disabled=false}
+ }
+ if(a==='pairFile')return choosePacket(f=>handle(()=>{if(f.size>pairLimit)throw Error('format');return f.text()}));
+ if(a==='pastePair'&&!isMac)return handle(()=>navigator.clipboard.readText());
+ if(a==='localPair'&&isMac&&currentPacket)return handle(()=>currentPacket.text);
+}
+let packetSnapshot=null;
+function packetMount(el,g,snapshot,rows){
+ packetSnapshot=snapshot;
+ if(!isMac){
+  const bar=el.querySelector('.receive');
+  if(bar)bar.innerHTML=packetButtons();
+  return;
+ }
+ return loadLocalPair(el,g,snapshot,rows);
+}
 
 function today(){return s.p.wake&&s.p.bed?A.wakeDay(s.p):A.key(new Date())}
 let stamp=today(),view=()=>A.shift(stamp,offset),day=()=>A.getDay(s,view()),list=()=>schedule(view());
@@ -1892,6 +2011,7 @@ let localAlbum,albumEpoch=0,albumLinks=[],card=null,cancelBridge=null,analysis=n
 const getAlbum=()=>localAlbum??=window.openAydewAlbum(storage).catch(e=>{localAlbum=null;throw e});
 function disposeAlbum(){
  albumEpoch++;card=null;chosen=null;
+ if(!isDaily)resetPacket();
  cancelBridge?.();cancelBridge=null;
  if(analysis&&!analysis.job?.away){analysis.cancel();analysis=null}
  albumLinks.forEach(u=>URL.revokeObjectURL(u));albumLinks=[];
@@ -1912,8 +2032,8 @@ async function eraseAlbum(){
 const albumPanel=()=>s.p.adult!=='yes'?'':'<section id="album" aria-label="我的影像" aria-live="polite"><div class="albumwait">正在打开影像</div></section>';
 function photoTile(id,row){
  const label=photoLabel(id),m=row?.meta;
- const pic=row?'<img alt="'+esc(label)+'" src="'+photoURL(row.blob)+'">':svg(id===stamp?'camera':'plus');
- return button('portrait:'+id,'<span class="apic">'+pic+'</span><b>'+esc(label)+'</b><small>'+esc(backgroundShot?.input.id===id?'分析中':row?scoreTitle(m):id===stamp?'拍一张':'添加')+'</small>','atile'+(id===stamp?' center':'')+(row?' filled':''));
+ const pic=row?'<img '+(id==='start'&&m?.package?'class="pairStart" ':'')+'alt="'+esc(label)+'" src="'+photoURL(row.blob)+'">':svg(id===stamp?'camera':'plus');
+ return button('portrait:'+id,'<span class="apic">'+pic+'</span><b>'+esc(label)+'</b><small>'+esc(backgroundShot?.input.id===id?'分析中':row?(m?.package&&!m.rows?(id==='start'?'原片':'造型预览'):scoreTitle(m)):id===stamp?'拍一张':'添加')+'</small>','atile'+(id===stamp?' center':'')+(row?' filled':''));
 }
 async function mountAlbum(){
  const el=$('album');if(!el)return;
@@ -1925,12 +2045,14 @@ async function mountAlbum(){
   if((await db.list()).rev!==rev){if(albumLive(gen))return mountAlbum();return}
   if(!albumLive(gen))return;
   const n=ids.filter(t=>/^\d{4}-/.test(t)).length;
-  const pull=!isMac&&(localStorage.getItem('aydew-beta-v1')==='active'||!rows[0]||!rows[2]);
+  const pull=!isMac&&(localStorage.getItem('aydew-beta-v1')==='active'||(isDaily&&(!rows[0]||!rows[2])));
   el.innerHTML='<div class="triptych">'+keys.map((k,i)=>photoTile(k,rows[i])).join('')+'</div>'+
    '<div class="alink">'+(pull?minor('pull',rows[2]?'更新内测影像':'取回内测影像'):'')+
    (n?minor('roll','每日留影 · '+n):'')+'</div>'+
+   (isDaily?'':'<div class="receive"></div>')+
    (!n?quiet('每天一张，正对镜头拍到腰部。'):'');
-  if(!isDaily&&!isMac)await restoreOnOpen(el,gen,db,snapshot);
+  if(!isDaily)await packetMount(el,gen,snapshot,rows);
+  if(!isDaily&&!isMac&&albumLive(gen))await restoreOnOpen(el,gen,db,snapshot);
  }catch(e){if(albumLive(gen))el.innerHTML=quiet(photoIssue(e))}
 }
 function flowZone(){return $('photoInside')}
@@ -1991,6 +2113,7 @@ function detailPhoto(){
    (id!=='ideal'?(item?minor('photoCam','重新拍摄','camera'):primary('photoCam',add,'camera')):'')+
    (id==='ideal'&&!item?primary('photoPick',add):minor('photoPick',item?'从相册更换':'从相册选择')):'');
  flowZone().innerHTML='<div class="photobox">'+pic+result+(!item?quiet(caption):'')+
+  (meta.package&&!data?quiet(id==='ideal'?'造型预览 · 仅作参考':'原始正面照'):'')+
   (backgroundShot?.input.id===id?quiet('正在本机分析，请保留此页面。'):item&&!data&&!meta.source?primary('analyzeSaved','分析这张照片')+modelNote():'')+
   '<div class="pactions">'+picker+'</div>'+
   (!item&&id!==stamp&&!isMac?minor('pull','取回内测影像'):'')+
@@ -2193,6 +2316,7 @@ async function photoMutation(a,g,el){
  }catch(e){if(albumLive(g)){el.disabled=false;msg(photoIssue(e))}}
 }
 function photoAction(a,v,el){
+ if(!isDaily&&['pastePair','copyPair','localPair','pairFile','acceptPair'].includes(a)){usePacket(a,el);return true}
  switch(a){
   case 'leaveScore':leaveAnalyzing();return true;
   case 'photoCam':case 'photoPick':pickPhoto(a==='photoCam');return true;
@@ -2207,11 +2331,11 @@ addEventListener('storage',e=>{
  if(backgroundShot&&(e.key==='aydew-album-change'||e.key===null))endBackground();
  if(!dialog.open)return;
  if(e.key==='aydew-album-change'||e.key==='aydew-receipt-change'||e.key===null){
-  if(act==='profile')open('profile',false);
+  if(act==='profile'||act==='accepting'){stack=[];open('profile',false)}
   else if(/^(pull|portrait|portraitErase|roll)(:|$)/.test(act)){stack=[];open('profile',false);msg('影像有更新，已重新打开。')}
  }
 });
-addEventListener('pageshow',e=>{if(e.persisted&&dialog.open&&/^(profile|pull|portrait|portraitErase|roll)(:|$)/.test(act)){stack=[];open('profile',false)}});
+addEventListener('pageshow',e=>{if(e.persisted&&dialog.open&&/^(profile|accepting|pull|portrait|portraitErase|roll)(:|$)/.test(act)){stack=[];open('profile',false)}});
 
 
 let endTimer=0,finishFrame=0,fountain=null;
