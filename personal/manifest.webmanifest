@@ -2,7 +2,7 @@
   "name": "AYDEW · 私人日常",
   "short_name": "AYDEW 私人",
   "id": "./",
-  "start_url": "./?edition=3",
+  "start_url": "./?edition=3.1",
   "scope": "./",
   "lang": "zh-CN",
   "display": "standalone",

@@ -3,15 +3,15 @@
 const base=self.registration.scope;
 const url=path=>new URL(path,base).href;
 const prefix='become-fit:/become-fit/:';
-const release=prefix+'27';
+const release=prefix+'27.1';
 const page=url('?v=27');
 const entries=new Set(['','index.html','?v=4','?v=5','?v=6','?v=7','?v=11','?v=17','?v=18','?v=19','?v=20','?v=20.1','?v=21','?v=22','?v=23','?v=25','?v=26','?v=27','?try=20'].map(url));
 const shell=['look27/worker.js','journey.js?v=27','invite.js?v=20','studio.css?v=27','assets/aydew-512.png?v=19','assets/wordmark.svg?v=22','assets/wordmark-day.svg?v=22','apple-touch-icon.png','manifest.webmanifest?v=19'].map(url);
 const scenery=['assets/alpine.webp?v=4','assets/roman.woff2','assets/rose.webp?v=4',
  'assets/signet.svg?v=19','assets/icon.png?v=19'].map(url);
 const extras=['assets/capture.webp','assets/study.webp'].map(url);
-const daily=url('daily/?v=27');
-const dailyEntries=new Set(['','index.html','?v=14','?v=17','?v=18','?v=19','?v=20','?v=21','?v=22','?v=23','?v=25','?v=26','?v=27'].map(path=>url('daily/'+path)));
+const daily=url('daily/?v=27.1');
+const dailyEntries=new Set(['','index.html','?v=14','?v=17','?v=18','?v=19','?v=20','?v=21','?v=22','?v=23','?v=25','?v=26','?v=27','?v=27.1'].map(path=>url('daily/'+path)));
 const classic=url('daily/classic.html?v=27');
 const dailyAssets=new Map([[url('assets/alpine.webp'),url('assets/alpine.webp?v=4')],
  [url('assets/wordmark-day.svg'),url('assets/wordmark-day.svg?v=22')]]);
@@ -32,7 +32,7 @@ const transition=new Map([
 const media=new Map([...transition,...Array.from(films,([link,size])=>[link,['video/mp4',size]])]);
 const openCache=()=>caches.open(release);
 
-const priorReleases=['26','25','23','22','21','20.1','20','19','18','17','11','7','6'].map(v=>prefix+v);
+const priorReleases=['27','26','25','23','22','21','20.1','20','19','18','17','11','7','6'].map(v=>prefix+v);
 async function keepDownloads(cache){
  const names=await caches.keys();
  const previous=priorReleases.find(name=>names.includes(name));
@@ -63,7 +63,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await openCache();
  const [current,calendar]=await Promise.all([daily,classic].map(src=>fetch(src,{cache:'no-cache',redirect:'error',credentials:'omit'})));
  if(current.status!==200||calendar.status!==200||
-    !(await current.clone().text()).includes('name="aydew-release" content="27"')||
+    !(await current.clone().text()).includes('leaveScore')||
     !(await calendar.clone().text()).includes('goal.js?v=27'))throw Error('Daily release not ready');
  await keepDownloads(cache).catch(()=>{});
  const required=[...shell,...dayFiles,...dailyAssets.values(),url('assets/signet.svg?v=19')];
@@ -87,7 +87,7 @@ async function persist(src,response){
  const expected=media.get(src);
  if(!expected){
   if(response.status!==200||response.headers.has('Content-Range'))return;
-  if(src===daily&&!(await response.clone().text()).includes('name="aydew-release" content="27"'))return;
+  if(src===daily&&!(await response.clone().text()).includes('leaveScore'))return;
   if(src===classic&&!(await response.clone().text()).includes('goal.js?v=27'))return;
   return (await openCache()).put(src,response);
  }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'self' 'sha256-X4yzX/oCMvb6XoNse7ODjFitpXaemmTFRM4rvxxxal4=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-mzCyHp+ve2S6JMFRC4fGtYTZ2b7oKionzi6mxugi7JM='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'self' 'sha256-X4yzX/oCMvb6XoNse7ODjFitpXaemmTFRM4rvxxxal4=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-JJIbpE9vyb3/0RG+5+Hpkg6mfiL0TUkBB2H/gIxdwws='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
 <meta name="theme-color" content="#e0ebf6">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
@@ -218,6 +218,7 @@ input::-webkit-date-and-time-value{text-align:left}input::-webkit-datetime-edit{
 .bygrade .pair strong{min-width:34px;text-align:right;font-size:16px;font-weight:530}
 .bygrade{margin:7px 0 8px}.bygrade summary{font-size:14px;text-align:left;padding:8px 0}
 .aconsole{min-height:34svh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:27px;letter-spacing:.1em}
+.leaveShot{text-align:center}.leaveShot .quiet{margin:0 auto;font-size:13px}.leaveShot+.subtle{width:100%;justify-content:center;display:flex}
 .aconsole i{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#fffcec,#f2c382 48%,#e3b178);box-shadow:0 0 36px #f7ce81aa;animation:glimmer 2s ease-in-out infinite alternate}
 @keyframes glimmer{from{opacity:.74;transform:scale(.88)}to{opacity:1;transform:scale(1.06)}}
 .ribbon{font-size:14px;color:var(--gold);letter-spacing:.08em;min-height:40px;margin:8px auto 0}.ribbon svg{width:14px}
@@ -1714,6 +1715,65 @@ window.openAydewAlbum=async function(scope){
 };
 })();
 
+// A slow first download must not hold the diary hostage. Only the user can
+// detach a confirmed job. The snapshot revision protects newer edits and erasures.
+let backgroundShot=null;
+const photoBatch=(row,job)=>job.start?[row,{...row,id:'start'}]:[row];
+function shotStatus(text=''){
+ const h=document.querySelector('header .right span');
+ if(h)h.textContent=text||'我的资料';
+}
+function leaveAnalyzing(){
+ const job=analysis?.job;
+ if(!job||job.away||!albumLive(job.gen)||stamp!==today())return;
+ job.away=true; backgroundShot=job;
+ // An empty slot may be saved straight away. Keep any existing image until
+ // we have a valid replacement score ready for the same atomic write.
+ job.saved=(async()=>{
+  if(job.existing)return {rev:job.rev};
+  const album=await getAlbum();
+  return {rev:await album.put(photoBatch(job.input,job),job.rev)};
+ })().catch(e=>({error:e}));
+ close();offset=0;paint();window.scrollTo(0,0);shotStatus('分析中');
+ job.saved.then(result=>{
+  if(backgroundShot!==job)return;
+  if(result.error){analysis?.cancel();return}
+  if(act==='profile')open('profile',false);
+  msg(job.existing?'分析中，请保留此页面。':'已存到本机，请保留此页面。');
+ });
+}
+async function completeAway(job,row,error){
+ const saved=await job.saved;
+ if(backgroundShot!==job)return;
+ let text='照片已保存，稍后可再测。';
+ try{
+  if(saved.error)throw saved.error;
+  if(error){
+   if(job.existing)text='分析中断，原照已保留。';
+  }else{
+   const db=await getAlbum();
+   if(backgroundShot!==job)return;
+   await db.put(photoBatch(row,job),saved.rev);
+   text=photoLabel(row.id)+' · '+scoreTitle(row.meta);
+  }
+ }catch(e){text=e.message==='stale'?'照片已更改，未覆盖新记录。':photoIssue(e)}
+ if(backgroundShot!==job)return;
+ backgroundShot=null;shotStatus();
+ if(act==='profile'||act==='roll'||act==='portrait:'+job.input.id)open(act,false);
+ if(validPlan())msg(text);
+}
+function endBackground(){
+ if(!backgroundShot)return;
+ backgroundShot=null;shotStatus();analysis?.cancel();
+}
+function offerDiary(job){
+ if(!albumLive(job.gen)||analysis?.job!==job||job.away)return;
+ const el=$('photoProgress')?.closest('.aconsole');
+ if(!el)return;
+ el.insertAdjacentHTML('afterend','<div class="leaveShot">'+quiet((job.existing?'分析成功后再更新。':'先存照片，分析在本页继续。')+'请保持页面打开。')+primary('leaveScore','先去打卡')+'</div>');
+}
+
+
 // A separate local album per entry. Never use the private pass or a receipt as a URL.
 const photoDims=['发型轮廓','穿搭层次','配色协调','体态表现','风格辨识度'];
 const photoLabel=k=>k==='start'?'起点':k==='ideal'?'理想':k===stamp?'今天':A.dateName(k);
@@ -1726,7 +1786,7 @@ const getAlbum=()=>localAlbum??=window.openAydewAlbum(storage).catch(e=>{localAl
 function disposeAlbum(){
  albumEpoch++;card=null;chosen=null;
  cancelBridge?.();cancelBridge=null;
- if(analysis){analysis.cancel();analysis=null}
+ if(analysis&&!analysis.job?.away){analysis.cancel();analysis=null}
  albumLinks.forEach(u=>URL.revokeObjectURL(u));albumLinks=[];
 }
 const albumLive=g=>g===albumEpoch&&dialog.open&&validPlan();
@@ -1736,6 +1796,7 @@ function photoIssue(e){
   (e?.name==='QuotaExceededError'?'本机空间不足，请整理后再试。':'当前浏览器暂时无法安全保存。请在普通浏览窗口重试。');
 }
 async function eraseAlbum(){
+ endBackground();
  try{
   if(!window.indexedDB||!window.crypto?.subtle)return true;
   await (await getAlbum()).clear();return true;
@@ -1745,7 +1806,7 @@ const albumPanel=()=>s.p.adult!=='yes'?'':'<section id="album" aria-label="我�
 function photoTile(id,row){
  const label=photoLabel(id),m=row?.meta;
  const pic=row?'<img alt="'+esc(label)+'" src="'+photoURL(row.blob)+'">':svg(id===stamp?'camera':'plus');
- return button('portrait:'+id,'<span class="apic">'+pic+'</span><b>'+esc(label)+'</b><small>'+esc(row?scoreTitle(m):id===stamp?'拍一张':'添加')+'</small>','atile'+(id===stamp?' center':'')+(row?' filled':''));
+ return button('portrait:'+id,'<span class="apic">'+pic+'</span><b>'+esc(label)+'</b><small>'+esc(backgroundShot?.input.id===id?'分析中':row?scoreTitle(m):id===stamp?'拍一张':'添加')+'</small>','atile'+(id===stamp?' center':'')+(row?' filled':''));
 }
 async function mountAlbum(){
  const el=$('album');if(!el)return;
@@ -1822,7 +1883,7 @@ function detailPhoto(){
    (id!=='ideal'?(item?minor('photoCam','重新拍摄','camera'):primary('photoCam',add,'camera')):'')+
    (id==='ideal'&&!item?primary('photoPick',add):minor('photoPick',item?'从相册更换':'从相册选择')):'');
  flowZone().innerHTML='<div class="photobox">'+pic+result+(!item?quiet(caption):'')+
-  (item&&!data&&!meta.source?primary('analyzeSaved','分析这张照片')+modelNote():'')+
+  (backgroundShot?.input.id===id?quiet('正在本机分析，请保留此页面。'):item&&!data&&!meta.source?primary('analyzeSaved','分析这张照片')+modelNote():'')+
   '<div class="pactions">'+picker+'</div>'+
   (!item&&id!==stamp&&!isMac?minor('pull','取回内测影像'):'')+
   (item&&data?minor('method','评分依据'):'')+
@@ -1872,7 +1933,7 @@ async function normalize(file){
  return blob;
 }
 
-function localScore(parts,g){
+function localScore(parts,g,job){
  return new Promise((resolve,reject)=>{
   const id=crypto.randomUUID();
   let worker,timeout=0;
@@ -1885,14 +1946,16 @@ function localScore(parts,g){
    resolve(scores);
   };
   const timer=()=>{clearTimeout(timeout);timeout=setTimeout(()=>finish('offline'),100000)};
-  analysis={id,cancel:()=>finish('cancel')};
+  analysis={id,job,cancel:()=>finish('cancel')};
+  setTimeout(()=>offerDiary(job),1800);
   try{
    worker=activeWorker??=new Worker(isMac?'./look27/worker.js':'../look27/worker.js',{name:'aydew-local'});
    worker.onerror=e=>{e.preventDefault();finish('offline')};
    worker.onmessage=({data:d})=>{
-    if(!albumLive(g)||id!==d.id)return;
+    if((!job.away&&!albumLive(g))||analysis?.id!==id||id!==d.id)return;
     if(d.total>0&&d.loaded>=0){
      timer();
+     if(job.away){shotStatus(d.loaded>=d.total?'分析中':'载入 '+Math.floor(100*d.loaded/d.total)+'%');return}
      photoProgress(d.loaded>=d.total?'正在分析造型':'载入模型　'+Math.floor(100*d.loaded/d.total)+'%');
      return;
     }
@@ -1923,7 +1986,8 @@ async function commitPhoto(row,g){
 async function doScore(onlySave,prior){
  const g=albumEpoch,row=prior?card?.item:chosen;
  if(!row||act!=='portrait:'+row.id||!albumLive(g)||row.meta?.source)return;
- const copy={...row,meta:{...row.meta}};
+ if(backgroundShot){msg('上一张还在分析，完成后可继续。');return}
+ const copy={...row,meta:{...row.meta}},job={gen:g,rev:card.rev,input:row,existing:!!card.item,start:row.id===stamp&&!card.ids.includes('start')};
  showProgress(onlySave?'正在保存':'正在对齐画面');
  try{
   if(!onlySave){
@@ -1931,16 +1995,18 @@ async function doScore(onlySave,prior){
    if(!albumLive(g))return;
    const parts=await window.aydewFace(canvas);
    if(!albumLive(g))return;
-   photoProgress('正在分析造型');
-   const r=await localScore(parts,g);
-   if(!albumLive(g))return;
+   photoProgress('正在准备本机分析');
+   const r=await localScore(parts,g,job);
+   if(!job.away&&!albumLive(g))return;
    const total=r.every(realScore)?Math.round(10*(.7*(r[0]+r[1]+r[2]+r[3])/4+.3*r[4]))/10:null;
    copy.meta={...copy.meta,rows:r,total,version:1};
+   if(job.away)return completeAway(job,copy);
   }
   if(!albumLive(g))return;
   flowZone().innerHTML=quiet('正在加密保存…');
   await commitPhoto(copy,g);
  }catch(e){
+  if(job.away)return completeAway(job,null,e);
   if(!albumLive(g))return;
   flowZone().innerHTML=quiet(photoIssue(e))+
    (e.message==='stale'?button('back','返回','ghost'):
@@ -2016,6 +2082,7 @@ async function photoMutation(a,g,el){
 }
 function photoAction(a,v,el){
  switch(a){
+  case 'leaveScore':leaveAnalyzing();return true;
   case 'photoCam':case 'photoPick':pickPhoto(a==='photoCam');return true;
   case 'saveScore':case 'analyzeSaved':case 'savePhoto':doScore(a==='savePhoto',a==='analyzeSaved');return true;
   case 'readPair':beginPull();return true;
@@ -2024,6 +2091,7 @@ function photoAction(a,v,el){
  }
 }
 addEventListener('storage',e=>{
+ if(backgroundShot&&(e.key==='aydew-album-change'||e.key===null))endBackground();
  if(!dialog.open)return;
  if(e.key==='aydew-album-change'||e.key==='aydew-receipt-change'||e.key===null){
   if(act==='profile')open('profile',false);
