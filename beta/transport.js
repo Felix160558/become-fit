@@ -14,7 +14,7 @@ function b64(data){
 }
 function bytes(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
 async function rpc(name,args){
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),name==='submit'?90000:25000);
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),['submit','replace'].includes(name)?90000:25000);
  try{
   const r=await fetch(endpoint+'/rest/v1/rpc/aydew_'+name,{
    method:'POST',redirect:'error',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',
@@ -52,15 +52,39 @@ async function clearFront(task){
  });
  delete task.frontBox;
 }
-async function confirmReceipt(t){
- if(t.confirmed)return;
+// No owner, key or image is shared with a different page.
+function changed(){
+ try{localStorage.setItem('aydew-receipt-change',crypto.randomUUID())}catch{}
+}
+// A replacement keeps the previous receipt only until admission is settled.
+// Stale tabs may never roll back, confirm or re-submit another tab's job.
+async function swap(t,change){
  await store('readwrite',s=>{
-  const key=s.get(slot);
-  key.onsuccess=()=>{
-   if(key.result?.job===t.job)s.put({...key.result,confirmed:true},slot);
+  const q=s.get(slot);
+  q.onsuccess=()=>{
+   const active=q.result;
+   if(active?.job!==t.job){s.transaction.abort();return}
+   const next=change(active);
+   if(!next){s.transaction.abort();return}
+   s.put(next,slot);
   };
  });
- t.confirmed=true;
+}
+async function confirmReceipt(t){
+ if(t.confirmed)return;
+ await swap(t,active=>{
+  const {previous,lastAttempt,...current}=active;
+  return {...current,confirmed:true};
+ });
+ delete t.previous;
+ t.confirmed=true;changed();
+}
+async function restore(t){
+ if(!t.previous)fail('storage');
+ await swap(t,a=>!a.confirmed&&a.lastAttempt===t.lastAttempt&&a.previous?.job===t.previous.job&&a.previous);
+ delete t.frontBox;
+ changed();
+ return t.previous;
 }
 async function open(){
  if(!crypto.subtle||!crypto.randomUUID||!window.indexedDB)fail('storage');
@@ -78,7 +102,13 @@ async function open(){
 async function drop(task){
  await store('readwrite',s=>{
   const key=s.get(slot);
-  key.onsuccess=()=>{if(key.result?.job===task.job)s.delete(slot)};
+  key.onsuccess=()=>{
+   const row=key.result;
+   if(row?.job!==task.job)return;
+   // A stale recovery must never discard a retried or confirmed replacement.
+   if(task.previous&&(row.confirmed||row.lastAttempt!==task.lastAttempt))return;
+   s.delete(slot);
+  };
  });
  delete task.frontBox;
  if(!await ticket())try{localStorage.removeItem(id)}catch{}
@@ -88,7 +118,7 @@ function checkJPEG(raw,limit){
  if(raw.length<6||raw.length>limit||raw[0]!==255||raw[1]!==216||raw[2]!==255||
     raw.at(-2)!==255||raw.at(-1)!==217)fail('invalid');
 }
-async function prepare(photos,invite){
+async function prepare(photos,invite,previous=null){
  if(!Array.isArray(photos)||photos.length!==3)fail('invalid');
  const files=await Promise.all(Array.from(photos,async f=>{
   if(!(f instanceof Blob)||f.type!=='image/jpeg'||!f.size||f.size>frontLimit)fail('invalid');
@@ -110,10 +140,16 @@ async function prepare(photos,invite){
  const box=await crypto.subtle.encrypt({name:'AES-GCM',iv:localIV,additionalData:frontAAD(task)},aes,files[0]);
  files.forEach(f=>f.fill(0));
  task.frontBox={iv:localIV,box};
- const data={...auth(task),p_invite:invite,p_box:b64(wrapped),p_data:b64(payload)};
+ const entry=previous?{p_previous:previous.job,p_previous_owner:previous.owner}:{p_invite:invite};
+ const data={...auth(task),...entry,p_box:b64(wrapped),p_data:b64(payload)};
  if(data.p_data.length>4000000)fail('invalid');
- // add, not put: two tabs cannot overwrite each other's only receipt.
- await store('readwrite',s=>s.add(task,slot));
+ if(previous){
+  await swap(previous,current=>{
+   if(!current.confirmed||current.previous)return null;
+   task.previous=current;
+   return task;
+  });
+ }else await store('readwrite',s=>s.add(task,slot));
  const check=await ticket();
  if(check?.job!==job||check.key?.type!=='secret'||check.key.extractable)fail('storage');
  try{localStorage.setItem(id,'active')}catch{}
@@ -170,7 +206,23 @@ async function report(task,i=7){
  return data;
 }
 window.vault=Object.freeze({open,ticket,prepare,photo,report,front,clearFront,drop,confirmReceipt,
- submit:data=>rpc('submit',data),
+ restore,
+ async submit(data,t){
+  if(t?.job!==data.p_job||t.confirmed||t.previous?.job!==data.p_previous)fail('stale');
+  if(t.previous){
+   // began binds the encrypted front photo. A retry renews only the upload window.
+   const lastAttempt=Date.now();
+   try{
+    await swap(t,active=>!active.confirmed&&active.previous?.job===data.p_previous&&
+      active.lastAttempt===t.lastAttempt&&{...active,lastAttempt});
+   }catch{fail('stale')}
+   t.lastAttempt=lastAttempt;
+  }else{
+   const row=await ticket();
+   if(row?.job!==t.job||row.confirmed||row.previous)fail('stale');
+  }
+  return rpc(t.previous?'replace':'submit',data);
+ },
  status:t=>rpc('status',auth(t)),
  async forget(t){
   try{await rpc('forget',auth(t))}catch(e){if(!['missing','expired'].includes(e.message))throw e}

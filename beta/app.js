@@ -3,10 +3,11 @@
 const $=id=>document.getElementById(id);
 const {vault,relay}=window;
 const args=new URLSearchParams(location.hash.slice(1));
+const wantsNew=args.has('replace');
 const fromLink=/^[a-f0-9]{64}$/.test(args.get('join')||'');
 let remembered=false,ideal=null,evaluation=null;
 let invite=args.get('join')||'';
-if(location.hash)history.replaceState(null,'',location.pathname+'?v=23');
+if(location.hash)history.replaceState(null,'',location.pathname+'?v=25');
 if(!/^[a-f0-9]{64}$/.test(invite))invite='';
 try{
  if(invite){sessionStorage.setItem('aydew-entry',invite);remembered=sessionStorage.getItem('aydew-entry')===invite}
@@ -16,7 +17,7 @@ const shots=['正脸近照','正面全身','侧身全身'],tips=['自然光下�
 const photos=[null,null,null],results=[null,null];
 const sheet=$('sheet');
 let sizing;
-let task=null,pending=null,deadline=0,mode='',busy=false,index=0,target=0,timer,toast,seq=0;
+let task=null,replacing=null,pending=null,deadline=0,mode='',busy=false,index=0,target=0,timer,toast,seq=0;
 const text=(id,v)=>{$(id).textContent=v};
 const button=(id,title,action)=>{
  const b=$(id);b.hidden=!title;b.textContent=title;b.onclick=action||null;b.disabled=!action;
@@ -48,18 +49,25 @@ function home(title,sub,cta,go,total=''){
  $('planLink').hidden=!window.AydewGoal?.read();
  text('headline',title);text('hint',sub);button('mainAction',cta,go);
  $('progress').hidden=!total;text('progress',total);
- button('info',task?'管理照片':'照片说明',privacy);
+ button('info',task?.previous?'':task?'管理照片':'照片说明',privacy);
 }
-const publicHome=()=>location.replace('../?v=23#start');
+const publicHome=()=>location.replace('../?v=25#start');
 function start(){
  index=0;render();
+}
+function retake(){
+ if(busy||!task?.confirmed||task.previous)return;
+ clearTimeout(timer);++seq;
+ replacing=task;task=pending=null;
+ clear(results);clear(photos);
+ start();
 }
 function invitation(){
  const input=$('inviteInput');
  ask('内测邀请','已选照片还在手机上。请粘贴朋友发来的邀请链接。','使用邀请',null);
  input.hidden=false;input.focus();
  $('confirm').onclick=()=>{
-  const code=input.value.trim().match(/^(?:https:\/\/felix160558\.github\.io\/become-fit\/beta\/(?:\?v=23)?#join=)?([a-f0-9]{64})$/i);
+  const code=input.value.trim().match(/^(?:https:\/\/felix160558\.github\.io\/become-fit\/beta\/(?:\?v=(?:21|22|23|25))?#join=)?([a-f0-9]{64})$/i);
   if(!code){text('sheetInfo','请粘贴完整的内测链接，再试一次。');return}
   invite=code[1].toLowerCase();input.value='';sheet.close();
   try{sessionStorage.setItem('aydew-entry',invite)}catch{}
@@ -88,6 +96,7 @@ const privacyText=()=> (localTest?
  '只提交本人的成年照片。手机加密后经 Supabase（'+relay.region+'）中转，AYDEW 运营者的 Mac 会解密并处理，运营者可以接触照片。\n\n请在同一个浏览器或主屏幕 App 查看，清除网站数据会丢失取图凭证。任务超过 24 小时未完成会到期，完成后清除输入和草稿，结果保留 24 小时。')+'\n\n为方便对照，本机加密暂存第一张正脸照。删除任务时清除，过期后再次打开时清除。点影像左上角的 AYDEW 可保存或删除。AI 造型和评分仅供参考。开启计划后分数和进度保存在本机。';
 function privacy(){
  if(busy)return;
+ if(task?.previous)return say('正在确认替换结果，请联网后重试。');
  if(!task)ask('照片如何处理',privacyText(),'知道了',null,'');
  else ask('这组照片',privacyText(),'返回',null,'删除本次任务');
  if(task)$('cancel').onclick=()=>ask('删除本次任务？','未完成的处理将停止，这台设备将无法再取回本次结果。同步移除这组照片对应的计划分数。已保存的照片和打卡记录会保留。','确认删除',erase);
@@ -167,8 +176,8 @@ async function select(e){
  let error='';
  try{
   for(const file of files)prepared.push(await prepare(file));
-  const replacing=slots.slice(0,files.length);
-  const all=prepared.concat(photos.filter((p,i)=>p&&!replacing.includes(i)));
+  const filled=slots.slice(0,files.length);
+  const all=prepared.concat(photos.filter((p,i)=>p&&!filled.includes(i)));
   if(new Set(all.map(p=>p.hash)).size!==all.length)throw Error('有两张照片相同，请换一个角度。');
   prepared.forEach((p,i)=>{
    const n=slots[i];
@@ -181,7 +190,7 @@ async function select(e){
   for(const p of prepared)URL.revokeObjectURL(p.url);
   error=e.message;
  }finally{
-  busy=false;render();if(error)say(error);
+  busy=false;render();if(error)say(error);if(replacing)resume();
  }
 }
 $('camera').onchange=$('shots').onchange=$('one').onchange=select;
@@ -230,10 +239,15 @@ function render(){
     if(index===missing||p)$('shots').click();else choose(index);
    });
   }else{
-   button('action',invite?'生成我的造型':'使用内测邀请',invite?()=>ask('生成我的造型',privacyText(),'我已成年，同意并提交',upload,'暂不提交'):invitation);
+   if(replacing){
+    button('action','重新上传照片',()=>ask('替换原来的影像？',
+     '提交成功后只保留新影像，原影像将删除，旧任务会停止。打卡记录保留，本次占用一个内测名额。\n\n'+
+     (localTest?privacyText():'只提交本人的成年照片。照片加密后经 Supabase（'+relay.region+'）中转，运营者可在 Mac 上解密处理。\n\n请用同一入口取回。未完成的任务和生成后的结果各保留 24 小时。本机加密暂存正脸照，删除任务或过期后再次打开时清除。'),
+     '我已成年，同意并替换',upload,'暂不替换'));
+   }else button('action',invite?'生成我的造型':'使用内测邀请',invite?()=>ask('生成我的造型',privacyText(),'我已成年，同意并提交',upload,'暂不提交'):invitation);
    button('other','重新拍摄',()=>choose(index,true));
   }
-  if(!invite&&missing!==-1)text('photoHint',tips[index]+' · 生成需邀请');
+  if(!replacing&&!invite&&missing!==-1)text('photoHint',tips[index]+' · 生成需邀请');
 }
 const motifs=[
  '<path d="M4 17c-1-5 1-12 9-13 4-.6 6 1 7 2-4 0-6 1-8 4-2 3-3 5-8 7Zm0 0c1-4 4-8 9-10M8 20c5-1 7-5 8-8 1-2 2-3 4-4"/>',
@@ -264,6 +278,7 @@ function pairMenu(){
  $('cancel').onclick=privacy;
  $('pairTools').hidden=false;
  $('closeTools').onclick=()=>sheet.close();
+ $('retake').onclick=retake;
  $('returnHome').onclick=publicHome;
 }
 const fmt=v=>Number.isFinite(v)?v.toFixed(1):'—';
@@ -390,16 +405,21 @@ $('back').onclick=()=>{
 };
 
 async function upload(){
- if(busy||task||!invite||!photos.every(Boolean))return;
+ if(busy||task||(!invite&&!replacing)||!photos.every(Boolean))return;
+ if(navigator.onLine===false)return say('当前没有网络。照片仍在本机，请联网后再提交。');
+ ++seq;clearTimeout(timer);
  busy=true;
  home('正在加密','取图凭证仅保存在这台设备上。');
  let error='';
  try{
-  const row=await vault.prepare(photos.filter(Boolean).map(p=>p.blob),invite);
-  task=row.task;pending=row.data;
+  const row=await vault.prepare(photos.map(p=>p.blob),invite,replacing);
+  task=row.task;pending=row.data;replacing=null;
  }catch{
-  try{task=await vault.ticket()}catch{}
-  error='当前浏览器无法保存取图凭证，没有上传照片。请用普通浏览窗口打开原邀请链接。';
+  try{
+   const active=await vault.ticket();
+   if(active&&active.job!==replacing?.job){task=active;replacing=null}
+  }catch{}
+  error=replacing?'未能保存新照片，请检查可用空间。原影像仍可查看。':'当前浏览器无法保存取图凭证，没有上传照片。请用普通浏览窗口打开原邀请链接。';
  }finally{busy=false}
  if(error){
   if(task){clear(photos);return update()}
@@ -409,24 +429,89 @@ async function upload(){
 }
 async function transmit(){
  if(!pending||busy||!task)return;
+ clearTimeout(timer);++seq;
+ const t=task;
  busy=true;home('正在提交','确认收到后，就可以关闭页面。');
  let outcome='';
- try{await vault.submit(pending)}
+ try{await vault.submit(pending,t)}
  catch(error){outcome=error.message}
  finally{busy=false}
+ if(task!==t)return;
+ if(outcome==='stale')return reloadReceipt();
+ if(t.previous&&['expired','missing'].includes(outcome)){
+  // The server refused admission. Distinguish an expired predecessor
+  // from a collision or a replacement that has already succeeded.
+  return reconcile(t,++seq);
+ }
+ if(t.previous&&['denied','quota','invalid'].includes(outcome)){
+  return keepPrevious(t,outcome==='quota'?'本轮名额已满。':'暂时无法替换。');
+ }
  if(['denied','quota','invalid'].includes(outcome)){
   await vault.drop(task).catch(()=>{});task=pending=null;
   clear(photos);
   return home(outcome==='quota'?'本轮名额已满':outcome==='denied'?'邀请已失效':'未能提交照片','照片没有进入队列。','返回首页',publicHome);
  }
- if(!outcome)accepted();
+ if(!outcome){
+  try{await accepted(task)}catch{return reloadReceipt()}
+ }
  update();
 }
-function accepted(){
+async function keepPrevious(t,reason){
+ try{replacing=await vault.restore(t)}catch{return reloadReceipt()}
+ task=pending=null;
+ render();say(reason+'原影像已保留。');
+}
+const ended=e=>e.message==='expired'||e.message==='missing';
+// Only resolve after an explicit refusal or after the upload grace period.
+// A server commit can race the two reads, so check the new receipt last.
+async function reconcile(t,generation){
+ try{
+  let prior=true;
+  try{await vault.status(t.previous)}catch(e){if(!ended(e))throw e;prior=false}
+  if(generation!==seq||task!==t)return;
+  try{
+   await vault.status(t);
+   if(generation===seq&&task===t)return update();
+   return;
+  }catch(e){if(!ended(e))throw e}
+  if(generation!==seq||task!==t)return;
+  if(prior){
+   if(pending)return keepPrevious(t,'新照片未提交。');
+   await vault.restore(t);
+   return reloadReceipt();
+  }
+  // Both tickets have expired or been removed. Never resurrect either.
+  await vault.drop(t);
+  if(generation!==seq||task!==t)return;
+  if(await vault.ticket())return reloadReceipt();
+  if(generation!==seq||task!==t)return;
+  task=replacing=pending=null;
+  clear(results);
+  if(photos.some(Boolean)){
+   render();say('原影像已到期，已选照片还在。可使用原内测邀请提交。');return;
+  }
+  home('任务已结束','原影像已到期或已删除。可使用原内测邀请重新提交。',invite?'重新选择照片':'返回首页',invite?start:publicHome);
+ }catch{
+  if(generation!==seq||task!==t)return;
+  home('正在确认替换','还没确认新照片是否收到，请联网后重试。','重新检查',reloadReceipt);
+  poll(15000);
+ }
+}
+async function accepted(t){
+ if(!t.confirmed)await vault.confirmReceipt(t);
+ if(task!==t)return;
  pending=null;clear(photos);
- if(task&&!task.confirmed)vault.confirmReceipt(task).catch(()=>{});
  try{sessionStorage.removeItem('aydew-entry')}catch{}
  invite='';
+}
+async function reloadReceipt(){
+ clearTimeout(timer);const ticket=++seq;
+ const current=await vault.ticket().catch(()=>undefined);
+ if(ticket!==seq)return;
+ if(current===undefined)return home('无法读取本机记录','请稍后重试。','重试',reloadReceipt);
+ clear(results);clear(photos);task=current;pending=replacing=null;
+ if(task)return update();
+ home('任务已结束','这组影像已经移除。','返回首页',publicHome);
 }
 function poll(delay){
  clearTimeout(timer);
@@ -439,11 +524,12 @@ async function update(){
  try{
   const status=await vault.status(t);
   if(ticket!==seq)return;
-  if(pending||invite||!task.confirmed)accepted();
+  if(pending||invite||!task.confirmed)await accepted(t);
+  if(ticket!==seq||task!==t)return;
   deadline=status.expires;
   if(status.status==='done'){
    if(mode==='pair'&&ideal){poll(60000);return}
-   if(status.items===6)return home('旧版任务已完成','这次任务没有生成理想正面照。可从管理照片中清除后，用邀请重新提交。','管理照片',privacy);
+   if(status.items===6)return home('旧版任务已完成','这次没有生成理想正面照。可以重新拍摄或从相册选择。','重新上传照片',retake);
    if(status.items!==2&&status.items!==8)throw Error('invalid');
    home('正在取回影像','在这台设备上解密。');
    // Previous jobs have the same two outputs in slots 6 and 7. Never request the draft slots.
@@ -452,6 +538,8 @@ async function update(){
     vault.front(t),vault.photo(t,slot),vault.report(t,slot+1)
    ]);
    if(ticket!==seq)return;
+   if((await vault.ticket())?.job!==t.job)return reloadReceipt();
+   if(ticket!==seq)return;
    results[0]=front?{url:URL.createObjectURL(front)}:null;
    ideal=results[1]={url:URL.createObjectURL(goal)};evaluation=report;
    showPair();poll(60000);return;
@@ -459,7 +547,7 @@ async function update(){
   if(status.status==='failed'){
    await vault.clearFront(t).catch(()=>{});
    if(ticket!==seq)return;
-   return home('生成未完成','这次处理已结束，输入照片已从队列清除。','清除本次任务',erase);
+   return home('生成未完成','这次处理已结束，输入照片已从队列清除。','重新上传照片',retake);
   }
   const running=status.status==='running';
   home(running?(status.count===6?'正在整理正面照和评分':'正在设计你的造型'):'已进入队列',localTest?'可以关掉网页，请保留终端窗口。\n稍后用同一浏览器打开查看。':'可以关掉页面了。\n稍后用同一浏览器或 App 打开查看。','查看进度',update);
@@ -467,6 +555,18 @@ async function update(){
  }catch(e){
   if(ticket!==seq)return;
   if(e.message==='expired'||e.message==='missing'){
+   if(t.previous){
+    const current=await vault.ticket().catch(()=>undefined);
+    if(ticket!==seq||task!==t)return;
+    if(current!==undefined&&(current?.job!==t.job||current.confirmed||current.lastAttempt!==t.lastAttempt))return reloadReceipt();
+    const elapsed=Date.now()-(t.lastAttempt||t.began);
+    if(e.message==='expired'||elapsed>=120000||elapsed<0)return reconcile(t,ticket);
+    if(pending){
+     home('暂未确认收到','照片还在本机。可直接重试，不会重复占用名额。','重新提交',transmit);
+     button('info','重新检查',update);
+    }else home('正在确认替换','正在核对新照片是否收到。请保留此入口。','重新检查',update);
+    poll(pending?12000:4000);return;
+   }
    if(pending&&e.message==='missing')return home('暂未确认收到','照片还在本机。请检查网络，再试一次。','重新提交',transmit);
    // A second tab may reopen between committing the receipt and the upload.
    // Do not throw away the sole decryption key on a transient missing row.
@@ -480,8 +580,12 @@ async function update(){
      return;
     }
    }
+   if(ticket!==seq)return;
    clear(results);clear(photos);
-   await vault.drop(t).catch(()=>{});task=pending=null;
+   await vault.drop(t).catch(()=>{});
+   if(ticket!==seq)return;
+   if(await vault.ticket().catch(()=>null))return reloadReceipt();
+   task=pending=null;
    return home('任务已结束','任务已到期、已删除或未完成提交。',invite?'重新选择照片':'返回首页',invite?start:publicHome);
   }
   if(mode==='pair'&&ideal){
@@ -494,9 +598,17 @@ async function update(){
   poll(20000);
  }
 }
-function resume(){
- if(!document.hidden&&task&&!busy)update();
+async function resume(){
+ if(document.hidden||busy||!(task||replacing))return;
+ const t=task||replacing;
+ const stored=await vault.ticket().catch(()=>undefined);
+ if(busy||document.hidden||t!==(task||replacing))return;
+ if(stored!==undefined&&(stored?.job!==t.job||stored.lastAttempt!==t.lastAttempt||stored.confirmed!==t.confirmed))return reloadReceipt();
+ if(task)update();
 }
+window.addEventListener('storage',e=>{
+ if(e.key==='aydew-receipt-change'||e.key==='aydew-beta-v1'||!e.key)resume();
+});
 window.addEventListener('online',resume);
 window.addEventListener('pageshow',e=>{if(e.persisted)resume()});
 document.addEventListener('visibilitychange',()=>{
@@ -519,8 +631,9 @@ window.addEventListener('pagehide',()=>{
  }
  try{
   task=await vault.open();
-  if(task)await update();
-  else if(fromLink&&remembered)location.replace('../?v=23#first');
+  if(task?.confirmed&&wantsNew)retake();
+  else if(task)await update();
+  else if(fromLink&&remembered)location.replace('../?v=25#first');
   else start();
  }catch{home('需要本机存储','请用普通浏览窗口打开原邀请链接，允许保存取图凭证。','重试',()=>location.reload())}
 })();

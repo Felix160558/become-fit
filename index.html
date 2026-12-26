@@ -20,7 +20,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest?v=19">
   <title>AYDEW · 遇见更好的自己</title>
-  <script defer fetchpriority="high" src="journey.js?v=23"></script>
+  <script defer fetchpriority="high" src="journey.js?v=25"></script>
   <script defer fetchpriority="low" src="invite.js?v=20"></script>
   <!-- The first frame travels with this document. Keep the rest off the critical path. -->
   <style>
@@ -32,7 +32,7 @@
     @media(min-aspect-ratio:59/100){.cinema{width:51.6vh;width:51.6dvh;left:50%;transform:translateX(-50%)}}
     @media(max-aspect-ratio:9/20){.plate,#movie{object-fit:contain}}
   </style>
-  <link id="design" rel="stylesheet" media="print" href="studio.css?v=22" fetchpriority="low">
+  <link id="design" rel="stylesheet" media="print" href="studio.css?v=25" fetchpriority="low">
 </head>
 <body data-view="screening">
 <svg aria-hidden="true" width="0" height="0" class="defs" xmlns="http://www.w3.org/2000/svg">
@@ -70,7 +70,8 @@
   <div class="arrival">
    <h1 id="loginTitle">遇见更好的自己</h1>
    <p class="hint" id="loginHint">一张正脸，一张全身，一张侧身</p>
-   <a id="shoot" class="primary" href="beta/?v=23#capture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 6.5h3l1.7-2.7h5.6l1.7 2.7h3a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2V8.5a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg><span id="shootCopy">拍下现在的我</span></a>
+   <a id="returnPortrait" class="hint" href="beta/?v=25" hidden>回到你的专属影像</a>
+   <a id="shoot" class="primary" href="beta/?v=25#capture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 6.5h3l1.7-2.7h5.6l1.7 2.7h3a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2V8.5a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg><span id="shootCopy">拍下现在的我</span></a>
    <button id="loginButton" class="primary" hidden><svg id="loginIcon"><use href="#scan"/></svg><span id="loginText">扫码登录</span></button>
    <div class="routes" id="entryRoutes">
     <a id="daily" class="text" href="daily/?v=22" hidden>今日计划</a>

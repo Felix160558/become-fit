@@ -140,7 +140,7 @@ body[data-view=pair] :is(.cinema,.shade,.horizon){display:none}
 #wish .metric .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #wish .overview h1{white-space:nowrap}
 #wish .caption{overflow-wrap:anywhere}
-#pairTools{display:flex;justify-content:center;align-items:center}
+#pairTools{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;align-items:center}
 #closeTools{position:absolute;top:5px;right:8px;width:44px;height:44px;display:grid;place-items:center}
 body[data-view=pair] #sheet{color-scheme:light;color:#203747;background:#fcfaf6;border:none}
 body[data-view=pair] #sheet p{color:#485e6c}

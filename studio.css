@@ -57,6 +57,10 @@ h1,h2{font-family:var(--serif);font-weight:400;text-wrap:balance}
 .arrival h1,.caption h1{font-size:clamp(25px,min(7vw,calc(3.8 * var(--unit))),40px);letter-spacing:.14em;line-height:1.45;text-indent:.14em}
 .hint{font-size:13px;line-height:1.65;letter-spacing:.048em;color:#d0dadd}
 .arrival .hint{color:#eef4f7;margin:12px 0 clamp(25px,calc(5 * var(--unit)),62px);text-shadow:0 1px 8px #00111f}
+#returnPortrait{display:table;position:relative;margin-inline:auto;font-size:14px}
+#returnPortrait::before{content:"";position:absolute;inset:-11px -14px}
+#returnPortrait::after{content:"";display:inline-block;width:6px;height:6px;margin:0 0 1px 6px;border:solid currentColor;border-width:1px 1px 0 0;transform:rotate(45deg)}
+#returnPortrait:active{opacity:.7}
 .primary,.text{display:inline-flex;align-items:center;justify-content:center;gap:10px}
 .primary{width:100%;min-height:54px;letter-spacing:.135em;font-size:16px;color:#212126;background:linear-gradient(110deg,#f4dfbc,#fff4da 53%,#f2ddbb);font-weight:500;border-radius:60px;box-shadow:inset 0 1px 1px #fff9,0 5px 23px #01121b55}
 .primary svg{width:20px;height:20px;stroke-width:1.5}

@@ -23,16 +23,17 @@ function hasPortrait(){
  try{return guest&&localStorage.getItem('aydew-beta-v1')==='active'}catch{return false}
 }
 if(hasPortrait()&&!location.hash&&navigator.onLine){
- location.replace('./beta/?v=23');return;
+ location.replace('./beta/?v=25');return;
 }
 function refreshPortrait(){
  if(!guest)return;
  let goal=false;
  try{goal=!!localStorage.getItem('aydew:goal:v1')}catch{}
  const active=hasPortrait();
- write('shootCopy',active?'查看我的影像':'拍下现在的我');
- $('shoot').href=active?'beta/?v=23':'beta/?v=23#capture';
- write('loginHint',active?'回到你的专属影像':'一张正脸，一张全身，一张侧身');
+ write('shootCopy',active?'重新上传照片':'拍下现在的我');
+ $('shoot').href=active?'beta/?v=25#replace':'beta/?v=25#capture';
+ visible('loginHint',!active);
+ visible('returnPortrait',active);
  write('sample','先看示例');
  visible('daily',quickEntry||goal||active);
  visible('portrait',quickEntry&&!active&&!goal);
@@ -179,7 +180,7 @@ const fallback=mobile?compact:lite;
 const preferred=(dataSaver||(mobile&&slowStart()))?fallback:mobile?phone:full;
 const publicSite=!privateSite&&location.pathname==='/become-fit/'&&
  (location.hostname==='felix160558.github.io'||sameDevice);
-const filmCache='become-fit:/become-fit/:23';
+const filmCache='become-fit:/become-fit/:25';
 const sizes=new Map([[phone,5502355],[compact,1614323]]);
 let worker,storage,cacheReady,queuedExtras=false;
 if(publicSite){
@@ -837,7 +838,7 @@ function paint(){
   }else if(selected.src)showPhoto(selected.src,title);
   else write('label','已选 · HEIC 照片');
   if(sample){
-   if(guest)setAction(hasPortrait()?'查看我的影像':'拍下现在的我',()=>location.assign($('shoot').href),'arr','返回首页',()=>scene('login'));
+   if(guest)setAction(hasPortrait()?'查看我的影像':'拍下现在的我',()=>location.assign($(hasPortrait()?'returnPortrait':'shoot').href),'arr','返回首页',()=>scene('login'));
    else setAction('查看 6 个角度',()=>{
     state.stage='views';state.i=0;paint()
    },'arr',guest?'返回首页':'返回登录',()=>scene('login'));
