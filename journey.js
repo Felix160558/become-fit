@@ -20,7 +20,7 @@ if(backToLogin||handTyped)history.replaceState(null,'',location.pathname+locatio
 if(privateSite){
  for(const id of ['daily','resultDaily']){
   const link=$(id);
-  link.href='https://felix160558.github.io/become-fit/daily/?v=18';
+  link.href='https://felix160558.github.io/become-fit/daily/?v=19';
   link.target='_blank';link.rel='noopener noreferrer';
  }
 }
@@ -131,7 +131,7 @@ const fallback=mobile?compact:lite;
 const preferred=(dataSaver||(mobile&&slowStart()))?fallback:mobile?phone:full;
 const publicSite=!privateSite&&location.pathname==='/become-fit/'&&
  (location.hostname==='felix160558.github.io'||sameDevice);
-const filmCache='become-fit:/become-fit/:18';
+const filmCache='become-fit:/become-fit/:19';
 const sizes=new Map([[phone,5502355],[compact,1614323]]);
 let worker,storage,cacheReady,queuedExtras=false;
 if(publicSite){
@@ -681,7 +681,6 @@ function paint(){
  $('goLeft').disabled=n===0||state.busy;
  $('goRight').disabled=(results?!done.includes(n+1):n===2)||state.busy;
  write('count',waiting?'0  /  6':'0'+(n+1)+(results?'  /  06':'  /  03'));
- write('identity',sample?'示例  ·  AYDEW':'AYDEW');
  write('photoTitle',waiting&&state.batch?.status==='error'?'生成中断':title);
  write('batchState','');write('label','');
  visible('resultDaily',results&&(sample||!waiting)&&!state.busy);
@@ -690,7 +689,7 @@ function paint(){
  renderNavigation(results);
  if(!results){
   const prepared=state.files[0]&&state.files[1];
-  write('photoHint',takes[n][1]);
+  write('photoHint',(sample?'示例 · ':'')+takes[n][1]);
   if(sample||!selected){
    sprite(area,'capture',...pictures[n]);
    if(!sample)area.classList.add('guide');

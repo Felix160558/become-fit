@@ -3,16 +3,16 @@
 const base=self.registration.scope;
 const url=path=>new URL(path,base).href;
 const prefix='become-fit:/become-fit/:';
-const release=prefix+'18';
-const page=url('?v=18');
-const entries=new Set(['','index.html','?v=4','?v=5','?v=6','?v=7','?v=11','?v=17','?v=18'].map(url));
-const shell=['journey.js?v=18','scan.js?v=18','studio.css?v=18','assets/aydew-180.png','manifest.webmanifest?v=17'].map(url);
+const release=prefix+'19';
+const page=url('?v=19');
+const entries=new Set(['','index.html','?v=4','?v=5','?v=6','?v=7','?v=11','?v=17','?v=18','?v=19'].map(url));
+const shell=['journey.js?v=19','scan.js?v=19','studio.css?v=19','assets/aydew-512.png?v=19','apple-touch-icon.png','manifest.webmanifest?v=19'].map(url);
 const scenery=['assets/alpine.webp?v=4','assets/roman.woff2','assets/song.woff2',
- 'assets/signet.svg?v=17','assets/icon.png?v=17','assets/aydew-512.png'].map(url);
+ 'assets/signet.svg?v=19','assets/icon.png?v=19'].map(url);
 const extras=['assets/qr-reader.js','assets/capture.webp','assets/study.webp'].map(url);
-const daily=url('daily/?v=18');
-const dayFiles=['day.css?v=18','plan.css?v=14','day.js?v=17','store.js?v=14','plan.js?v=14',
- 'glow.js?v=14','summit.js?v=14','manifest.webmanifest?v=17','art/morning.webp','art/lake.woff2',
+const daily=url('daily/?v=19');
+const dayFiles=['day.css?v=19','plan.css?v=14','day.js?v=17','store.js?v=14','plan.js?v=14',
+ 'glow.js?v=14','summit.js?v=14','manifest.webmanifest?v=19','art/morning.webp','art/lake.woff2',
  'art/food.webp','art/skin.webp','art/hair.webp','art/move.webp'].map(path=>url('daily/'+path));
 const assets=new Set([...shell,...scenery,...extras,daily,...dayFiles]);
 const films=new Map([
@@ -32,8 +32,8 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
  if(new URL(base).pathname!=='/become-fit/')throw Error('Unexpected scope');
  const response=await fetch(page,{cache:'no-cache'});
  const html=await response.clone().text();
- if(response.status!==200||response.redirected||!html.includes('src="journey.js?v=18"')||
-    !html.includes('href="studio.css?v=18"')||!html.includes('src="scan.js?v=18"'))throw Error('Release not ready');
+ if(response.status!==200||response.redirected||!html.includes('src="journey.js?v=19"')||
+    !html.includes('href="studio.css?v=19"')||!html.includes('src="scan.js?v=19"'))throw Error('Release not ready');
  const cache=await openCache();
  await cache.addAll(shell.map(src=>new Request(src,{cache:'force-cache'})));
  await cache.put(page,response);
@@ -41,11 +41,11 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  const names=await caches.keys();
- const previous=['17','11','7','6'].map(v=>prefix+v).find(name=>names.includes(name));
+ const previous=['18','17','11','7','6'].map(v=>prefix+v).find(name=>names.includes(name));
  if(previous){
   try{
    const before=await caches.open(previous),current=await openCache();
-   for(const src of [...media.keys(),...scenery]){
+   for(const src of [...media.keys(),...scenery,...extras,...dayFiles.filter(src=>!src.includes('?v=19'))]){
     const saved=await before.match(src);
     if(!saved||saved.status!==200||saved.redirected||saved.headers.has('Content-Range'))continue;
     const expected=media.get(src);
@@ -66,7 +66,7 @@ async function persist(src,response){
  const expected=media.get(src);
  if(!expected){
   if(response.status!==200||response.headers.has('Content-Range'))return;
-  if(src===daily&&!((await response.clone().text()).includes('day.css?v=18')))return;
+  if(src===daily&&!((await response.clone().text()).includes('day.css?v=19')))return;
   return (await openCache()).put(src,response);
  }
  const [type,size]=expected;

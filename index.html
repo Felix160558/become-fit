@@ -13,12 +13,12 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="AYDEW">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="icon" type="image/svg+xml" href="assets/signet.svg?v=17">
-  <link rel="apple-touch-icon" sizes="180x180" href="assets/aydew-180.png">
-  <link rel="manifest" href="manifest.webmanifest?v=17">
+  <link rel="icon" type="image/svg+xml" href="assets/signet.svg?v=19">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest?v=19">
   <title>AYDEW · 遇见更好的自己</title>
-  <script defer fetchpriority="high" src="journey.js?v=18"></script>
-  <script defer fetchpriority="low" src="scan.js?v=18"></script>
+  <script defer fetchpriority="high" src="journey.js?v=19"></script>
+  <script defer fetchpriority="low" src="scan.js?v=19"></script>
   <!-- The first frame travels with this document. Keep the rest off the critical path. -->
   <style>
     html,body{margin:0;background:#050e17}
@@ -29,7 +29,7 @@
     @media(min-aspect-ratio:59/100){.cinema{width:51.6vh;width:51.6dvh;left:50%;transform:translateX(-50%)}}
     @media(max-aspect-ratio:9/20){.plate,#movie{object-fit:contain}}
   </style>
-  <link id="design" rel="stylesheet" media="print" href="studio.css?v=18" fetchpriority="low">
+  <link id="design" rel="stylesheet" media="print" href="studio.css?v=19" fetchpriority="low">
 </head>
 <body data-view="screening">
 <svg aria-hidden="true" width="0" height="0" class="defs" xmlns="http://www.w3.org/2000/svg">
@@ -60,7 +60,7 @@
  </div>
  <div id="embers" aria-hidden="true"></div>
  <header class="nav">
-  <button class="mark" id="home" aria-label="AYDEW，重播开场"><img src="assets/aydew-180.png" width="34" height="34" alt="" fetchpriority="low" decoding="async"><span>AYDEW</span></button>
+  <button class="mark" id="home" aria-label="AYDEW，重播开场"><img src="assets/aydew-512.png?v=19" width="122" height="36" alt="" fetchpriority="low" decoding="async"></button>
  </header>
  <section id="screening" class="scene" aria-label="初照，14.5 秒有声短片">
   <span id="listen" hidden><span aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>轻触有声播放</span>
@@ -72,7 +72,7 @@
    <button id="loginButton" class="primary"><svg id="loginIcon"><use href="#scan"/></svg><span id="loginText">扫码登录</span></button>
    <div class="routes">
     <button id="sample" class="text">先看示例</button>
-    <a id="daily" class="text" href="daily/?v=18">四项日常 <svg aria-hidden="true"><use href="#arr"/></svg></a>
+    <a id="daily" class="text" href="daily/?v=19">四项日常 <svg aria-hidden="true"><use href="#arr"/></svg></a>
    </div>
   </div>
  </section>
@@ -85,7 +85,7 @@
   <div class="panel">
    <div class="subnav">
      <button id="prevPage" class="glass" aria-label="返回"><svg><use href="#back"/></svg></button>
-     <span id="identity" class="latin">AYDEW</span>
+     <img id="identity" src="assets/aydew-512.png?v=19" width="106" height="32" alt="AYDEW" decoding="async" fetchpriority="low">
      <button id="options" class="glass" aria-label="照片与隐私"><svg><use href="#lock"/></svg></button>
    </div>
    <div class="caption">
@@ -110,7 +110,7 @@
     <button id="action" class="primary"><span></span><svg><use href="#arr"/></svg></button>
     <div class="routes">
      <button id="other" class="text"></button>
-     <a id="resultDaily" class="text" href="daily/?v=18" hidden>四项日常 <svg aria-hidden="true"><use href="#arr"/></svg></a>
+     <a id="resultDaily" class="text" href="daily/?v=19" hidden>四项日常 <svg aria-hidden="true"><use href="#arr"/></svg></a>
     </div>
    </div>
   </div>

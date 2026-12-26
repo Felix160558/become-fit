@@ -39,10 +39,9 @@ body:is([data-view="studio"],[data-view="screening"]) #embers{opacity:0}
 .nav{position:absolute;left:0;top:0;right:0;padding:max(calc(var(--safe-t) + 15px),calc(4.4 * var(--unit))) clamp(19px,5.86vw,66px) 0;pointer-events:none}
 .nav>*{pointer-events:auto}
 body:not([data-view="login"]) .nav{display:none}
-.mark{display:flex;align-items:center;animation:fade .8s var(--ease) both;gap:10px;min-height:44px;text-shadow:0 2px 16px #0009}
-.mark img{display:block;width:34px;height:34px;border-radius:23%;flex:none}
-.mark span,.latin{font-family:var(--latin);font-weight:500}
-.mark span{font-size:18px;letter-spacing:.175em;white-space:nowrap}
+.mark{display:flex;align-items:center;animation:fade .8s var(--ease) both;min-height:44px}
+.mark img,#identity{display:block;flex:none;object-fit:cover;object-position:center;border-radius:7px;background:#000}
+.latin{font-family:var(--latin);font-weight:500}
 .glass{height:43px;min-width:43px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;letter-spacing:.07em;border-radius:36px;background:#08142042;border:1px solid #fff1d733;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
 .glass svg{width:19px;height:19px}
 .scene{height:var(--h);text-align:center;isolation:isolate}
@@ -107,7 +106,6 @@ noscript{position:absolute;inset:60% 6% auto;padding:16px;background:#081927;tex
 .panel{position:relative;width:min(100%,540px);min-height:max(575px,var(--h));max-height:max(575px,var(--h));padding:max(15px,calc(var(--safe-t) + 8px)) clamp(16px,5vw,36px) max(13px,var(--safe-b));display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:clamp(10px,calc(var(--unit)*1.98),24px);text-align:center}
 .subnav{height:45px}
 .subnav .glass{background:#18344136}
-#identity{letter-spacing:.23em;text-indent:.23em;font-size:14px;color:#efddc4}
 .caption{position:relative;text-align:center;min-height:80px}
 .caption h1{font-size:clamp(23px,min(7.1vw,calc(var(--unit)*3.48)),31px)}
 .count{font-size:15px;color:#dbc39c;letter-spacing:.16em;line-height:1.1;margin-bottom:8px}
@@ -177,7 +175,7 @@ dialog input{margin:20px auto 0;width:100%;height:59px;letter-spacing:.26em;font
  #other{margin-top:1px}
 }
 @media(max-width:340px){
- .mark span{font-size:14px}
+ .mark img{width:104px;height:32px}
  .nav{padding-left:15px;padding-right:15px}
  .hint{font-size:12px}
  #navigator.views{gap:6px}
@@ -189,7 +187,7 @@ dialog input{margin:20px auto 0;width:100%;height:59px;letter-spacing:.26em;font
 @media(max-height:540px) and (orientation:landscape){
  .cinema{width:calc(.5 * var(--h));mask-image:none;-webkit-mask-image:none}
  .nav{padding:10px 4vw}
- .nav .mark span{font-size:13px}
+ .nav .mark img{width:98px;height:30px}
  .arrival{align-items:center;position:absolute;width:41%;inset:17% 1% 0 auto;justify-content:center;padding:0}
  .cinema{left:29%}
  body[data-view="screening"] .cinema{left:50%}
@@ -214,7 +212,7 @@ dialog input{margin:20px auto 0;width:100%;height:59px;letter-spacing:.26em;font
 
 
 #navigator.views .thumb{background-position:center}
-#identity,.count{font-variant-numeric:lining-nums;font-feature-settings:'lnum'}
+.count{font-variant-numeric:lining-nums;font-feature-settings:'lnum'}
 #photoWell{max-height:min(100%,109vw);border-radius:7px}
 @supports(container-type:size){
  .mat{container-type:size}
