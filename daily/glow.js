@@ -23,8 +23,8 @@ function dotSprite(){
  const bitmap=document.createElement('canvas');
  bitmap.width=bitmap.height=48;
  const p=bitmap.getContext('2d'),g=p.createRadialGradient(24,24,0,24,24,24);
- g.addColorStop(0,'#fffef0');g.addColorStop(.15,'#ffe9ac');
- g.addColorStop(.28,'#ffcf7bcc');g.addColorStop(.65,'#efa85025');g.addColorStop(1,'#ffcb5400');
+ g.addColorStop(0,'#fff9d0');g.addColorStop(.15,'#f7bb4c');
+ g.addColorStop(.28,'#d48c39dc');g.addColorStop(.65,'#faad452b');g.addColorStop(1,'#ffcb5400');
  p.fillStyle=g;p.fillRect(0,0,48,48);return bitmap;
 }
 function stopSparks(){

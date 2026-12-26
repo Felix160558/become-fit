@@ -3,25 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#030e1c">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#e7eff9">
+<meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="四项日常">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>四项日常 · Become Fit</title>
 <link rel="icon" href="../assets/signet.svg">
 <link rel="apple-touch-icon" href="../assets/icon.png">
-<link rel="preload" as="image" href="../assets/horizon.webp">
-<link rel="stylesheet" href="day.css?v=13">
-<link rel="stylesheet" href="plan.css?v=13">
-<script defer src="store.js?v=13"></script>
-<script defer src="plan.js?v=13"></script>
-<script defer src="summit.js?v=13"></script>
-<script defer src="glow.js?v=13"></script>
-<script defer src="day.js?v=13"></script>
+<link rel="preload" as="image" href="art/morning.webp">
+<link rel="stylesheet" href="day.css?v=14">
+<link rel="stylesheet" href="plan.css?v=14">
+<script defer src="store.js?v=14"></script>
+<script defer src="plan.js?v=14"></script>
+<script defer src="summit.js?v=14"></script>
+<script defer src="glow.js?v=14"></script>
+<script defer src="day.js?v=14"></script>
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -64,7 +64,7 @@
    <button id="back" aria-label="返回计划"><svg aria-hidden="true"><use href="#prev"/></svg></button>
    <span class="date" id="entryDate"></span>
   </header>
-  <div class="product"><img id="art" alt=""></div>
+  <div class="product" aria-hidden="true"><div class="shore"><span class="still" id="art"></span></div></div>
   <h1 id="category" tabindex="-1"></h1>
   <section id="guide" aria-labelledby="category" hidden>
    <div id="guideMeta"></div>

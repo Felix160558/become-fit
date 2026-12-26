@@ -152,8 +152,9 @@ function renderHome(){
   const r=day[id],name=kinds[id].name,el=node('div','chapter'+(r?.done?' done':''));
   el.dataset.id=id;
   const open=button('',()=>edit(id),'chapter-main');
-  const visual=node('span','thumb'),img=node('img');
-  img.src='art/'+id+'.webp';img.alt='';img.decoding='async';visual.append(img);
+  const visual=node('span','thumb');
+  visual.setAttribute('aria-hidden','true');
+  visual.append(node('span','still'));
   const copy=node('span','chapter-copy');
   copy.append(node('span','chapter-name',name));
   if(plans.known(id)){
@@ -281,7 +282,6 @@ function edit(id,fromHistory=false,manual=false){
  $('entry').dataset.kind=id;
  $('category').textContent=kind.name;
  $('entryDate').textContent=labelDate(date);
- $('art').src='art/'+id+'.webp';
  const guided=plans.known(id)&&!manual;
  $('entry').classList.toggle('guided',guided);
  $('editor').hidden=guided;$('guide').hidden=!guided;
