@@ -30,7 +30,7 @@ h1{text-align:center;font-size:clamp(25px,6.9vw,30px);letter-spacing:.052em;text
 @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .bar{position:absolute;top:max(calc(var(--top) + 8px),calc(3.45 * var(--vh)));left:0;right:0;z-index:1;display:flex;min-height:44px;align-items:center}
 .brand-bar{justify-content:space-between;padding:0 calc(var(--gutter) - 5px)}
-.brand{display:flex;align-items:center;color:var(--ink);gap:9px}
+.brand{display:flex;align-items:center;color:var(--ink);gap:9px;min-height:44px;text-decoration:none;touch-action:manipulation}
 .brand img{display:block;width:30px;height:30px;border-radius:23%;flex:none}
 .brand span{font:500 16px/1 Roman,Baskerville,serif;letter-spacing:.175em;white-space:nowrap}
 .date{display:flex;align-items:center;min-height:44px;gap:5px;font-size:13px;letter-spacing:.05em;color:var(--type);font-variant-numeric:tabular-nums;white-space:nowrap}

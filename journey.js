@@ -13,7 +13,17 @@ const sameDevice = location.hostname === '127.0.0.1' || location.hostname === 'l
 const privateSite = ((localIP(location.hostname) && location.protocol === 'https:') || sameDevice) && location.pathname==='/';
 const params = new URLSearchParams(location.hash.substring(1));
 let invitation = privateSite && /^[\w-]{43}$/.test(params.get('pair') || '') ? params.get('pair') : '';
-const afterScan = Boolean(invitation && params.has('intro'));
+const handTyped=privateSite&&location.hash==='#manual';
+const afterScan=handTyped||Boolean(invitation&&(params.has('intro')||!sameDevice));
+const backToLogin=!privateSite&&location.hash==='#login';
+if(backToLogin||handTyped)history.replaceState(null,'',location.pathname+location.search);
+if(privateSite){
+ for(const id of ['daily','resultDaily']){
+  const link=$(id);
+  link.href='https://felix160558.github.io/become-fit/daily/?v=18';
+  link.target='_blank';link.rel='noopener noreferrer';
+ }
+}
 if (params.has('pair')) {history.replaceState(null,'',location.pathname);params.delete('pair')}
 const views = ['左转近照','右转近照','左转全身','右转全身','后侧全身','正背全身'];
 const takes = [
@@ -121,22 +131,62 @@ const fallback=mobile?compact:lite;
 const preferred=(dataSaver||(mobile&&slowStart()))?fallback:mobile?phone:full;
 const publicSite=!privateSite&&location.pathname==='/become-fit/'&&
  (location.hostname==='felix160558.github.io'||sameDevice);
-let cacheReady;
+const filmCache='become-fit:/become-fit/:18';
+const sizes=new Map([[phone,5502355],[compact,1614323]]);
+let worker,storage,cacheReady,queuedExtras=false;
+if(publicSite){
+ try{worker=navigator.serviceWorker;storage=window.caches}catch{}
+}
 function enableCache(){
- if(cacheReady||!publicSite||!('serviceWorker' in navigator))return;
- cacheReady=navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'})
-  .then(()=>navigator.serviceWorker.ready).catch(()=>null);
+ if(cacheReady||!worker?.register)return;
+ try{
+  cacheReady=worker.register('./sw.js',{scope:'./',updateViaCache:'none'})
+   .then(()=>worker.ready).catch(()=>null);
+ }catch{worker=null}
 }
-function rememberOpening(){
+function rememberOpening(clip=null,extras=false){
+ if(!publicSite)return;
  enableCache();
- const src=film.currentSrc;
- cacheReady?.then(registration=>registration?.active?.postMessage({
-  film:!dataSaver&&mobile?src:null
- }));
+ if(extras)queuedExtras=true;
+ cacheReady?.then(reg=>reg?.active?.postMessage({
+  film:!dataSaver&&mobile&&sizes.has(clip)?new URL(clip,location.href).href:null,
+  extras:extras&&!dataSaver
+ })).catch(()=>{});
 }
-let attempt=0,deadline,asleep=document.hidden,relaunch=false,choosingQR=false;
-let lastTime=0,resumeAt=0;
+let attempt=0,deadline,asleep=document.hidden,relaunch=false;
+let lastTime=0,resumeAt=0,cut=preferred,needsTouch=false;
+let savedCut='',warmURL='',warming=null,announced='';
 const watching=()=>state.mode==='screening'&&!asleep;
+// On a cold, sound-blocked launch iOS doesn't preload media reliably. Use the
+// same public MP4 for the initial tap and for the next launch, before SW control.
+function prepareCut(){
+ if(!publicSite||!mobile||dataSaver||warming||savedCut===cut||!sizes.has(cut))return;
+ const src=cut,ctl=new AbortController();
+ warming=ctl;
+ const timer=setTimeout(()=>ctl.abort(),24000);
+ (async()=>{
+  const address=new URL(src,location.href).href;
+  const cache=await storage?.open(filmCache).catch(()=>null);
+  const hit=await cache?.match(address).catch(()=>null);
+  const response=hit||await fetch(address,{cache:'force-cache',credentials:'omit',redirect:'error',signal:ctl.signal});
+  if(response.status!==200||response.redirected||response.headers.has('Content-Range'))return;
+  const body=await response.blob();
+  if(body.type.split(';')[0]!=='video/mp4'||body.size!==sizes.get(src))return;
+  if(cut===src){
+   if(warmURL)URL.revokeObjectURL(warmURL);
+   warmURL=URL.createObjectURL(body);
+   savedCut=src;
+   if(needsTouch&&state.mode==='screening'&&!resumeAt){
+    film.src=warmURL;film.preload='auto';
+   }
+  }
+  if(cache&&!hit){
+   await cache.put(address,new Response(body,{headers:{'Content-Type':'video/mp4',
+    'Content-Length':String(body.size),'Accept-Ranges':'bytes'}}));
+  }
+  if(!queuedExtras)rememberOpening(null,true);
+ })().catch(()=>{}).finally(()=>{clearTimeout(timer);if(warming===ctl)warming=null});
+}
 function prepareLogin(){
  const last=$('last');
  if(last.src)return;
@@ -144,62 +194,60 @@ function prepareLogin(){
  document.fonts?.load('400 28px Silk').catch(()=>{});
  document.fonts?.load('500 16px Cormorant').catch(()=>{});
 }
+function allowTap(enabled){
+ needsTouch=enabled;
+ visible('listen',enabled);
+ opening.setAttribute('aria-label',enabled?'轻触有声播放，上滑直接进入':'初照，14.5 秒有声短片');
+ if(enabled){
+  opening.setAttribute('role','button');opening.tabIndex=0;
+ }else{
+  opening.removeAttribute('role');opening.removeAttribute('tabindex');
+ }
+}
 function stopIntro(){
  prepareLogin();
- ++attempt;
- clearTimeout(deadline);
+ ++attempt;clearTimeout(deadline);allowTap(false);
  film.pause();
- // Keep the final video frame behind the login text until the matching image is ready.
  if($('last').naturalWidth||!film.ended)film.hidden=true;
 }
 on('last','load',()=>{if(state.mode!=='screening')film.hidden=true});
 function enter(){
- if(state.mode==='screening')scene('login');
+ if(state.mode!=='screening')return;
+ scene('login');
+ if(!warming&&!queuedExtras)rememberOpening(savedCut===cut?null:cut,true);
 }
 function waitForProgress(){
  clearTimeout(deadline);
  lastTime=film.currentTime;
- const timeout=film.getAttribute('src')===phone?(lastTime>0?5000:3400):10000;
+ const timeout=cut===phone?(lastTime>0?5000:3400):10000;
  deadline=setTimeout(recover,timeout);
 }
 function recover(){
  if(!watching())return;
- if(film.getAttribute('src')===fallback)return enter();
+ if(cut===fallback)return enter();
  resumeAt=film.currentTime;
- film.src=fallback;
- playIntro(!film.muted);
+ cut=fallback;
+ film.src=cut;
+ playIntro();
 }
 on('movie','loadedmetadata',()=>{
  if(state.mode==='screening'&&resumeAt>0&&resumeAt<film.duration)film.currentTime=resumeAt;
  resumeAt=0;
 });
-function allowTap(enabled){
- opening.setAttribute('aria-label',enabled?'轻触播放声音':'初照，14.5 秒有声短片');
- if(enabled){
-  opening.setAttribute('role','button');
-  opening.tabIndex=0;
- }else{
-  opening.removeAttribute('role');
-  opening.removeAttribute('tabindex');
- }
-}
-async function playIntro(sound){
+async function playIntro(){
  if(!watching())return;
  const ticket=++attempt;
- film.hidden=false;
- film.muted=!sound;
- allowTap(!sound);
+ film.hidden=false;film.muted=false;allowTap(false);
  waitForProgress();
  try{
+  // No await before play(). The original trusted tap must reach this call.
   await film.play();
  }catch(error){
   if(ticket!==attempt||!watching())return;
   if(error.name==='NotAllowedError'){
-   if(sound)return playIntro(false);
-   // If even silent playback needs a gesture, leave the rose briefly, never a modal.
-   film.hidden=true;
-   clearTimeout(deadline);
-   deadline=setTimeout(enter,3500);
+   // Keep frame zero. Do not advance a silent cut and lose the first notes.
+   clearTimeout(deadline);film.hidden=true;allowTap(true);
+   if(film.currentTime<.08)prepareCut();
   }else if(error.name!=='AbortError')recover();
  }
 }
@@ -207,66 +255,91 @@ function start(){
  if(state.busy||sheet.open||state.mode==='pulling')return;
  resumeAt=0;
  scene('screening');
- const src=film.getAttribute('src')===fallback?fallback:preferred;
+ const src=savedCut===cut&&warmURL?warmURL:cut;
  if(film.getAttribute('src')!==src||film.error)film.src=src;
  else if(film.readyState)film.currentTime=0;
- playIntro(true);
+ playIntro();
 }
 function hear(){
- // Stay inside the trusted gesture. Never rewind, pause or reload a running film.
- if(watching()&&(film.muted||film.paused))playIntro(true);
+ if(!watching()||(!needsTouch&&!film.paused))return;
+ if(!film.getAttribute('src'))return start();
+ // A fast tap takes priority over a cold prefetch. Native streaming can start
+ // before the last bytes arrive. A full verified copy is saved once buffered.
+ if(warming&&!warmURL)warming.abort();
+ playIntro();
 }
 tap('screening',hear);
 on('screening','keydown',e=>{
  if(e.key==='Enter'||e.key===' '){e.preventDefault();hear()}
 });
+let originTouch;
+on('screening','touchstart',e=>{
+ const t=e.touches.length===1&&e.touches[0];
+ originTouch=t?[t.clientX,t.clientY]:null;
+},{passive:true});
+on('screening','touchend',e=>{
+ const t=e.changedTouches[0];
+ if(originTouch&&t&&originTouch[1]-t.clientY>65&&Math.abs(originTouch[0]-t.clientX)<55)enter();
+ originTouch=null;
+},{passive:true});
 tap('home',start);
 on('movie','playing',()=>{
  if(!watching()){film.pause();return}
- waitForProgress();
- adapt();
+ allowTap(false);waitForProgress();adapt();
 });
+function buffered(){
+ const ranges=film.buffered;
+ return ranges.length&&ranges.end(ranges.length-1)>=film.duration-.1;
+}
+function saveBuffered(){
+ if(!watching()||!buffered()||announced===cut||warming)return;
+ announced=cut;
+ rememberOpening(savedCut===cut?null:cut,true);
+}
+on('movie','progress',saveBuffered);
 on('movie','timeupdate',()=>{
- // Give a constrained connection to the movie until the last frames arrive.
- // stopIntro also prepares the background if the user leaves the film early.
- if(film.getAttribute('src')!==compact||film.buffered.length&&film.buffered.end(0)>=film.duration-.1){
+ if(!watching())return;
+ if(cut!==compact||buffered()){
   if(film.currentTime>1.2)prepareLogin();
-  if(film.currentTime>2.5)enableCache();
-  if(watching()&&!$('far').src&&film.currentTime>5&&film.buffered.length&&film.buffered.end(0)>=film.duration-.1)prepareRetreat();
+  if(!$('far').src&&film.currentTime>5&&buffered())prepareRetreat();
  }
- if(watching()&&!film.paused&&film.currentTime>lastTime)waitForProgress();
+ saveBuffered();
+ if(!film.paused&&film.currentTime>lastTime)waitForProgress();
 });
 on('movie','error',()=>{if(film.error)recover()});
-on('movie','ended',()=>{
- if(!film.ended)return;
- enter();
- rememberOpening();
-});
+on('movie','ended',()=>{if(film.ended)enter()});
 on('movie','pause',()=>{
- if(watching()&&film.paused&&!film.ended&&!film.error&&!film.hidden)allowTap(true);
+ if(watching()&&film.paused&&!film.ended&&!film.error&&!film.hidden){
+  clearTimeout(deadline);allowTap(true);
+ }
+});
+window.addEventListener('appinstalled',()=>{
+ enableCache();
+ if(film.paused&&!film.ended)prepareCut();
+ else rememberOpening(cut,true);
 });
 function suspend(){
  if(asleep)return;
  asleep=true;
- relaunch=installed&&!privateSite&&state.mode==='login'&&!sheet.open&&!choosingQR;
+ relaunch=installed&&!privateSite&&state.mode==='login'&&!sheet.open&&!$('scanner').open&&!window.aydewScan?.busy();
  if(state.mode==='pulling'){
   clearTimeout(pullTimeout);retreat.pause();
  }
  if(state.mode==='screening'){
-  ++attempt;
-  clearTimeout(deadline);
-  film.pause();
+  ++attempt;clearTimeout(deadline);film.pause();
  }
 }
 function wake(){
  if(!asleep||document.hidden)return;
  asleep=false;
  if(state.mode==='pulling')playRetreat();
- if(relaunch&&state.mode==='login'&&!choosingQR)start();
+ if(relaunch&&state.mode==='login'&&!$('scanner').open&&!window.aydewScan?.busy())start();
  else if(watching()){
   if(film.ended)enter();
   else if(film.error)recover();
-  else playIntro(!film.muted);
+  else if(needsTouch)prepareCut();
+  else if(film.getAttribute('src'))playIntro();
+  else start();
  }
  relaunch=false;
  if(state.paired&&pending())poll(20);
@@ -275,9 +348,25 @@ document.addEventListener('visibilitychange',()=>document.hidden?suspend():wake(
 window.addEventListener('pagehide',suspend);
 window.addEventListener('pageshow',wake);
 function initCinema(){
- if(!afterScan)start();
+ enableCache();
+ if(afterScan||backToLogin)enter();
+ else if(mobile&&worker?.controller&&storage){
+  // Choose one complete local cut before starting. A single URL must denote
+  // the same bytes for the entire playback, including every range request.
+  const stamp=attempt;
+  const begin=version=>{
+   if(attempt!==stamp||state.mode!=='screening')return;
+   if(version)cut=version;
+   start();
+  };
+  const cuts=preferred===phone?[phone,compact]:[compact,phone];
+  const limit=setTimeout(()=>begin(),90);
+  Promise.all(cuts.map(src=>storage.match(src,{cacheName:filmCache}).then(r=>
+   r?.status===200&&Number(r.headers.get('Content-Length'))===sizes.get(src)))).then(found=>{
+    clearTimeout(limit);begin(cuts[found.indexOf(true)]);
+   }).catch(()=>{clearTimeout(limit);begin()});
+ }else start();
  $('design').media='all';
- if(afterScan)enter();
  for(let i=0;i<29;i++){
   const speck=document.createElement('i');
   speck.style.cssText='top:'+((i*31.15+14)%100)+'%;left:'+((i*77.33+4)%100)+'%;animation-delay:-'+(i*.71)+'s;animation-duration:'+(7+(i*47)%11)+'s';
@@ -286,7 +375,7 @@ function initCinema(){
 }
 function loginCopy() {
  if(!privateSite) {
-  write('loginHint','照片只在你的手机和 Mac 之间传输');
+  write('loginHint','扫描 Mac 上的配对码，连接私人空间');
   write('loginText','扫码登录');icon('scan');return;
  }
  const waiting=state.paired&&state.batch;
@@ -315,22 +404,22 @@ async function resume(){
   const session=await api('session');
   if(state.busy)return;
   if(session.paired){state.paired=true;state.batch=session.batch;invitation=''}
-  if(state.mode==='login')loginCopy();
- }catch {}
+  if(state.mode==='login'){
+   loginCopy();
+   if(handTyped&&!state.paired&&!sheet.open)pairManually();
+  }
+ }catch {if(handTyped&&state.mode==='login')pairManually()}
 }
-function chooseQR(){
- sheet.close();
- choosingQR=true;
- $('qrInput').click();
-}
-function pairingInfo() {
- ask('与 Mac 配对','在 Mac 上打开 AYDEW 私人配对页。两台设备连同一个 Wi-Fi，用手机相机扫描 Mac 上的配对码。也可以在这里拍下二维码。配对码只在本机识别。','拍摄配对码',chooseQR,'先看示例',demo);
+function pairingInfo(){
+ if(window.aydewScan)return window.aydewScan.open(ask);
+ ask('连接你的 Mac','扫码组件还在下载。也可以用 iPhone 相机扫描 Mac 上「手机配对」窗口中的一次性二维码。','重试',()=>{sheet.close();pairingInfo()},'先看示例',demo);
 }
 function pairManually(note='') {
  invitation='';
  const field=document.createElement('input');
  field.type='text';field.inputMode='numeric';field.maxLength=8;
  field.autocomplete='one-time-code';field.placeholder='0000 0000';
+ field.addEventListener('paste',e=>{const v=e.clipboardData?.getData('text').replace(/[\\s-]/g,'');if(/^\\d{8}$/.test(v)){e.preventDefault();field.value=v}});
  field.setAttribute('aria-label','8 位配对码');
  field.oninput=()=>{field.value=field.value.replace(/\D/g,'').slice(0,8)};
  const submit=()=>{
@@ -363,13 +452,7 @@ tap('loginButton',()=>{
  if(invitation)return link(invitation);
  pairManually();
 });
-function reader() {
- if(window.jsQR)return Promise.resolve();
- return new Promise((ok,fail)=>{
-  const s=document.createElement('script');
-  s.src='assets/qr-reader.js';s.onload=ok;s.onerror=fail;document.head.append(s);
- });
-}
+
 function readImage(file) {
  return new Promise((ok,fail)=>{
   const src=URL.createObjectURL(file);
@@ -379,30 +462,6 @@ function readImage(file) {
   img.src=src;
  });
 }
-on('qrInput','cancel',()=>{choosingQR=false});
-on('qrInput','change',async ev=>{
- choosingQR=false;
- const file=ev.target.files[0];ev.target.value='';
- if(!file)return;
- try {
-  if(file.size>24e6)throw Error();
-  const [img]=await Promise.all([readImage(file),reader()]);
-  const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
-  const ratio=Math.min(1,1450/Math.max(img.width,img.height));
-  canvas.width=img.width*ratio;canvas.height=img.height*ratio;
-  g.drawImage(img,0,0,canvas.width,canvas.height);
-  const pic=g.getImageData(0,0,canvas.width,canvas.height);
-  const match=window.jsQR(pic.data,pic.width,pic.height,{inversionAttempts:'dontInvert'});
-  canvas.width=canvas.height=1;
-  if(!match)throw Error();
-  const u=new URL(match.data);
-  if(u.protocol!=='https:'||u.username||u.password||u.pathname!=='/'||u.search||u.port!=='8743'||!localIP(u.hostname)||u.hostname==='127.0.0.1'||!/^#pair=[\w-]{43}$/.test(u.hash))throw Error();
-  ask('连接私人空间','请确认 Mac 上的地址是 '+u.host+'。如系统提示证书未受信任，请先与 Mac 的指纹核对，无法核对时请勿上传。','前往登录',()=>{location.assign(u.href+'&intro=1')},'取消');
- }catch{
-  ask('未识别到配对码','请用手机系统相机直接扫描你 Mac 上最新的 AYDEW 二维码。','重新拍摄',chooseQR,'取消');
- }
-});
-
 
 function releaseFiles(){
  for(const f of state.files)if(f?.src)URL.revokeObjectURL(f.src);
@@ -432,7 +491,7 @@ function prepareRetreat(requested=false){
  if(!$('far').src)$('far').src='assets/horizon.webp?v=11';
  if(reduced||(dataSaver&&!requested))return;
  if(!pullReady){
-  const light=dataSaver||preferred===compact||film.getAttribute('src')===compact;
+  const light=dataSaver||cut===compact;
   const source=light?loadPull(tinyPull):loadPull('assets/retreat.mp4?v=11').catch(()=>loadPull(tinyPull));
   pullReady=source.then(url=>{
    retreat.preload='auto';retreat.src=url;
@@ -625,6 +684,7 @@ function paint(){
  write('identity',sample?'示例  ·  AYDEW':'AYDEW');
  write('photoTitle',waiting&&state.batch?.status==='error'?'生成中断':title);
  write('batchState','');write('label','');
+ visible('resultDaily',results&&(sample||!waiting)&&!state.busy);
  visible('replace',!sample&&!results&&!!selected&&!state.busy);
  visible('focusLines',!results&&!state.busy);
  renderNavigation(results);
