@@ -143,3 +143,28 @@
  #glow,#stardust{display:none}
  *{transition:none!important;animation:none!important}
 }
+
+/* The path is visible only after a goal has been confirmed. */
+#home.has-path .landscape{height:clamp(158px,calc(29 * var(--vh)),290px)}
+#home.has-path #chapters{margin-top:12px}
+#home.has-path #progress,#guidePath{
+ width:min(100% - 2 * var(--gutter),342px);margin:10px auto 0;
+ font-size:13px;line-height:1.5;letter-spacing:.015em;color:var(--pale);
+ font-variant-numeric:tabular-nums;text-align:center
+}
+#guidePath{width:min(100%,342px)}
+.path-line{display:flex;align-items:baseline;justify-content:space-around;gap:3px 10px;flex-wrap:wrap;color:var(--ink);font-size:14px}
+.path-line strong{font-weight:500;color:var(--gold)}
+.path-meter{appearance:none;-webkit-appearance:none;display:block;border:none;height:5px;width:100%;margin:7px auto;border-radius:5px;overflow:hidden;background:#dce3e6;color:#b57b3b}
+.path-meter::-webkit-progress-bar{background:#dce3e6}
+.path-meter::-webkit-progress-value{background:linear-gradient(90deg,#b0783c,#d89d54);border-radius:5px}
+.path-meter::-moz-progress-bar{background:#b0783c;border-radius:5px}
+#guide.has-path #planList{margin-top:8px}
+#finale.has-path #awardScore:before{content:none}
+@media(max-width:360px){
+ #home.has-path #progress,#guidePath{font-size:12px}
+ .path-line{font-size:13px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .path-meter::-webkit-progress-value{transition:width .42s var(--ease)}
+}

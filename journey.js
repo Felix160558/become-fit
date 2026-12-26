@@ -18,8 +18,7 @@ const afterScan=handTyped||Boolean(invitation&&(params.has('intro')||!sameDevice
 const ownerEntry=!privateSite&&location.hash==='#mac';
 const guest=!privateSite&&!ownerEntry;
 
-// Only the existence of a receipt is signaled to the rest of AYDEW.
-// An explicit return to the home screen still exposes the normal daily flow.
+// Anonymous guests see photography first. Only a receipt flag crosses pages.
 function hasPortrait(){
  try{return guest&&localStorage.getItem('aydew-beta-v1')==='active'}catch{return false}
 }
@@ -27,16 +26,27 @@ if(hasPortrait()&&!location.hash&&navigator.onLine){
  location.replace('./beta/');return;
 }
 function refreshPortrait(){
- if(guest)write('sample',hasPortrait()?'我的六张图':'视角示例');
+ if(!guest)return;
+ let goal=false;
+ try{goal=!!localStorage.getItem('aydew:goal:v1')}catch{}
+ const active=hasPortrait();
+ write('shootCopy',active?'查看我的影像':'拍下现在的我');
+ $('shoot').href=active?'beta/':'beta/#capture';
+ write('loginHint',active?'回到你的专属影像':'一张正脸，一张全身，一张侧身');
+ write('sample','先看示例');
+ visible('daily',quickEntry||goal||active);
+ visible('portrait',quickEntry&&!active&&!goal);
+ visible('invite',quickEntry);
+ visible('sample',true);
 }
 window.addEventListener('pageshow',refreshPortrait);
-window.addEventListener('storage',e=>{if(!e.key||e.key==='aydew-beta-v1')refreshPortrait()});
+window.addEventListener('storage',e=>{if(!e.key||e.key==='aydew-beta-v1'||e.key==='aydew:goal:v1')refreshPortrait()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPortrait()});
 const quickEntry=guest&&new URLSearchParams(location.search).get('try')==='20';
 const backToLogin=quickEntry||ownerEntry||(!privateSite&&['#login','#start'].includes(location.hash));
-if(backToLogin||handTyped)history.replaceState(null,'',location.pathname+location.search);
+if(backToLogin||handTyped||location.hash==='#first')history.replaceState(null,'',location.pathname+location.search);
 if(!guest){
- visible('portrait',false);visible('invite',false);visible('loginButton',true);
+ visible('portrait',false);visible('shoot',false);visible('daily',true);visible('invite',false);visible('loginButton',true);
  write('loginTitle','你的私人空间');
  $('entryRoutes').appendChild($('daily'));
  $('daily').className='text';$('daily').firstChild.data='四项日常 ';
@@ -51,7 +61,7 @@ if(!guest){
 if(privateSite){
  for(const id of ['daily','resultDaily']){
   const link=$(id);
-  link.href='https://felix160558.github.io/become-fit/daily/?v=20';
+  link.href='https://felix160558.github.io/become-fit/daily/?v=22';
   link.target='_blank';link.rel='noopener noreferrer';
  }
 }
@@ -152,7 +162,6 @@ on('last','load',wash);
 on('far','load',wash);
 
 // Start in the film itself. play() lets us distinguish policy denial from a bad file.
-const opening=$('screening');
 const full='assets/bloom.mp4?v=4',phone='assets/bloom-phone.mp4?v=6',lite='assets/bloom-lite.mp4?v=4';
 const compact='assets/bloom-compact.mp4?v=7';
 const dataSaver=navigator.connection?.saveData||['slow-2g','2g','3g'].includes(navigator.connection?.effectiveType);
@@ -170,7 +179,7 @@ const fallback=mobile?compact:lite;
 const preferred=(dataSaver||(mobile&&slowStart()))?fallback:mobile?phone:full;
 const publicSite=!privateSite&&location.pathname==='/become-fit/'&&
  (location.hostname==='felix160558.github.io'||sameDevice);
-const filmCache='become-fit:/become-fit/:21';
+const filmCache='become-fit:/become-fit/:22';
 const sizes=new Map([[phone,5502355],[compact,1614323]]);
 let worker,storage,cacheReady,queuedExtras=false;
 if(publicSite){
@@ -193,11 +202,10 @@ function rememberOpening(clip=null,extras=false){
  })).catch(()=>{});
 }
 let attempt=0,deadline,asleep=document.hidden,relaunch=false;
-let lastTime=0,resumeAt=0,cut=preferred,needsTouch=false;
+let lastTime=0,resumeAt=0,cut=preferred,retriedPause=false;
 let savedCut='',warmURL='',warming=null,announced='';
 const watching=()=>state.mode==='screening'&&!asleep;
-// On a cold, sound-blocked launch iOS doesn't preload media reliably. Use the
-// same public MP4 for the initial tap and for the next launch, before SW control.
+// Warm a verified local copy for a future start without replacing live media.
 function prepareCut(){
  if(!publicSite||!mobile||dataSaver||warming||savedCut===cut||!sizes.has(cut))return;
  const src=cut,ctl=new AbortController();
@@ -215,9 +223,6 @@ function prepareCut(){
    if(warmURL)URL.revokeObjectURL(warmURL);
    warmURL=URL.createObjectURL(body);
    savedCut=src;
-   if(needsTouch&&state.mode==='screening'&&!resumeAt){
-    film.src=warmURL;film.preload='auto';
-   }
   }
   if(cache&&!hit){
    await cache.put(address,new Response(body,{headers:{'Content-Type':'video/mp4',
@@ -233,19 +238,10 @@ function prepareLogin(){
  document.fonts?.load('400 28px Silk').catch(()=>{});
  document.fonts?.load('500 16px Cormorant').catch(()=>{});
 }
-function allowTap(enabled){
- needsTouch=enabled;
- visible('listen',enabled);
- opening.setAttribute('aria-label',enabled?'轻触有声播放，上滑直接进入':'初照，14.5 秒有声短片');
- if(enabled){
-  opening.setAttribute('role','button');opening.tabIndex=0;
- }else{
-  opening.removeAttribute('role');opening.removeAttribute('tabindex');
- }
-}
 function stopIntro(){
+ $('screening').classList.remove('bloom');
  prepareLogin();
- ++attempt;clearTimeout(deadline);allowTap(false);
+ ++attempt;clearTimeout(deadline);
  film.pause();
  if($('last').naturalWidth||!film.ended)film.hidden=true;
 }
@@ -274,21 +270,23 @@ on('movie','loadedmetadata',()=>{
  if(state.mode==='screening'&&resumeAt>0&&resumeAt<film.duration)film.currentTime=resumeAt;
  resumeAt=0;
 });
-async function playIntro(){
+async function playIntro(muted=film.muted){
  if(!watching())return;
  const ticket=++attempt;
- film.hidden=false;film.muted=false;allowTap(false);
+ film.hidden=false;
+ film.muted=muted;
  waitForProgress();
  try{
-  // No await before play(). The original trusted tap must reach this call.
   await film.play();
  }catch(error){
   if(ticket!==attempt||!watching())return;
   if(error.name==='NotAllowedError'){
-   // Keep frame zero. Do not advance a silent cut and lose the first notes.
-   clearTimeout(deadline);film.hidden=true;allowTap(true);
-   if(film.currentTime<.08)prepareCut();
-  }else if(error.name!=='AbortError')recover();
+   // Retry the same resource in place. Never leave a blocked poster waiting for a tap.
+   if(muted)return enter();
+   return playIntro(true);
+  }
+  // A pause or source change can abort play(). Keep the progress watchdog armed.
+  if(error.name!=='AbortError')recover();
  }
 }
 function start(){
@@ -298,16 +296,15 @@ function start(){
  const src=savedCut===cut&&warmURL?warmURL:cut;
  if(film.getAttribute('src')!==src||film.error)film.src=src;
  else if(film.readyState)film.currentTime=0;
- playIntro();
+ retriedPause=false;
+ playIntro(false);
 }
 function hear(){
- if(!watching()||(!needsTouch&&!film.paused))return;
- if(!film.getAttribute('src'))return start();
- // A fast tap takes priority over a cold prefetch. Native streaming can start
- // before the last bytes arrive. A full verified copy is saved once buffered.
- if(warming&&!warmURL)warming.abort();
- playIntro();
+ if(!watching()||film.ended||!film.getAttribute('src'))return;
+ if(film.paused)playIntro(false);
+ else if(film.muted)film.muted=false;
 }
+on('movie','volumechange',()=>{if(!film.muted)$('screening').classList.remove('bloom')});
 tap('screening',hear);
 on('screening','keydown',e=>{
  if(e.key==='Enter'||e.key===' '){e.preventDefault();hear()}
@@ -320,12 +317,14 @@ on('screening','touchstart',e=>{
 on('screening','touchend',e=>{
  const t=e.changedTouches[0];
  if(originTouch&&t&&originTouch[1]-t.clientY>65&&Math.abs(originTouch[0]-t.clientX)<55)enter();
+ else if(originTouch&&t&&Math.hypot(originTouch[0]-t.clientX,originTouch[1]-t.clientY)<12)hear();
  originTouch=null;
 },{passive:true});
 tap('home',start);
 on('movie','playing',()=>{
  if(!watching()){film.pause();return}
- allowTap(false);waitForProgress();adapt();
+ if(film.currentTime<.35&&film.muted&&!reduced)$('screening').classList.add('bloom');
+ waitForProgress();adapt();
 });
 function buffered(){
  const ranges=film.buffered;
@@ -344,13 +343,14 @@ on('movie','timeupdate',()=>{
   if(!$('far').src&&film.currentTime>5&&buffered())prepareRetreat();
  }
  saveBuffered();
- if(!film.paused&&film.currentTime>lastTime)waitForProgress();
+ if(!film.paused&&film.currentTime>lastTime){retriedPause=false;waitForProgress()}
 });
 on('movie','error',()=>{if(film.error)recover()});
 on('movie','ended',()=>{if(film.ended)enter()});
 on('movie','pause',()=>{
  if(watching()&&film.paused&&!film.ended&&!film.error&&!film.hidden){
-  clearTimeout(deadline);allowTap(true);
+  // Limit retries until the timeline advances, even if the OS repeatedly pauses.
+  if(!retriedPause){retriedPause=true;playIntro()}
  }
 });
 window.addEventListener('appinstalled',()=>{
@@ -377,7 +377,6 @@ function wake(){
  else if(watching()){
   if(film.ended)enter();
   else if(film.error)recover();
-  else if(needsTouch)prepareCut();
   else if(film.getAttribute('src'))playIntro();
   else start();
  }
@@ -641,7 +640,7 @@ function openPrivate(){
  state.offline=false;state.busy=false;
  scene('studio');paint();if(state.batch)poll(10);
 }
-tap('sample',()=>hasPortrait()?location.assign('./beta/'):demo());
+tap('sample',demo);
 function sprite(el,type,x,y,mini=false){
  if(mini){
   el.style.backgroundImage='url("assets/'+type+'.webp")';
@@ -769,9 +768,9 @@ async function makePrint(){
    if(stack)y+=ih+gap;else x+=iw+gap;
   });
   const cy=canvas.height-56,logo=$('identity');
-  const mark=Math.min(185,w*.36);
+  const mark=Math.min(147,w*.30);
   if(logo.complete&&logo.naturalWidth){
-   ctx.drawImage(logo,0,logo.naturalHeight*.35,logo.naturalWidth,logo.naturalHeight*.30,edge-4,cy-mark*.15,mark,mark*.30);
+   ctx.drawImage(logo,edge,cy-mark*.10,mark,mark*84/426);
   }else{
    ctx.font='bold 24px sans-serif';ctx.fillStyle='#ffcd68';ctx.fillText('AYDEW',edge,cy+8,mark);
   }

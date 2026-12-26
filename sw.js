@@ -3,16 +3,16 @@
 const base=self.registration.scope;
 const url=path=>new URL(path,base).href;
 const prefix='become-fit:/become-fit/:';
-const release=prefix+'21';
-const page=url('?v=21');
-const entries=new Set(['','index.html','?v=4','?v=5','?v=6','?v=7','?v=11','?v=17','?v=18','?v=19','?v=20','?v=20.1','?v=21','?try=20'].map(url));
-const shell=['journey.js?v=21','invite.js?v=20','studio.css?v=20','assets/aydew-512.png?v=19','apple-touch-icon.png','manifest.webmanifest?v=19'].map(url);
+const release=prefix+'22';
+const page=url('?v=22');
+const entries=new Set(['','index.html','?v=4','?v=5','?v=6','?v=7','?v=11','?v=17','?v=18','?v=19','?v=20','?v=20.1','?v=21','?v=22','?try=20'].map(url));
+const shell=['journey.js?v=22','invite.js?v=20','studio.css?v=22','assets/aydew-512.png?v=19','assets/wordmark.svg?v=22','assets/wordmark-day.svg?v=22','apple-touch-icon.png','manifest.webmanifest?v=19'].map(url);
 const scenery=['assets/alpine.webp?v=4','assets/roman.woff2','assets/song.woff2',
  'assets/signet.svg?v=19','assets/icon.png?v=19'].map(url);
 const extras=['assets/capture.webp','assets/study.webp'].map(url);
-const daily=url('daily/?v=20');
-const dayFiles=['day.css?v=20','plan.css?v=14','day.js?v=17','store.js?v=14','plan.js?v=14',
- 'glow.js?v=14','summit.js?v=14','manifest.webmanifest?v=19','art/morning.webp','art/lake.woff2',
+const daily=url('daily/?v=22');
+const dayFiles=['day.css?v=22','plan.css?v=22','day.js?v=22','store.js?v=14','plan.js?v=14',
+ 'goal.js?v=22','glow.js?v=22','summit.js?v=14','manifest.webmanifest?v=19','art/morning.webp','art/lake.woff2',
  'art/food.webp','art/skin.webp','art/hair.webp','art/move.webp'].map(path=>url('daily/'+path));
 const assets=new Set([...shell,...scenery,...extras,daily,...dayFiles]);
 const films=new Map([
@@ -32,8 +32,8 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
  if(new URL(base).pathname!=='/become-fit/')throw Error('Unexpected scope');
  const response=await fetch(page,{cache:'no-cache'});
  const html=await response.clone().text();
- if(response.status!==200||response.redirected||!html.includes('src="journey.js?v=21"')||
-    !html.includes('href="studio.css?v=20"')||!html.includes('src="invite.js?v=20"'))throw Error('Release not ready');
+ if(response.status!==200||response.redirected||!html.includes('src="journey.js?v=22"')||
+    !html.includes('href="studio.css?v=22"')||!html.includes('src="invite.js?v=20"'))throw Error('Release not ready');
  const cache=await openCache();
  await cache.addAll(shell.map(src=>new Request(src,{cache:'force-cache'})));
  await cache.put(page,response);
@@ -41,11 +41,11 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  const names=await caches.keys();
- const previous=['20.1','20','19','18','17','11','7','6'].map(v=>prefix+v).find(name=>names.includes(name));
+ const previous=['21','20.1','20','19','18','17','11','7','6'].map(v=>prefix+v).find(name=>names.includes(name));
  if(previous){
   try{
    const before=await caches.open(previous),current=await openCache();
-   const sameDaily=[prefix+'20',prefix+'20.1'].includes(previous)?[daily,...dayFiles]:dayFiles.filter(src=>!src.includes('?v=20'));
+   const sameDaily=dayFiles.filter(src=>!src.includes('?v=22'));
    for(const src of [...media.keys(),...scenery,...extras,...sameDaily]){
     const saved=await before.match(src);
     if(!saved||saved.status!==200||saved.redirected||saved.headers.has('Content-Range'))continue;
@@ -67,7 +67,7 @@ async function persist(src,response){
  const expected=media.get(src);
  if(!expected){
   if(response.status!==200||response.headers.has('Content-Range'))return;
-  if(src===daily&&!((await response.clone().text()).includes('day.css?v=20')))return;
+  if(src===daily&&!((await response.clone().text()).includes('day.css?v=22')))return;
   return (await openCache()).put(src,response);
  }
  const [type,size]=expected;
@@ -121,7 +121,7 @@ self.addEventListener('fetch',event=>{
  if(req.method!=='GET')return;
  // Some engines retain the client-side #login fragment on navigations.
  const target=req.url.split('#')[0];
- const key=req.mode==='navigate'&&entries.has(target)?page:target;
+ const key=req.mode==='navigate'&&entries.has(target)?page:req.mode==='navigate'&&target===url('daily/?v=20')?daily:target;
  if(key!==page&&!assets.has(key)&&!media.has(key))return;
  const range=req.headers.get('Range');
  if(range&&media.get(key)?.[0]!=='video/mp4')return;

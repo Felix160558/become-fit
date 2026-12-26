@@ -20,19 +20,19 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest?v=19">
   <title>AYDEW · 遇见更好的自己</title>
-  <script defer fetchpriority="high" src="journey.js?v=21"></script>
+  <script defer fetchpriority="high" src="journey.js?v=22"></script>
   <script defer fetchpriority="low" src="invite.js?v=20"></script>
   <!-- The first frame travels with this document. Keep the rest off the critical path. -->
   <style>
     html,body{margin:0;background:#050e17}
-    [hidden],.defs,#bounce,.nav,#screening #listen{display:none}
+    [hidden],.defs,#bounce,.nav{display:none}
     #last{opacity:0}
     #world,#screening{position:relative;min-height:100vh;min-height:100dvh}
     .cinema,.plate,#movie{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
     @media(min-aspect-ratio:59/100){.cinema{width:51.6vh;width:51.6dvh;left:50%;transform:translateX(-50%)}}
     @media(max-aspect-ratio:9/20){.plate,#movie{object-fit:contain}}
   </style>
-  <link id="design" rel="stylesheet" media="print" href="studio.css?v=20" fetchpriority="low">
+  <link id="design" rel="stylesheet" media="print" href="studio.css?v=22" fetchpriority="low">
 </head>
 <body data-view="screening">
 <svg aria-hidden="true" width="0" height="0" class="defs" xmlns="http://www.w3.org/2000/svg">
@@ -63,21 +63,20 @@
  </div>
  <div id="embers" aria-hidden="true"></div>
  <header class="nav">
-  <button class="mark" id="home" aria-label="AYDEW，重播开场"><img src="assets/aydew-512.png?v=19" width="122" height="36" alt="" fetchpriority="low" decoding="async"></button>
+  <button class="mark" id="home" aria-label="AYDEW，重播开场"><img src="assets/wordmark.svg?v=22" width="76" height="15" alt="AYDEW"></button>
  </header>
- <section id="screening" class="scene" aria-label="初照，14.5 秒有声短片">
-  <span id="listen" hidden><span aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>轻触有声播放</span>
- </section>
+ <section id="screening" class="scene" aria-label="初照，轻点开启声音，上滑跳过" role="button" tabindex="0"></section>
  <section id="login" class="scene" hidden aria-labelledby="loginTitle">
   <div class="arrival">
    <h1 id="loginTitle">遇见更好的自己</h1>
-   <p class="hint" id="loginHint">饮食 · 护肤 · 发型 · 运动</p>
-   <a id="daily" class="primary" href="daily/?v=20">开始今天 <svg aria-hidden="true"><use href="#arr"/></svg></a>
+   <p class="hint" id="loginHint">一张正脸，一张全身，一张侧身</p>
+   <a id="shoot" class="primary" href="beta/#capture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 6.5h3l1.7-2.7h5.6l1.7 2.7h3a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2V8.5a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg><span id="shootCopy">拍下现在的我</span></a>
    <button id="loginButton" class="primary" hidden><svg id="loginIcon"><use href="#scan"/></svg><span id="loginText">扫码登录</span></button>
    <div class="routes" id="entryRoutes">
-    <button id="portrait" class="text">今日留影</button>
+    <a id="daily" class="text" href="daily/?v=22" hidden>今日计划</a>
+    <button id="portrait" class="text" hidden>今日留影</button>
     <button id="sample" class="text">先看示例</button>
-    <button class="text" id="invite" aria-label="邀请朋友体验 AYDEW，只分享公开链接">邀请朋友</button>
+    <button class="text" id="invite" hidden aria-label="邀请朋友体验 AYDEW，只分享公开链接">邀请朋友</button>
    </div>
   </div>
  </section>
@@ -89,8 +88,7 @@
  <section id="studio" class="subpage" hidden aria-label="照片与视角">
   <div class="panel">
    <div class="subnav">
-     <button id="prevPage" class="glass" aria-label="返回"><svg><use href="#back"/></svg></button>
-     <img id="identity" src="assets/aydew-512.png?v=19" width="106" height="32" alt="AYDEW" decoding="async" fetchpriority="low">
+     <button id="prevPage" class="backmark" aria-label="返回"><svg><use href="#back"/></svg><img id="identity" src="assets/wordmark.svg?v=22" width="68" height="14" alt="AYDEW"></button>
      <button id="options" class="glass" aria-label="照片与隐私"><svg><use href="#lock"/></svg></button>
    </div>
    <div class="caption">
@@ -115,7 +113,7 @@
     <button id="action" class="primary"><span></span><svg><use href="#arr"/></svg></button>
     <div class="routes">
      <button id="other" class="text"></button>
-     <a id="resultDaily" class="text" href="daily/?v=20" hidden>四项日常 <svg aria-hidden="true"><use href="#arr"/></svg></a>
+     <a id="resultDaily" class="text" href="daily/?v=22" hidden>四项日常 <svg aria-hidden="true"><use href="#arr"/></svg></a>
     </div>
    </div>
   </div>

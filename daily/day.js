@@ -4,6 +4,27 @@
 const $ = id => document.getElementById(id);
 const db = window.Daybook;
 const plans=window.DailyPlanner,glow=window.CheckGlow;
+const goal=window.AydewGoal;
+const care={skin:'按平时习惯洁面',hair:'对镜整理发型'};
+const pct=n=>Number((100*n).toFixed(1))+'%';
+function gainText(before,after){
+ if(!before||!after||after.progress<=before.progress)return '';
+ const delta=Math.round(100*after.value)-Math.round(100*before.value);
+ return delta>0?'+'+(delta/100).toFixed(2)+' 分':'+'+pct(after.progress-before.progress);
+}
+function drawGoal(el,g){
+ const higher=g.target>g.start;
+ const top=node('span','path-line');
+ top.append(node('span','','七日计划 '+pct(g.progress)));
+ if(higher)top.append(node('strong','','计划分 '+g.value.toFixed(2)+' / '+g.target.toFixed(2)));
+ const bar=el.querySelector('.path-meter')||node('progress','path-meter');
+ bar.max=1;bar.value=g.progress;bar.setAttribute('aria-label','七日计划完成度');
+ const note=higher?'实拍 '+g.start.toFixed(1)+' 分 · 仅在复拍后更新':'四项各占 25% · 漏打可顺延';
+ if(bar.parentNode){
+  el.firstChild.replaceWith(top);
+  el.lastChild.textContent=note;
+ }else el.replaceChildren(top,bar,node('span','path-note',note));
+}
 let guidePlan=null;
 const groupDone=(data,id)=>plans.count(plans.parse(id,data[id]));
 const guideCount=data=>groupDone(data,'food')+groupDone(data,'move');
@@ -122,20 +143,34 @@ function statusText(r){
  return feeling||note||(protein?'蛋白质 '+protein+' 克':'')||(r.buy?'购物 · '+r.buy:'已记录');
 }
 function check(id,field,label){
- const yes=field==='done'?'完成':'买到';
+ const basic=field==='care22';
+ const yes=field==='bought'?'买到':'完成';
+ const pressed=basic?day[id]?.fields.care22==='1':day[id][field];
+ const future=field!=='bought'&&date>today&&goal?.read();
  const b=button('',()=>{
   const r=day[id];
   try{
-   day=db.put(date,id,{...r,[field]:!r[field]},r);
+   if(field!=='bought'&&date>db.today()&&goal?.read())return;
+   const next={...r};
+   if(basic){
+    next.fields={...r?.fields};
+    if(pressed)delete next.fields.care22;
+    else next.fields.care22='1';
+   }else next[field]=!pressed;
+   const previous=goal?.read();
+   day=db.put(date,id,next,r??null);
    renderHome();
+   const gain=gainText(previous,goal?.read());
+   if(gain)message(gain.endsWith('分')?'计划 '+gain:'计划进度 '+gain);
    if(field==='bought')shopping();
-   const next=document.querySelector('button[data-check="'+field+'-'+id+'"]');
-   if(next)next.focus({preventScroll:true});
+   const focusTarget=document.querySelector('button[data-check="'+field+'-'+id+'"]');
+   if(focusTarget)focusTarget.focus({preventScroll:true});
   }catch(err){handleError(err)}
  },'check');
  b.dataset.check=field+'-'+id;
  b.setAttribute('aria-label',yes+'「'+label+'」');
- b.setAttribute('aria-pressed',String(day[id][field]));
+ b.setAttribute('aria-pressed',String(pressed));
+ b.disabled=!!future;
  b.append(svg('tick'));
  return b;
 }
@@ -145,11 +180,16 @@ function renderHome(){
  $('daytitle').textContent=dayTitle();
  $('date').textContent=labelDate(date);
  $('datepick').setAttribute('aria-label',date+'，切换日期');
- $('progress').textContent=locked?'无法读取这天的记录，已保留原数据':
+ const g=goal?.read();
+ $('home').classList.toggle('has-path',!!g&&!locked);
+ if(g&&!locked)drawGoal($('progress'),g);
+ else $('progress').textContent=locked?'无法读取这天的记录，已保留原数据':
   [amt?'行动值 +'+plans.value(amt):'',c.tasks?'自定计划 '+c.done+' / '+c.tasks:''].filter(Boolean).join('　·　')||'三餐和运动已排好，做完打勾';
  $('chapters').replaceChildren();
  ids.forEach(id=>{
   const r=day[id],name=kinds[id].name,el=node('div','chapter'+(r?.done?' done':''));
+  const basic=care[id]&&!r?.action&&((g&&!locked&&(date>today||goal.includes(date)))||r?.fields.care22==='1');
+  if(basic)el.classList.toggle('done',r?.fields.care22==='1');
   el.dataset.id=id;
   const open=button('',()=>edit(id),'chapter-main');
   const visual=node('span','thumb');
@@ -163,11 +203,13 @@ function renderHome(){
    const line=n===3?detail+'已完成':n?detail+'  '+n+' / 3':id==='food'?'查看三餐份量':'查看居家安排';
    el.classList.toggle('full',n===3);
    copy.append(node('span','chapter-summary',r?.action&&!n?statusText(r):line));
-  }else if(r)copy.append(node('span','chapter-summary',statusText(r)));
+  }else if(basic)copy.append(node('span','chapter-summary',care[id]));
+  else if(r)copy.append(node('span','chapter-summary',statusText(r)));
   else if(c.tasks>=3)copy.append(node('span','chapter-summary',c.buys>=3?'可记感受':'可记感受或采购'));
   open.append(visual,copy);open.disabled=locked;
   el.append(open);
   if(r?.action)el.append(check(id,'done',r.action));
+  else if(basic)el.append(check(id,'care22',care[id]));
   else open.append(svg('next'));
   $('chapters').append(el);
  });
@@ -235,6 +277,7 @@ function resize(input){
 function read(){
  const action=$('action').value.trim(),buy=$('buy').value.trim();
  const fields={context,feeling,note:$('note').value.trim(),protein:$('protein')?.value.trim()||''};
+ if(!action&&care[active]&&initial?.fields.care22==='1')fields.care22='1';
  if(initial?.fields?.[plans.planKey])fields[plans.planKey]=initial.fields[plans.planKey];
  for(const key of Object.keys(fields))if(!fields[key])delete fields[key];
  return {action,buy,fields,done:!!initial?.done&&action===initial.action&&context===(initial.fields.context||''),
@@ -371,15 +414,15 @@ $('editor').addEventListener('submit',event=>{
 });
 on('remove',()=>{
  if(!initial)return;
- const keep=initial.fields[plans.planKey];
+ const keepKey=care[active]?'care22':plans.planKey,keep=initial.fields[keepKey];
  confirmChange('删除这条记录？',labelDate(date)+'的'+kinds[active].name+'自定计划、感受和采购会一起删除。'+(keep?'推荐清单和打卡会保留。':''),'删除',()=>{
-  try{db.put(date,active,keep?{fields:{[plans.planKey]:keep}}:null,initial);home(true);message('已删除')}catch(err){handleError(err)}
+  try{db.put(date,active,keep?{fields:{[keepKey]:keep}}:null,initial);home(true);message('已删除')}catch(err){handleError(err)}
  });
 });
 
 
 function hasCustomData(record){
- return !!(record&&(record.action||record.buy||Object.keys(record.fields).some(k=>k!==plans.planKey)));
+ return !!(record&&(record.action||record.buy||Object.keys(record.fields).some(k=>k!==plans.planKey&&k!=='care22')));
 }
 function startPlan(){
  const broken=initial?.fields[plans.planKey]&&!plans.parse(active,initial);
@@ -410,7 +453,7 @@ function drawPlan(){
  });
  drawProgress();
 }
-function drawProgress(){
+function drawProgress(g=goal?.read()){
  const n=plans.count(guidePlan),food=active==='food',ended=n===3;
  const activity={walk:'室内步行',strength:'居家力量',light:'轻松活动'};
  const summary=food?'全天蛋白质约 '+plans.metrics(guidePlan)+' 克':activity[guidePlan.mode];
@@ -418,6 +461,13 @@ function drawProgress(){
  $('planHint').textContent=date>today?'预览计划，当天可打卡':n?
   (date===today?'今日':dateName(date))+'行动值 +'+plans.value(guideCount(day))+'　·　再点可撤销':
   food?'点一行打勾　·　米饭每碗约 250 克熟重':'点一行打勾　·　疼痛或不适时请停止';
+ $('guide').classList.toggle('has-path',!!g);
+ let path=$('guidePath');
+ if(g){
+  if(!path){path=node('div');path.id='guidePath';$('guideMeta').after(path)}
+  drawGoal(path,g);
+  if(date<=today&&n)$('planHint').textContent=goal.includes(date)?'再点可撤销 · 四项各占 25%':'目标设定前的记录不计进度';
+ }else path?.remove();
  $('whyText').textContent=food?'份量说明':'动作说明';
  $('swapText').textContent=ended?'回看动效':food?'换一餐':'轻松一点';
  $('swap').hidden=!ended&&!food&&plans.pack(plans.lighten(guidePlan))===plans.pack(guidePlan);
@@ -443,11 +493,14 @@ function toggleStep(i,row){
  const checked=!guidePlan.checks[i];
  const pick={...guidePlan,checks:guidePlan.checks.slice()};
  pick.checks[i]=checked;
+ const before=goal?.read();
  if(!storePlan(pick))return;
+ const after=goal?.read();
+ row.querySelector('.gain').textContent=after?gainText(before,after):'+0.05';
  row.setAttribute('aria-pressed',String(checked));
- drawProgress();
+ drawProgress(after);
  const total=guideCount(day),n=plans.count(pick);
- $('planStatus').textContent=plans.rows(pick)[i].title+(checked?'完成':'已撤销')+'，本组 '+n+' 项，行动值 '+plans.value(total);
+ $('planStatus').textContent=plans.rows(pick)[i].title+(checked?'完成':'已撤销')+'，本组 '+n+' 项，'+(after?'计划完成 '+pct(after.progress):'行动值 '+plans.value(total));
  if(n>=2)glow.prepare();
  glow.mark(row,checked,n===3,active,total,date===today?'今日':dateName(date));
 }
@@ -518,10 +571,11 @@ function showGuideInfo(){
   parts.push(explain('今天按能力来',(settings.push?'保留俯卧撑，加入腿部和核心练习。':'')+'每周穿插力量和步行。中途累了就休息，结束后慢走放松。不适或疼痛立即停止，昨天漏掉的不用补。'));
   refs.append(sourceLink('居家动作参考','https://www.nhs.uk/live-well/exercise/strength-exercises/'),'　',sourceLink('活动量参考','https://www.cdc.gov/physical-activity-basics/adding-adults/what-counts.html'));
  }
- parts.push(explain('行动值怎么算','每一餐或一个动作计 0.05 分，撤销会扣回。饮食与运动合计最多 0.30 分。分数只记录打卡，不能用来判断体脂或力量变化。'));
+ if(goal?.read())parts.push(explain('七日计划怎么算','饮食、运动、护肤、发型各占 25%。每天分别计 3、3、1、1 项，自定打卡可抵同类一项。每类累计七天份，漏打可顺延。设定前的打卡不计入，撤销会重算。计划分按完成比例折算，实拍分只在复拍后更新。'));
+ else parts.push(explain('行动值怎么算','每一餐或一个动作计 0.05 分，撤销会扣回。饮食与运动合计最多 0.30 分。分数只记录打卡，不能用来判断体脂或力量变化。'));
  if(food)parts.push(node('p','quiet-note','餐单由 AI 预先编排，手机结合份量偏好和近 14 天的换餐选择，在本地搭配。没有实时读取健康数据。'));
  parts.push(refs);
- if(hasCustomData(initial))parts.push(button('查看原有记录',()=>edit(active,false,true),'minor'));
+ if(hasCustomData(initial)||goal?.read())parts.push(button(hasCustomData(initial)?'查看原有记录':'自定计划',()=>edit(active,false,true),'minor'));
  showSheet(food?'份量说明':'动作说明',parts);
 }
 on('swap',swapPlan);
@@ -580,11 +634,13 @@ function week(start,asReview){
   let text='',quiet=false;
   try{
    const data=db.get(iso),c=counts(data),entries=Object.keys(data).length;
-   const num=guideCount(data);
+   const basic=['skin','hair'].filter(id=>!data[id]?.action&&data[id]?.fields.care22==='1').length;
+   const num=guideCount(data)+basic;
+   const slots=6+((basic||goal?.includes(iso))?['skin','hair'].filter(id=>!data[id]?.action).length:0);
    if(entries)recorded++;
-   tasks+=c.tasks+(num?6:0);done+=c.done+num;
+   tasks+=c.tasks+(num?slots:0);done+=c.done+num;
    quiet=entries===0;
-   text=num?'打卡 '+num+' / 6'+(c.tasks?' · 自定 '+c.done+'/'+c.tasks:''):c.tasks?'完成 '+c.done+' / '+c.tasks:entries?'有记录':iso>today?'未安排':'无记录';
+   text=num?'打卡 '+num+' / '+slots+(c.tasks?' · 自定 '+c.done+'/'+c.tasks:''):c.tasks?'完成 '+c.done+' / '+c.tasks:entries?'有记录':iso>today?'未安排':'无记录';
   }catch{text='无法读取';b.disabled=true}
   b.append(l,node('span',quiet?'quiet':'',text),svg('next'));items.push(b);
  }
@@ -613,6 +669,13 @@ on('storageInfo',()=>{
  const items=[node('p','',db.persistent()?
   '计划和记录保存在当前浏览器，没有上传到服务器。换浏览器或设备不会同步，清除网站数据后记录会丢失。':
   '当前浏览器限制存储，修改可能只在本页有效。关闭页面前请自行留存。')];
+ if(goal?.read()){
+  items.push(button('移除计划目标',()=>{
+   confirmChange('移除本机目标？','清除这台设备上的实拍分、目标分和计划进度，保留打卡记录。','移除目标',()=>{
+    if(goal.clear()){home(true);message('已移除计划目标')}else message('目标未清除，请检查存储设置');
+   });
+  },'remove'));
+ }
  if(Object.keys(day).length){
   const target=date,prior=day;
   items.push(button('清除'+dateName(target)+'的记录',()=>{
@@ -623,8 +686,19 @@ on('storageInfo',()=>{
  }
  showSheet('记录保存在哪里？',items);
 });
+function refreshGoal(){
+ if(guidePlan)drawProgress();
+ else if(!active)renderHome();
+}
+window.addEventListener('storage',event=>{
+ if(event.key===goal?.key||event.key===null){
+  glow.cancel();
+  if(!active)load();
+  refreshGoal();
+ }
+});
 db.onChange(iso=>{
- if(iso!==date)return;
+ if(iso!==date){if(goal?.includes(iso))refreshGoal();return}
  if(db.pending(iso)){message('本页有未存入浏览器的记录，暂未同步。');return}
  if(guidePlan){
   glow.cancel();closeSheet();load();

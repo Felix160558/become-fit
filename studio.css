@@ -40,14 +40,19 @@ body:is([data-view="studio"],[data-view="screening"]) #embers{opacity:0}
 .nav>*{pointer-events:auto}
 body:not([data-view="login"]) .nav{display:none}
 .mark{display:flex;align-items:center;animation:fade .8s var(--ease) both;min-height:44px}
-.mark img,#identity{display:block;flex:none;object-fit:cover;object-position:center;border-radius:7px;background:#000}
+.mark img,#identity{display:block;flex:none;object-fit:contain;width:clamp(69px,19.5vw,80px);height:auto}
+.backmark{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding-right:8px;color:#fff6e7}
+.backmark svg{height:17px;width:12px;stroke-width:1.7}
+#identity{width:67px}
+#screening.bloom::after{content:"";position:absolute;top:41.6%;left:49.5%;width:min(20vw,9.6vh);aspect-ratio:1;background:radial-gradient(closest-side,#fff3c0e8 0%,#ffcf8775 9%,#ffca7737 33%,transparent 100%);pointer-events:none;opacity:0;animation:first-glint 1.57s .28s ease-out 1 both}
+@keyframes first-glint{0%{opacity:0;transform:translate(-50%,-50%) scale(.21)}36%{opacity:.62}100%{opacity:0;transform:translate(-50%,-50%) scale(1.24)}}
 .latin{font-family:var(--latin);font-weight:500}
 .glass{height:43px;min-width:43px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;letter-spacing:.07em;border-radius:36px;background:#08142042;border:1px solid #fff1d733;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
 .glass svg{width:19px;height:19px}
 .scene{height:var(--h);text-align:center;isolation:isolate}
 h1,h2{font-family:var(--serif);font-weight:400;text-wrap:balance}
 #screening{touch-action:manipulation}
-#screening[role=button]{cursor:pointer}
+#screening{outline:none}
 .arrival{text-shadow:0 1px 12px #04172dba;position:absolute;bottom:max(calc(5.8 * var(--unit)),calc(var(--safe-b) + 15px));left:0;right:0;width:min(80%,360px);margin:auto;display:flex;flex-direction:column;align-items:center;animation:up .85s var(--ease) both}
 .arrival h1,.caption h1{font-size:clamp(25px,min(7vw,calc(3.8 * var(--unit))),40px);letter-spacing:.14em;line-height:1.45;text-indent:.14em}
 .hint{font-size:13px;line-height:1.65;letter-spacing:.048em;color:#d0dadd}
@@ -175,7 +180,7 @@ dialog input{margin:20px auto 0;width:100%;height:59px;letter-spacing:.26em;font
  #other{margin-top:1px}
 }
 @media(max-width:340px){
- .mark img{width:104px;height:32px}
+ .mark img{width:68px}
  .nav{padding-left:15px;padding-right:15px}
  .hint{font-size:12px}
  #navigator.views{gap:6px}
@@ -187,7 +192,7 @@ dialog input{margin:20px auto 0;width:100%;height:59px;letter-spacing:.26em;font
 @media(max-height:540px) and (orientation:landscape){
  .cinema{width:calc(.5 * var(--h));mask-image:none;-webkit-mask-image:none}
  .nav{padding:10px 4vw}
- .nav .mark img{width:98px;height:30px}
+ .nav .mark img{width:68px}
  .arrival{align-items:center;position:absolute;width:41%;inset:17% 1% 0 auto;justify-content:center;padding:0}
  .cinema{left:29%}
  body[data-view="screening"] .cinema{left:50%}
@@ -259,15 +264,6 @@ dialog input{margin:20px auto 0;width:100%;height:59px;letter-spacing:.26em;font
  .arrival .hint{margin:3px 0 10px}
 }
 
-/* A single gesture, visible only when the operating system blocks sound. */
-#listen{position:absolute;inset-inline:0;bottom:max(calc(var(--safe-b) + 35px),10%);display:flex;gap:11px;align-items:center;justify-content:center;color:#ffefcf;text-shadow:0 1px 12px #06131e,0 1px 4px #031221;font-size:14px;letter-spacing:.15em;animation:up .7s var(--ease) both}
-#screening #listen{display:flex}
-#listen span{display:flex;align-items:center;gap:2.5px;height:20px;filter:drop-shadow(0 0 6px #402d1b)}
-#listen i{display:block;width:1.5px;background:currentColor;height:6px;border-radius:1px;animation:breath 2.2s ease-in-out infinite alternate}
-#listen i:nth-child(2){height:13px;animation-delay:-1.5s}
-#listen i:nth-child(3){height:19px;animation-delay:-.6s}
-#listen i:nth-child(4){height:11px;animation-delay:-1s}
-@keyframes breath{from{transform:scaleY(.52)}to{transform:scaleY(1)}}
 .routes{display:flex;align-items:center;justify-content:center;gap:clamp(13px,4vw,23px)}
 .routes>:not([hidden])+.text:not([hidden]){position:relative}
 .routes>:not([hidden])+.text:not([hidden])::before{content:'';position:absolute;left:clamp(-12px,-2vw,-6px);height:12px;top:calc(50% - 6px);width:1px;background:#f5d8aa54}

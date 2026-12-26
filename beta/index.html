@@ -14,28 +14,31 @@
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link rel="icon" href="../assets/signet.svg?v=19">
 <link rel="manifest" href="../manifest.webmanifest?v=19">
-<link rel="stylesheet" href="../studio.css?v=20">
-<link rel="stylesheet" href="beta.css?v=21">
+<link rel="stylesheet" href="../studio.css?v=22">
+<link rel="stylesheet" href="beta.css?v=22">
 <script defer src="config.js?v=21"></script>
-<script defer src="transport.js?v=21"></script>
-<script defer src="app.js?v=21"></script>
+<script defer src="transport.js?v=22"></script>
+<script defer src="../daily/store.js?v=14"></script>
+<script defer src="../daily/plan.js?v=14"></script>
+<script defer src="../daily/goal.js?v=22"></script>
+<script defer src="app.js?v=22"></script>
 </head>
-<body data-view="login">
+<body data-view="opening">
 <main id="world">
  <div class="horizon" aria-hidden="true"></div>
  <div class="cinema" aria-hidden="true"><img id="last" class="plate" src="../assets/alpine.webp?v=4" alt=""></div>
  <div class="shade" aria-hidden="true"></div>
  <header class="nav">
-  <a href="../?try=20#start" class="mark" aria-label="返回 AYDEW 首页"><img width="122" height="36" src="../assets/aydew-512.png?v=19" alt="AYDEW"></a>
+  <a href="../?v=22#start" class="mark" aria-label="返回 AYDEW 首页"><img src="../assets/wordmark.svg?v=22" width="76" height="15" alt="AYDEW"></a>
  </header>
- <section id="login" class="scene">
+ <section id="login" class="scene" hidden>
   <div class="arrival">
    <p id="progress" class="latin" hidden></p>
    <h1 id="headline">六个角度的你</h1>
    <p id="hint" class="hint" role="status">正在打开</p>
    <button type="button" class="primary" id="mainAction" hidden></button>
    <div class="routes">
-    <a class="text" href="../daily/?v=20">今日计划</a>
+    <a id="planLink" class="text" href="../daily/?v=22" hidden>今日计划</a>
     <button type="button" class="text" id="info">照片说明</button>
    </div>
   </div>
@@ -43,8 +46,7 @@
  <section id="studio" class="subpage" hidden>
   <div class="panel">
    <div class="subnav">
-    <button type="button" class="glass" id="back" aria-label="返回"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
-    <img id="identity" src="../assets/aydew-512.png?v=19" alt="AYDEW">
+    <button type="button" class="backmark" id="back" aria-label="返回"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg><img id="identity" src="../assets/wordmark.svg?v=22" width="68" height="14" alt="AYDEW"></button>
     <button type="button" class="glass" id="options" aria-label="照片管理"><svg viewBox="0 0 24 24"><path d="M8 10V7a4 4 0 0 1 8 0v3M6 10h12v10H6zM12 14v2"/></svg></button>
    </div>
    <div class="caption" aria-live="polite">
@@ -60,15 +62,18 @@
    <div class="studio-foot">
     <div id="navigator"></div>
     <button class="primary" id="action"></button>
-    <div class="routes"><button class="text" id="other"></button><a class="text" id="daily" href="../daily/?v=20" hidden>今日计划</a></div>
+    <div class="routes"><button class="text" id="other"></button><a class="text" id="daily" href="../daily/?v=22" hidden>今日计划</a></div>
    </div>
   </div>
  </section>
+ <section id="wish" hidden aria-label="我的理想造型"></section>
  <dialog id="sheet" aria-labelledby="sheetTitle">
   <h2 id="sheetTitle"></h2><p id="sheetInfo"></p>
+  <input id="inviteInput" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="粘贴完整的内测邀请链接" maxlength="240" hidden>
   <button class="primary" id="confirm"></button><button class="text" id="cancel"></button>
  </dialog>
  <div role="status" id="notice" hidden></div>
+ <input id="camera" type="file" accept="image/*" capture="user" hidden>
  <input id="shots" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple hidden>
  <input id="one" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" hidden>
  <noscript>需要开启 JavaScript 以在手机上加密照片。</noscript>

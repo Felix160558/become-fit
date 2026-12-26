@@ -86,17 +86,33 @@ async function prepare(photos,invite){
  try{localStorage.setItem(id,'active')}catch{}
  return {task,data};
 }
-async function photo(task,i){
+async function unseal(task,i){
  const out=await rpc('image',{...auth(task),p_index:i});
  if(typeof out.image!=='string'||out.image.length>500000)fail('invalid');
  const sealed=bytes(out.image);
  const raw=new Uint8Array(await crypto.subtle.decrypt({
   name:'AES-GCM',iv:sealed.slice(0,12),additionalData:enc.encode('aydew-v1:'+task.job+':result:'+i)
  },task.key,sealed.slice(12)));
+ return raw;
+}
+async function photo(task,i){
+ if(!Number.isInteger(i)||i<0||i>6)fail('invalid');
+ const raw=await unseal(task,i);
  if(raw[0]!==255||raw[1]!==216||raw.at(-2)!==255||raw.at(-1)!==217)fail('invalid');
  return new Blob([raw],{type:'image/jpeg'});
 }
-window.vault=Object.freeze({open,ticket,prepare,photo,drop,confirmReceipt,
+async function report(task){
+ const raw=await unseal(task,7);
+ if(raw.length>16384)fail('invalid');
+ const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));
+ const score=v=>v===null||Number.isFinite(v)&&v>=0&&v<=10;
+ const note=(v,n)=>typeof v==='string'&&v.length<=n;
+ const pair=o=>o&&score(o.current)&&score(o.ideal);
+ if(!pair(data)||data.v!==1||!note(data.method,420)||!Array.isArray(data.rows)||
+    data.rows.length>8||!data.rows.every(r=>pair(r)&&note(r.name,24)&&note(r.tip,180)))fail('invalid');
+ return data;
+}
+window.vault=Object.freeze({open,ticket,prepare,photo,report,drop,confirmReceipt,
  submit:data=>rpc('submit',data),
  status:t=>rpc('status',auth(t)),
  async forget(t){

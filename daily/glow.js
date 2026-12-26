@@ -95,10 +95,12 @@ function show(kind,count,when='今日'){
  focusBefore=document.activeElement;overflow=document.body.style.overflow;
  const all=count===6;
  const title=all?'饮食与运动都完成了':kind==='food'?'三餐已完成':'运动已完成';
- const score=DailyPlanner.value(count);
+ const g=window.AydewGoal?.read();
+ sheet.classList.toggle('has-path',!!g);
+ const score=g?Number((g.progress*100).toFixed(1))+'%':DailyPlanner.value(count);
  el('awardTitle').textContent=title;
- el('awardUnits').textContent=when+'行动值 · 已完成 '+count+' 项';
- sheet.setAttribute('aria-label',title+'，'+when+'行动值 '+score+'，轻触返回');
+ el('awardUnits').textContent=g?'七日计划进度'+(g.target>g.start?' · 计划分 '+g.value.toFixed(2):''):when+'行动值 · 已完成 '+count+' 项';
+ sheet.setAttribute('aria-label',title+'，'+(g?'七日计划进度 ':when+'行动值 ')+score+'，轻触返回');
  sheet.hidden=false;el('book').inert=true;document.body.style.overflow='hidden';
  sheet.focus({preventScroll:true});
  const calm=reduced.matches;
@@ -130,7 +132,7 @@ function show(kind,count,when='今日'){
   text.style.opacity=String(intro);
   text.style.transform='translateY('+((1-intro)*14)+'px)';
   const n=calm?count*5:Math.round(count*5*(1-pow(1-ease(.262,.488,t),2)));
-  const amount=(n/100).toFixed(2);
+  const amount=g?score:(n/100).toFixed(2);
   if(digit.textContent!==amount)digit.textContent=amount;
   end.style.opacity=calm?'1':String(ease(.58,.7,t));
   if(peak)try{peak.draw(t)}catch{peak.destroy();peak=null}
