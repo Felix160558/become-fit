@@ -6,7 +6,10 @@
   <meta name="theme-color" content="#050f19">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="遇见更好的自己。从真实照片出发，看见六个角度的自己。">
+  <meta name="description" content="从今天的一餐、一次运动开始。打开 AYDEW，记录饮食、护肤、发型与运动。无需注册。">
+  <meta property="og:title" content="AYDEW · 遇见更好的自己">
+  <meta property="og:description" content="看看今天吃什么、练什么，留一张今天的自己。打开就能用。">
+  <meta property="og:image" content="https://felix160558.github.io/become-fit/assets/aydew-512.png?v=19">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <meta name="application-name" content="AYDEW">
   <meta name="mobile-web-app-capable" content="yes">
@@ -17,8 +20,8 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest?v=19">
   <title>AYDEW · 遇见更好的自己</title>
-  <script defer fetchpriority="high" src="journey.js?v=19"></script>
-  <script defer fetchpriority="low" src="scan.js?v=19"></script>
+  <script defer fetchpriority="high" src="journey.js?v=20"></script>
+  <script defer fetchpriority="low" src="invite.js?v=20"></script>
   <!-- The first frame travels with this document. Keep the rest off the critical path. -->
   <style>
     html,body{margin:0;background:#050e17}
@@ -29,7 +32,7 @@
     @media(min-aspect-ratio:59/100){.cinema{width:51.6vh;width:51.6dvh;left:50%;transform:translateX(-50%)}}
     @media(max-aspect-ratio:9/20){.plate,#movie{object-fit:contain}}
   </style>
-  <link id="design" rel="stylesheet" media="print" href="studio.css?v=19" fetchpriority="low">
+  <link id="design" rel="stylesheet" media="print" href="studio.css?v=20" fetchpriority="low">
 </head>
 <body data-view="screening">
 <svg aria-hidden="true" width="0" height="0" class="defs" xmlns="http://www.w3.org/2000/svg">
@@ -67,12 +70,14 @@
  </section>
  <section id="login" class="scene" hidden aria-labelledby="loginTitle">
   <div class="arrival">
-   <h1 id="loginTitle">你的私人空间</h1>
-   <p class="hint" id="loginHint">照片只在你的手机和 Mac 之间传输</p>
-   <button id="loginButton" class="primary"><svg id="loginIcon"><use href="#scan"/></svg><span id="loginText">扫码登录</span></button>
-   <div class="routes">
+   <h1 id="loginTitle">遇见更好的自己</h1>
+   <p class="hint" id="loginHint">饮食 · 护肤 · 发型 · 运动</p>
+   <a id="daily" class="primary" href="daily/?v=20">开始今天 <svg aria-hidden="true"><use href="#arr"/></svg></a>
+   <button id="loginButton" class="primary" hidden><svg id="loginIcon"><use href="#scan"/></svg><span id="loginText">扫码登录</span></button>
+   <div class="routes" id="entryRoutes">
+    <button id="portrait" class="text">今日留影</button>
     <button id="sample" class="text">先看示例</button>
-    <a id="daily" class="text" href="daily/?v=19">四项日常 <svg aria-hidden="true"><use href="#arr"/></svg></a>
+    <button class="text" id="invite" aria-label="邀请朋友体验 AYDEW，只分享公开链接">邀请朋友</button>
    </div>
   </div>
  </section>
@@ -110,7 +115,7 @@
     <button id="action" class="primary"><span></span><svg><use href="#arr"/></svg></button>
     <div class="routes">
      <button id="other" class="text"></button>
-     <a id="resultDaily" class="text" href="daily/?v=19" hidden>四项日常 <svg aria-hidden="true"><use href="#arr"/></svg></a>
+     <a id="resultDaily" class="text" href="daily/?v=20" hidden>四项日常 <svg aria-hidden="true"><use href="#arr"/></svg></a>
     </div>
    </div>
   </div>
@@ -125,7 +130,7 @@
   </div>
   <p id="scanTip" role="status">在 Mac 上双击「手机配对.command」<br>对准屏幕上的一次性配对码</p>
   <div class="routes">
-   <button id="scanPhoto" class="text">从相册选码</button>
+   <label id="scanPhoto" class="text">从相册选码<input id="qrInput" type="file" accept="image/*" aria-label="从相册选码"></label>
    <button id="manual" class="text">手动连接</button>
   </div>
  </dialog>
@@ -139,7 +144,6 @@
  <div id="notice" hidden role="status"></div>
  <input id="photoInput" type="file" accept="image/jpeg,image/png,image/heic,image/heif,image/webp" hidden>
  <input id="firstPhotos" type="file" accept="image/jpeg,image/png,image/heic,image/heif,image/webp" multiple hidden>
- <input id="qrInput" type="file" accept="image/*" hidden>
  <noscript>需要开启 JavaScript 才能播放影片。<a href="assets/bloom.mp4?v=4">直接观看《初照》</a></noscript>
 </main>
 </body>

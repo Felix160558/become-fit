@@ -6,7 +6,7 @@ const scanner=$('scanner'),lens=$('lens'),hint=$('lensHint'),tip=$('scanTip'),in
 const canvas=document.createElement('canvas');
 const ctx=canvas.getContext('2d',{willReadFrequently:true});
 const guide='在 Mac 上双击「手机配对.command」\n对准屏幕上的一次性配对码';
-let stream=null,epoch=0,timer,readerReady,choosing=false,ask;
+let stream=null,epoch=0,timer,readerReady,choosing=false,reading=false,ask;
 function address(text){
  // Accept canonical private IPv4 only, not hostnames, shorthand, redirects or credentials.
  const m=/^(?:https:\/\/)?((?:\d{1,3}\.){3}\d{1,3})(?::8743)?\/?$/.exec(text.trim());
@@ -17,7 +17,7 @@ function address(text){
  return a===10||a===192&&b===168||a===172&&b>=16&&b<=31?'https://'+m[1]+':8743/':'';
 }
 function stop(){
- ++epoch;
+ ++epoch;choosing=reading=false;
  clearTimeout(timer);
  if(stream)stream.getTracks().forEach(track=>track.stop());
  stream=null;lens.pause();lens.srcObject=null;
@@ -41,7 +41,7 @@ function confirm(origin,hash){
  ask('连接这台 Mac','请核对 Mac 配对页上的地址\n'+host+'\n\n两台设备需在同一私人 Wi-Fi。若出现证书警告，请核对 Mac 显示的指纹，无法核对请停止。',hash==='#manual'?'前往输入配对码':'前往登录',go,'重新扫码',back);
  // The invitation is useful only for this one confirmation.
  $('sheet').addEventListener('close',()=>{
-  if($('sheetButton').onclick===go)$('sheetButton').onclick=null;
+  if(!$('sheet').open&&$('sheetButton').onclick===go)$('sheetButton').onclick=null;
  },{once:true});
 }
 function manual(){
@@ -72,12 +72,13 @@ function reader(){
  }).catch(()=>{readerReady=null;throw Error('reader')});
  return readerReady;
 }
-function decode(source,side,crop){
+function decode(source,side,crop,corner){
  const width=source.videoWidth||source.naturalWidth,height=source.videoHeight||source.naturalHeight;
- const w=crop?Math.min(width,height):width,h=crop?w:height;
+ const w=corner?width*.56:crop?Math.min(width,height):width,h=corner?height*.56:crop?w:height;
+ const [x,y]=corner||[.5,.5];
  const scale=Math.min(1,side/Math.max(w,h));
  canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
- ctx.drawImage(source,(width-w)/2,(height-h)/2,w,h,0,0,canvas.width,canvas.height);
+ ctx.drawImage(source,(width-w)*x,(height-h)*y,w,h,0,0,canvas.width,canvas.height);
  const p=ctx.getImageData(0,0,canvas.width,canvas.height);
  return window.jsQR(p.data,p.width,p.height,{inversionAttempts:'attemptBoth'})?.data;
 }
@@ -143,37 +144,73 @@ async function open(prompt){
   if(id===epoch)frame(id);
  }catch(e){if(id===epoch)cameraError(e)}
 }
-$('scanPhoto').onclick=()=>{
- stop();choosing=true;hint.textContent='从相册选码';hint.hidden=false;input.click();
-};
-input.addEventListener('cancel',()=>{
- choosing=false;
- if(scanner.open)problem('已取消选择','可以重新选码，或手动连接。');
+// Keep the native picker action on the input inside the modal.
+input.addEventListener('click',()=>{
+ stop();choosing=true;hint.textContent='从相册选码';hint.hidden=false;
+ tip.textContent='只选 Mac 的配对码照片或截图，图片留在本机。';
 });
+function cancelled(){
+ if(choosing&&scanner.open)problem('已取消选择','可以重新选码，或手动连接。');
+}
+input.addEventListener('cancel',cancelled);
+// Some pickers return focus without a cancel event. A late change still wins.
+function returned(){
+ if(!choosing||document.hidden)return;
+ clearTimeout(timer);
+ timer=setTimeout(cancelled,900);
+}
+window.addEventListener('focus',returned);
+window.addEventListener('pageshow',returned);
 input.addEventListener('change',async()=>{
- const file=input.files[0];input.value='';choosing=false;
- if(!file||!scanner.open)return;
- stop();
+ const file=input.files[0];input.value='';
+ if(!file||!scanner.open)return cancelled();
+ stop();reading=true;
  const id=epoch;
  hint.hidden=false;hint.textContent='正在识别';
- const url=URL.createObjectURL(file);
+ tip.textContent='只在本机读取配对码，不上传图片。';
+ const type=file.type.toLowerCase();
+ const heic=/^image\/hei[cf]$/.test(type)||/\.hei[cf]$/i.test(file.name);
+ if(!file.size||file.size>40*1024*1024)return problem('照片为空或过大','请截取配对码区域，再从相册选码。');
+ if(!/^image\/(jpe?g|png|webp|hei[cf])$/.test(type)&&
+    !((!type||type==='application/octet-stream')&&/\.(jpe?g|png|webp|hei[cf])$/i.test(file.name)))
+  return problem('暂不支持这种格式','请选择 JPG、PNG、WebP 或 HEIC 配对码照片。');
+ const image=new Image();
+ let url,timeout;
  try{
-  if(file.size>24e6||!file.type.startsWith('image/'))throw Error();
-  const image=new Image();image.src=url;
-  await Promise.all([reader(),image.decode()]);
+  url=URL.createObjectURL(file);
+  const loaded=new Promise((ok,fail)=>{
+   image.onload=ok;image.onerror=()=>fail(Error('image'));
+   timeout=setTimeout(()=>fail(Error('image')),15000);
+   image.src=url;
+  });
+  await Promise.all([reader(),loaded]);
   if(id!==epoch||!scanner.open)return;
-  if(image.naturalWidth*image.naturalHeight>6e7)throw Error();
-  const data=decode(image,1300,false)||decode(image,920,true);
-  if(!data)throw Error();
-  if(!found(data)){
-   hint.textContent='请换一张配对码';
-   canvas.width=canvas.height=1;
+  const w=image.naturalWidth,h=image.naturalHeight;
+  if(!w||!h)throw Error('image');
+  if(w*h>6e7)return problem('照片像素过高','请截取配对码区域，再从相册选码。');
+  // Photos of a whole display often have a small code near an edge.
+  // Overlap crops, yield between passes and never show a stale result.
+  const passes=[[1300,false],[920,true]];
+  if(Math.max(w,h)>1300)for(const corner of [[0,0],[1,0],[0,1],[1,1]])passes.push([1250,false,corner]);
+  for(const pass of passes){
+   await new Promise(resolve=>setTimeout(resolve,0));
+   if(id!==epoch||!scanner.open)return;
+   const data=decode(image,...pass);
+   if(!data)continue;
+   if(!found(data))hint.textContent='请换一张配对码';
+   return;
   }
+  problem('没有识别到配对码','请裁掉屏幕四周，保留完整二维码和白边，或手动连接。');
  }catch(e){
   if(epoch!==id)return;
   if(e?.message==='reader')cameraError(e);
-  else problem('没有识别到配对码','请选一张清晰完整的配对码照片，\n或手动连接。');
- }finally{URL.revokeObjectURL(url)}
+  else if(e?.message==='image'&&heic)problem('无法打开 HEIC 照片','请在相册中打开照片，截屏后再选码。');
+  else problem('无法读取这张照片','请选一张较小的配对码截图，或手动连接。');
+ }finally{
+  clearTimeout(timeout);image.removeAttribute('src');
+  if(url)URL.revokeObjectURL(url);
+  if(id===epoch){reading=false;canvas.width=canvas.height=1}
+ }
 });
 $('manual').onclick=manual;
 $('closeScanner').onclick=close;
@@ -184,10 +221,10 @@ scanner.addEventListener('click',ev=>{
  if(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom)close();
 });
 function suspend(){
- if(!scanner.open||choosing)return;
+ if(!scanner.open||choosing||reading)return;
  problem('扫码已暂停','关闭后重新扫码，或从相册选码。');
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
+document.addEventListener('visibilitychange',()=>document.hidden?suspend():returned());
 window.addEventListener('pagehide',suspend);
-window.aydewScan={open,busy:()=>choosing};
+window.aydewScan={open,manual(prompt){ask=prompt;manual()},busy:()=>choosing||reading};
 })();

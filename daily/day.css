@@ -70,7 +70,10 @@ h1{text-align:center;font-size:clamp(25px,6.9vw,30px);letter-spacing:.052em;text
 #shortcuts svg{width:19px;stroke-width:1.45}
 #count:empty{display:none}
 #count{font-size:13px;letter-spacing:0}
-.storage-link{font-size:12px;letter-spacing:.04em;color:var(--pale);min-height:44px;align-self:center;padding:0 16px;margin-bottom:max(10px,var(--bottom))}
+.footlinks{display:flex;align-items:center;justify-content:center;flex-wrap:wrap}
+.storage-link{font-size:12px;letter-spacing:.04em;color:var(--pale);min-height:44px;align-self:center;padding:0 12px;margin-bottom:max(10px,var(--bottom))}
+.footlinks #invite{position:relative;color:var(--gold)}
+.footlinks #invite:before{position:absolute;left:0;top:calc(50% - 5px);content:"";width:1px;height:10px;background:var(--sep)}
 /* Each page has its own focal object. The lake and the reflection dissolve into the page. */
 .page-bar{justify-content:center}
 .page-bar .date{color:var(--type);letter-spacing:.05em;font-weight:500}

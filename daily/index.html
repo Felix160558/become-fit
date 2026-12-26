@@ -18,13 +18,14 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest?v=19">
 <link rel="preload" as="image" href="art/morning.webp">
-<link rel="stylesheet" href="day.css?v=19">
+<link rel="stylesheet" href="day.css?v=20">
 <link rel="stylesheet" href="plan.css?v=14">
 <script defer src="store.js?v=14"></script>
 <script defer src="plan.js?v=14"></script>
 <script defer src="summit.js?v=14"></script>
 <script defer src="glow.js?v=14"></script>
 <script defer src="day.js?v=17"></script>
+<script defer src="../invite.js?v=20"></script>
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -42,7 +43,7 @@
 <main id="book">
  <section id="home" class="spread">
   <header class="bar brand-bar">
-   <a class="brand" href="../?v=19#login" aria-label="回到 AYDEW 私人空间"><img src="../assets/aydew-512.png?v=19" width="111" height="33" alt="" fetchpriority="low" decoding="async"></a>
+   <a class="brand" href="../?try=20" aria-label="回到 AYDEW 首页"><img src="../assets/aydew-512.png?v=19" width="111" height="33" alt="" fetchpriority="low" decoding="async"></a>
    <button id="datepick" class="date" aria-haspopup="dialog"><span id="date"></span><svg aria-hidden="true"><use href="#down"/></svg></button>
   </header>
   <div class="landscape" aria-hidden="true"></div>
@@ -55,7 +56,10 @@
    <button id="shopping" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#bag"/></svg>购物清单<span id="count"></span></button>
    <button id="review" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#week"/></svg>七日回顾</button>
   </nav>
-  <button class="storage-link" id="storageInfo" aria-haspopup="dialog">仅存于此浏览器</button>
+  <div class="footlinks">
+   <button class="storage-link" id="storageInfo" aria-haspopup="dialog">记录仅存本机</button>
+   <button class="storage-link" id="invite" aria-label="邀请朋友体验 AYDEW，只分享公开链接">邀请朋友</button>
+  </div>
  </section>
  <section id="entry" class="spread" aria-labelledby="category" hidden>
   <header class="bar page-bar">
