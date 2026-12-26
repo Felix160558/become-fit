@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'sha256-gIGlaJjAl04ZIqu/iQevtxC2/SgpWdFVxZTRU82TtBc=' 'sha256-oFb/nQwFLGs0gsbPTm6akQU6NJV5wRqWjVKTK0Mm6xU=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-2DwyYslmQ/ua6dMvrQ90Bq94WhPWDZrPV1OmW70JlmA=' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
+<meta name="theme-color" content="#e0ebf6">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AYDEW 私人">
+<title>AYDEW · 私人日常</title>
+<script>'use strict';
+const pocketEntry=(()=>{
+  let initial=location.hash;
+  const drop=()=>{if(location.hash||location.search)history.replaceState(null,'',location.pathname)};
+  drop();
+  const unpack=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+  const decode=async link=>{
+    const m=/^#p1\.([A-Za-z0-9_-]{32,215})\.([A-Za-z0-9_-]{86})$/.exec(link);
+    if(!m)throw Error('Invalid code');
+    const payload=unpack(m[1]);
+    const algo={name:'ECDSA',namedCurve:'P-256'};
+    const pub=await crypto.subtle.importKey('spki',unpack('MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE-x68sL0CH60hQLZoxvH5DqJZApCNQuKoaMmkHxWMjH-PZlbp7zAcvvgwbaBJbU4DOSk5T--L5TJGaNYPmhe27g'),algo,false,['verify']);
+    if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},pub,unpack(m[2]),payload))throw Error('Signature mismatch');
+    const A=window.AY, v=new DataView(payload.buffer);
+    if(v.getUint8(0)!==1||payload.length<34)throw Error('Format');
+    let n=1;const b=()=>v.getUint8(n++),u=()=>{n+=2;return v.getUint16(n-2)},t=()=>{const m=u();if(m>=1440)throw Error('Time');return A.fmt(m)};
+    const date=A.shift('2000-01-01',u()),flag=b(), yn=i=>flag&(1<<i)?'yes':'no';
+    const sex=['','male','female','other'][b()],goal=Object.keys(A.goal)[b()],height=u()/10,lo=u()/10,hi=u()/10;
+    const wake=t(),bed=t(),first=t(),second=t(),exercise=t(),minutes=b(),habit=u(),sets=b();
+    const pattern=['unknown','high','mixed'][b()],proteinPref=['both','meat','plant'][b()],cook=['any','home','out'][b()];
+    const equipment=['none','bell'][b()],sl=b(),sh=b(),reported=b(),reps=u(),rounds=b();
+    const name=new TextDecoder('utf-8',{fatal:true}).decode(payload.subarray(n));
+    if(name.length>18||!goal||!pattern||!proteinPref||!cook||!equipment||![5,10,15,20,25].includes(minutes)||sets>habit||!/^[- \p{L}\p{N}·.]*$/u.test(name))throw Error('Input');
+    const base={name,sex,goal,height:height||'',range:lo&&hi?lo+'–'+hi:'',adult:yn(0),safe:yn(1),moveSafe:yn(2),foodSafe:yn(3),dairy:yn(4),sourceTrain:!!(flag&32),sourceTimes:!!(flag&64),sourceMeal:!!(flag&128),wake,bed,first,second,exercise,minutes,habit,sets,pattern,proteinPref,cook,equipment,sleep:sl&&sh?sl+'～'+sh:''};
+    if(A.problems(base).length)throw Error('Profile');
+    const meal={slot:'enough',at:'饮食',kind:'food',title:'今天蛋白质已够',desc:'按你今天的反馈记录',why:'这条记录来自你的自评，没有按食物份量计算克数。',guide:['按你自己的反馈记下，不额外安排补剂。','下一餐别忘了主食和蔬菜。如果饿了，照常吃东西。']};
+    const move={slot:'push',at:'运动',kind:'move',title:'俯卧撑 · 共 '+reps+' 个',desc:'分 '+rounds+' 组完成',strength:true,why:'根据你的实际训练记录，今天不再追加。',guide:['本次共 '+reps+' 个，分 '+rounds+' 组。','先休息，下一次再根据体力安排。']};
+    const state=A.entered(base,{date,meal,move});
+    if(!(reported&1)){delete state.d[date].done.enough;delete state.d[date].records.enough}
+    if(!(reported&2)){delete state.d[date].done.push;delete state.d[date].records.push}
+    if(!reported)delete state.d[date];
+    return state;
+  };
+  window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#p1.'))location.reload()});
+  return {initial:()=>{const code=initial;initial='';return code},decode};
+})();
+</script>
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="../assets/aydew-180.png">
+<style>@font-face{font-family:Lake;src:url("../daily/art/lake.woff2") format('woff2');font-weight:200 900;font-display:swap}
+@font-face{font-family:Roman;src:url("../assets/roman.woff2") format('woff2');font-weight:500;font-display:swap}
+:root{--paper:#fbfaf7;--pale:#f2f6f7;--ink:#172f42;--text:#2b4558;--muted:#566b7a;--rule:#29496620;--gold:#975b23;--shimmer:#c18439;--ease:cubic-bezier(.18,.68,.24,1);--serif:"Songti SC","STSong",Lake,serif;--pad:clamp(18px,5.65vw,28px);color-scheme:light;color:var(--text);font:16px/1.56 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#e8eef3;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;text-size-adjust:100%;-webkit-text-size-adjust:100%}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body,h1,h2,h3,p,figure{margin:0}button,select,input{border:0;padding:0;margin:0;background:none;font:inherit;text-align:inherit;color:inherit;appearance:none;-webkit-appearance:none;border-radius:0}
+button{cursor:pointer;touch-action:manipulation;min-height:44px;display:inline-flex;justify-content:center;align-items:center;gap:6px;transition:transform .2s var(--ease),color .3s,background .25s;user-select:none;-webkit-user-select:none}
+button:active:enabled{transform:scale(.97)}button:disabled{opacity:.6;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--shimmer);outline-offset:3px}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+[hidden],.sprites{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#app{position:relative;isolation:isolate;margin:auto;max-width:500px;min-height:100vh;min-height:100svh;background:var(--paper);overflow:hidden;box-shadow:0 0 60px #1239580b}
+.hero{position:relative;height:clamp(226px,32vh,313px);height:clamp(226px,32svh,313px);min-height:calc(env(safe-area-inset-top) + 198px)}
+.sky{position:absolute;inset:0;z-index:-1;background:linear-gradient(#e2ecf9fa 0,#e2edf9c7 14%,#f1efef3b 37%,#fcebdd0e 51%,#fff4e760 67%,#fbfaf7ee 92%,var(--paper) 100%),url("../assets/alpine.webp") 53% 27.5%/cover}
+.nav{position:absolute;left:calc(var(--pad) + 3px);right:calc(var(--pad) + 3px);top:max(env(safe-area-inset-top),16px);display:flex;align-items:center;justify-content:space-between}
+.brand{width:81px;height:auto}.right{font-size:13px;letter-spacing:.06em;gap:5px;color:#1c384e}.right svg{width:17px;height:17px}
+#home{position:relative;padding:0 var(--pad) max(14px,env(safe-area-inset-bottom));margin-top:-62px}
+.overview{text-align:center;position:relative;margin-bottom:21px;animation:rise .4s var(--ease) both}
+.eyebrow{font-size:12.5px;font-weight:500;color:#3c5061;min-height:37px;letter-spacing:.105em;gap:10px}
+.eyebrow i,footer i{background:currentColor;height:3px;width:3px;border-radius:50%;opacity:.62}
+h1,h2,h3,b{font-weight:530;color:var(--ink)}
+h1{font:550 clamp(27px,7.35vw,33px)/1.55 var(--serif);letter-spacing:.092em;text-indent:.092em;margin:0 auto}
+.overview p{font-size:13px;letter-spacing:.08em;color:var(--muted);margin-top:7px}
+.card{border-radius:24px;background:linear-gradient(165deg,#fff 0,#fffefa 100%);border:1px solid #fff;box-shadow:0 7px 32px #2744610d,0 1px 3px #3947560b;padding:0 clamp(17px,5vw,24px)}
+.plan{animation:rise .45s .02s var(--ease) both}.welcome{padding-block:20px}
+.topline,.tail,footer,.group{display:flex;align-items:center;justify-content:space-between}
+.topline{min-height:62px;border-bottom:1px solid var(--rule);gap:6px}
+.toggle{display:flex;gap:18px;align-items:center}
+.toggle button{min-height:45px;letter-spacing:.04em;font-size:15px;position:relative;color:#687d8a}
+.toggle button.on{color:var(--ink);font-weight:600}
+.on::after{content:'';position:absolute;bottom:-9px;left:12%;right:12%;height:2px;background:linear-gradient(90deg,#d49b4f,#edc687);border-radius:8px}
+.counter{min-height:44px;font-size:12px;color:var(--muted);gap:5px}.counter span{color:var(--gold);font-family:"Avenir Next",-apple-system,sans-serif;font-size:14px;letter-spacing:.05em}.counter svg{width:15px;height:15px;margin-left:1px}
+.task{display:flex;align-items:stretch;position:relative;gap:4px;min-height:99px;animation:rise .25s var(--ease) both}.task+.task{border-top:1px solid var(--rule)}
+.taskbody{flex:1;flex-direction:column;text-align:left;align-items:start;gap:3px;padding:14px 0;min-width:0;overflow-wrap:anywhere}
+.taskbody small,.subject small{font-size:12px;color:var(--gold);letter-spacing:.08em;font-weight:500}
+.taskbody b{font-size:18px;letter-spacing:.025em;line-height:1.52}
+.desc{font-size:13px;color:var(--muted);letter-spacing:.015em}
+.check,.previewlink{width:50px;flex-shrink:0;justify-content:flex-end}
+.previewlink svg{width:17px;height:17px;color:#8999a2;margin-right:4px}
+.seal{width:31px;height:31px;border:1px solid #a4b6bd;border-radius:50%;display:grid;place-items:center;position:relative;transition:background .4s}
+.seal svg{stroke-width:2.1;opacity:0;width:18px;height:18px}
+.done .seal{color:white;background:linear-gradient(135deg,#edc888,#bb782d);border-color:transparent;box-shadow:0 2px 14px #cc8e3538}
+.done .seal svg{opacity:1}.done .ink{color:#526370;position:relative;display:inline-block}
+.done .ink:after{content:'';height:1px;background:linear-gradient(90deg,#d29841b3,#b07b32d4);position:absolute;left:-2px;right:-4px;top:52%;transform-origin:left}
+.fresh .ink:after{animation:draw .58s var(--ease) both}.fresh .seal{animation:stamp .53s var(--ease)}
+@keyframes stamp{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+@keyframes draw{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes rise{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.tail{border-top:1px solid var(--rule);height:56px}
+.inline,.foot{font-size:12.5px;gap:5px;color:#4d6373;letter-spacing:.018em}.inline:first-child{color:var(--gold)}
+.inline svg,.foot svg{width:16px;height:16px}.inline:last-child svg{width:13px;height:13px}
+.chapters{display:grid;grid-template-columns:repeat(4,1fr);margin:clamp(18px,3svh,34px) -5px 3px}
+.chapter{display:flex;flex-direction:column;overflow:visible;gap:0;position:relative;font-size:13px;letter-spacing:.1em;min-width:0}
+.still{width:115%;display:block;aspect-ratio:1.5;flex:none;margin-bottom:-2px;pointer-events:none;background:url("../daily/art/morning.webp") var(--x,.1%) var(--y,.1%)/200.8% 200.8% no-repeat;mask-image:radial-gradient(ellipse 49% 48%,black 52%,transparent 99%);-webkit-mask-image:radial-gradient(ellipse 49% 48%,black 52%,transparent 99%)}
+.skin,.move{--x:99.9%}.hair,.move{--y:99.9%}.art{display:flex;justify-content:center}.art .still{width:180px}
+footer{justify-content:center;gap:18px;padding-top:16px;color:#7c8a94}footer i{width:1px;height:11px}footer button.foot{font-size:12.5px;color:#566e7f;gap:7px}
+body.modal{overflow:hidden}
+dialog{position:fixed;inset:auto 0 0 0;margin:auto;width:min(100%,500px);max-width:100%;max-height:90vh;max-height:91dvh;overscroll-behavior:contain;color:var(--text);padding:0;background:var(--paper);border:0;border-radius:28px 28px 0 0;box-shadow:0 -8px 48px #07192d21;scrollbar-width:none}
+dialog[open]{animation:float .3s var(--ease)}dialog::backdrop{background:#0d22354a;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+@keyframes float{from{transform:translateY(32px);opacity:.8}to{transform:none;opacity:1}}
+.cap{display:grid;grid-template-columns:50px 1fr 50px;align-items:center;position:sticky;top:0;z-index:5;min-height:67px;padding:4px 9px 0;background:linear-gradient(180deg,var(--paper) 88%,#fbfaf7ed);backdrop-filter:blur(9px)}
+.cap h2{font-size:19px;text-align:center;letter-spacing:.061em;font-weight:540;outline:none}.icon{width:46px;height:46px;justify-self:center}.icon svg{width:20px}
+.inside{padding:4px var(--pad) max(32px,calc(env(safe-area-inset-bottom) + 20px))}
+.identity{display:flex;align-items:center;gap:16px;margin:7px 0 24px}
+.identity h3{font:500 32px/1.22 Roman,var(--serif);letter-spacing:.035em}.identity p{font-size:13px;color:var(--muted)}
+.sun{display:grid;place-items:center;width:55px;height:55px;border-radius:50%;color:#8b5926;font:500 28px Roman,serif;background:radial-gradient(circle at 35% 20%,#fffcf4 0,#ffe1ae 65%,#f2bd77)}
+h3{font-size:16px;letter-spacing:.04em}.plain,.box{margin:15px 0 20px}.plain h3{margin-bottom:6px}.plain+.plain{margin-top:18px}
+.box{background:#fff;padding:14px 16px 4px;border-radius:20px;box-shadow:0 3px 22px #142e4308}
+.box>h3,.sub{font-size:13px;color:var(--gold);letter-spacing:.08em;font-weight:510}
+.sub{margin:16px 0 5px}.line{display:flex;justify-content:space-between;text-align:left;width:100%;gap:8px;min-height:56px;padding:13px 0}
+.line+.line{border-top:1px solid var(--rule)}.line b{font-size:15.5px;line-height:1.48;font-weight:500}
+.line span{min-width:0;overflow-wrap:break-word}.line small{display:block;color:var(--muted);margin-top:3px;font-size:12px;line-height:1.5}
+.line em{flex-shrink:0;font-style:normal;display:flex;align-items:center;font-size:13px;color:var(--muted);gap:4px}
+.line em svg{width:14px;height:14px;stroke-width:1.4}.line:only-child{padding-top:4px}
+.explain,.quiet,.alert,#invalid,#modelStatus{font-size:14px;line-height:1.85;overflow-wrap:anywhere;letter-spacing:.015em;margin:7px 0 14px}
+.quiet,#modelStatus{font-size:12.5px;color:var(--muted);line-height:1.8}.alert,#invalid,.danger{color:#97421c}#modelStatus:empty{margin:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+.field{background:#fff;display:flex;min-width:0;gap:3px;border-radius:16px;padding:11px 14px;flex-direction:column;box-shadow:0 2px 10px #26394806}
+.field span{color:var(--muted);font-size:12.5px;letter-spacing:.02em}
+.field.wide{grid-column:1/-1}
+.field input,.field select{min-height:40px;width:100%;max-width:100%;min-width:0;color:var(--ink);font-size:16px}
+.field select{background:linear-gradient(45deg,transparent 49%,#74899b 52% 63%,transparent 65%) right 7px center/7px 7px no-repeat,linear-gradient(-45deg,transparent 49%,#74899b 52% 63%,transparent 65%) right 3px center/7px 7px no-repeat;padding-right:15px}
+input::-webkit-date-and-time-value{text-align:left}input::-webkit-datetime-edit{padding:0}
+.primary,.ghost{width:100%;border-radius:50px;font-size:15.5px;letter-spacing:.065em;min-height:51px;margin-top:13px}
+.primary{color:#fffaf0;background:linear-gradient(112deg,#1a4057,#203244)}.primary.danger{background:#7e3e37;color:white}
+.ghost{background:transparent;border:1px solid var(--rule)}.group{flex-wrap:wrap;gap:8px;justify-content:flex-start;margin:13px 0}
+.chip{font-size:14px;border-radius:24px;background:white;padding:4px 14px;min-height:44px;border:1px solid transparent}.chip.chosen{background:#f9ebd7;color:#784516;border:1px solid #d0a16975}
+.subject{text-align:center;margin:6px 0 18px}.subject h3{font:550 24px var(--serif);letter-spacing:.04em;margin-top:5px}
+.instructions>div{display:flex;gap:16px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.instructions span{font:500 19px/1.4 Roman,serif;color:var(--gold)}
+.instructions p{font-size:15px;line-height:1.78}.instructions{margin-bottom:19px}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;margin:15px 0}
+.week span{display:flex;flex-direction:column;gap:7px}.week small{font-size:11.5px;color:var(--muted)}.week b{font-weight:400;background:white;border-radius:40px;padding:10px 0}.week b.gold{color:#845016;background:#fbebd4}
+.dust{position:fixed;z-index:99;pointer-events:none;border-radius:50%;width:4px;height:4px;background:#ffcc64;box-shadow:0 0 5px #ffd686}
+#finale{position:fixed;z-index:101;inset:0;width:min(100%,500px);height:100%;margin:auto;background:linear-gradient(#10203738,#091c3166 45%,#061727b8 65%,#091926f0),url("../assets/alpine.webp") center/cover;color:#ffedca;animation:fade 2.9s var(--ease) both}
+#finale canvas{position:absolute;inset:0;width:100%;height:100%}
+#award{position:absolute;top:60%;display:block;animation:rise .8s .4s both}
+#award b{display:block;font:530 32px var(--serif);letter-spacing:.2em;text-indent:.2em;color:#ffe4a9}
+#award small{display:block;margin-top:13px;font-size:14px;letter-spacing:.1em}
+@keyframes fade{0%,100%{opacity:0}18%,82%{opacity:1}}
+#toast{position:fixed;z-index:102;background:#132e42ef;color:#fff;bottom:max(26px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:12px 19px;border-radius:18px;max-width:88%;width:max-content;font-size:13px}
+@media(min-width:650px){body{padding:20px 0}#app,dialog,#finale{border-radius:28px}#app{min-height:calc(100svh - 40px)}dialog{inset:0;margin:auto}#finale{max-height:calc(100vh - 40px)}}
+@media(max-height:755px){.hero{height:204px;min-height:calc(182px + env(safe-area-inset-top))}.overview{margin-bottom:15px}.overview p{margin-top:4px}.task{min-height:86px}.taskbody{padding:10px 0}.topline{min-height:54px}.on:after{bottom:-5px}.tail{height:50px}.chapters{margin-top:14px}footer{padding-top:8px}}
+@media(max-width:365px){.card{padding-inline:14px}.taskbody b{font-size:16px}.desc{font-size:12px}.check,.previewlink{width:44px}.inline{font-size:12px}.toggle{gap:11px}.line em{font-size:12px}.grid{gap:8px}.field{padding:8px 10px}.field span{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*,*:after{animation:none!important;transition:none!important}}
+
+/* The third item should stay in view even when Safari's toolbar is visible. */
+.compact .hero{height:clamp(190px,26svh,260px);min-height:calc(167px + env(safe-area-inset-top))}
+.compact .sky{background-position:53% 29%}
+.compact .overview{margin-bottom:16px}
+.compact .overview p{margin-top:4px}
+.compact .task{min-height:83px}
+.compact .taskbody{gap:1px;padding:10px 0}
+.compact .topline{min-height:55px}
+.compact .on:after{bottom:-5px}
+.compact .tail{height:51px}
+.compact .chapters{margin-top:18px}
+.compact footer{padding-top:8px}
+.counter svg{margin-left:4px}
+@media(max-height:750px){.compact .hero{height:179px}.compact .taskbody{padding:8px 0}.compact .task{min-height:78px}}
+@media (max-width:360px){.line{gap:5px}.line small{font-size:11.5px}.field{padding:8px}.line em{max-width:55%}.nav{top:max(9px,env(safe-area-inset-top))}}
+
+</style>
+</head>
+<body>
+<svg class="sprites" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol id="tick" viewBox="0 0 24 24"><path d="M4.5 12.4 9.6 17.6 19.8 6.9"/></symbol>
+ <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+ <symbol id="back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+ <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/></symbol>
+ <symbol id="me" viewBox="0 0 24 24"><circle cx="12" cy="7.6" r="4.1"/><path d="M4 20a8.15 7 0 0 1 16 0"/></symbol>
+ <symbol id="day" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.8 3v4m8.4-4v4M3 10h18M7.5 14H8m4 0h.5m4 0h.5m-9.5 3.5H8m4 0h.5"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+ <symbol id="spark" viewBox="0 0 24 24"><path d="M10 3Q10 12 1 13Q10 14 10 22Q11 14 19 13Q11 12 10 3ZM19 2v6m-3-3h6"/></symbol>
+ <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></symbol>
+ <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></symbol>
+ <symbol id="swap" viewBox="0 0 24 24"><path d="M20 10a8 8 0 0 0-14-4L4 8.3m0-5V8h5M4 14a8 8 0 0 0 14 4l2-2m0 5v-5h-5"/></symbol>
+</svg>
+<main id="app">
+ <header class="hero">
+  <div class="nav"><img alt="AYDEW" src="../assets/wordmark-day.svg" class="brand">
+  <button type="button" class="right" data-action="profile" aria-label="我的资料"><svg><use href="#me"/></svg>我的资料</button></div>
+  <div class="sky"><div id="glint"></div></div>
+ </header>
+ <section id="home" aria-label="今日计划"></section>
+ <noscript>请用开启 JavaScript 的浏览器打开私人版。</noscript>
+</main>
+<dialog id="sheet" aria-labelledby="sheetTitle"><div id="pane"></div></dialog>
+<canvas id="stardust" hidden></canvas>
+<button id="finale" aria-label="关闭完成动画" hidden><canvas id="blossom"></canvas><span id="award"></span></button>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<input type="file" id="readPhoto" accept="image/png,image/jpeg" hidden>
+<script>(function(root){
+'use strict';
+const clock=s=>{let [h,m]=s.split(':').map(Number);return h*60+m};
+const fmt=t=>{t=(t+1440)%1440;return [Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')};
+const key=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const shift=(k,n)=>{let d=new Date(k+'T12:00:00');d.setDate(d.getDate()+n);return key(d)};
+const diff=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/86400000);
+const dateName=k=>{let d=new Date(k+'T12:00:00');return (d.getMonth()+1)+' 月 '+d.getDate()+' 日 · 周'+ '日一二三四五六'[d.getDay()]};
+function wakeDay(p,now=new Date()){
+ const edge=(clock(p.wake)-Math.floor(((clock(p.wake)-clock(p.bed)+1440)%1440)/2)+1440)%1440;
+ let d=key(now),t=now.getHours()*60+now.getMinutes();
+ if(edge<=clock(p.wake))return t<edge?shift(d,-1):d;
+ return t>=edge?shift(d,1):d;
+}
+function nextChange(p){return fmt(clock(p.bed)+Math.floor(((clock(p.wake)-clock(p.bed)+1440)%1440+1)/2))}
+const mark=(p,t)=>clock(t)<clock(p.wake)?'次日 '+t:t;
+const goal={shape:'增肌减脂',strong:'提升力量',routine:'稳定作息'};
+const mode={ready:'状态不错',tired:'有点累',rest:'今天休息',pain:'有不适'};
+const level={easy:'偏轻松',fine:'刚刚好',hard:'有点吃力',none:'未记录'};
+const allClear=p=>p.adult==='yes'&&p.safe==='yes';
+const canEat=p=>allClear(p)&&p.foodSafe==='yes' && !p.block.trim();
+const canMove=p=>allClear(p)&&p.moveSafe==='yes' && !p.injury.trim();
+function entered(base,initial){
+ let p={name:'',adult:'',height:'',sex:'',goal:'',safe:'',foodSafe:'',moveSafe:'',block:'',injury:'',dairy:'no',equipment:'none',minutes:15,habit:0,sets:0,wake:'',bed:'',first:'',second:'',exercise:'',pattern:'',proteinPref:'both',cook:'any',note:'',...base};
+ return {version:1,p,anchor:initial.date,d:{[initial.date]:{reported:true,done:{enough:true,push:true},records:{enough:{...initial.meal},push:{...initial.move}},energy:'',rating:'none',meals:'unknown'}},measure:{},rev:0};
+}
+const clearRecord=date=>({version:1,empty:true,anchor:date,p:{name:'',height:'',sex:'',adult:'',goal:'',safe:'',foodSafe:'',moveSafe:'',block:'',injury:'',dairy:'no',equipment:'none',minutes:15,habit:0,sets:0,wake:'',bed:'',first:'',second:'',exercise:'',pattern:'',proteinPref:'both',cook:'any',note:''},d:{},measure:{},rev:0});
+const getDay=(s,k)=>s.d[k]||{};
+const dayEdit=(s,k)=>s.d[k]??={};
+const path=(p,t)=>(clock(t)-clock(p.wake)+1440)%1440;
+function problems(p){
+ const missing=[];
+ if(!p.adult||!p.goal)missing.push('年龄段和目标');
+ if(!p.safe||!p.moveSafe||!p.foodSafe) missing.push('安全限制');
+ if(!p.wake||!p.bed||!p.first||!p.second||!p.exercise)missing.push('作息和两餐');
+ if(missing.length)return missing;
+ const duration=path(p,p.bed), a=path(p,p.first),b=path(p,p.second),c=path(p,p.exercise);
+ if(duration===0||a>=b||b>=duration||c>=duration)return ['请按起床、第一餐、第二餐、睡觉的先后填时间，训练要在醒着时'];
+ return [];
+}
+const history=(s,k,n=7)=>Array.from({length:n},(_,i)=>shift(k,-i)).map(date=>({date,...getDay(s,date)}));
+function recent(s,k){return history(s,shift(k,-1),3).find(d=>d.rating&&d.rating!=='none'&&Object.keys(d.done||{}).some(x=>d.done[x]&&(x==='exercise'||x==='push')))?.rating||'none'}
+function lastStrength(s,k){
+ return history(s,shift(k,-1),6).find(d=>d.done?.push||(d.done?.exercise&&d.records?.exercise?.strength));
+}
+function movement(s,k){
+ const p=s.p,r=getDay(s,k),lag=recent(s,k),last=lastStrength(s,k),idx=diff(k,s.anchor),phase=(idx%7+7)%7;
+ const choices=[],time=r.trainTime||p.exercise, at=mark(p,time);
+ const add=(id,label,title,desc,minutes,guide,why,strength=false)=>choices.push({id,label,slot:'exercise',kind:'move',time,at,title,desc,minutes,guide,why,strength});
+ if(problems(p).length||r.reported||r.done?.exercise||!canMove(p)||['rest','pain'].includes(r.energy)||r.rating==='pain'||r.stop) return [];
+ const easy=r.energy==='tired'||lag==='hard'||r.short||r.sleepFeel==='poor';
+ const m=Math.min(Number(p.minutes),easy?5:25);
+ const planned=[0,2,4].includes(phase)&&p.goal!=='routine'&&!easy&&m>=12&&(!last||diff(k,last.date)>1);
+ const note=easy?'按疲劳或上次偏难的反馈，今天缩短时间。':last&&diff(k,last.date)===1?'上一个作息日已练力量，今天不再加俯卧撑。':p.goal==='routine'?'先固定一个容易坚持的时段。':'力量日之间保留轻活动，不补做漏掉的次数。';
+ const walkTime=Math.min(m,m>=15?15:10);
+ if(planned){
+  const push=p.habit>=20, sets=m>=15?2:1;
+  const back=p.equipment==='bell'?'用轻哑铃单臂划船，每侧 8 次。另一手扶稳，背部保持平直。':'站姿夹背 8 次。双臂弯成 W 形，肩胛轻轻向后靠拢，停 2 秒再放松。';
+  const base=['原地慢走 3 分钟，逐渐加快，活动肩和髋。','椅子坐站 8 次。椅子靠墙，脚踩稳，慢慢坐下再起身。',back,(push?'标准俯卧撑 8 次，身体保持直线。':'靠墙俯卧撑 5 次，身体保持直线。')+'有余力就停，不测极限。','臀桥 8 次。仰卧屈膝，抬髋到躯干和大腿成直线，慢慢放下。','动作间休息约 45～60 秒。'+(sets===2?'动作 2 到 5 做两轮。':'动作 2 到 5 做一轮。')+'时间到就结束，最后慢走放松。'];
+  const why=(p.habit?'你平时以俯卧撑为主，所以这次把腿、背和髋也排进来。':'先从基础动作熟悉发力。')+'这次是适应量，做完还应能再做几次。';
+  add('full','居家全身力量 '+sets+' 轮 '+(sets===2?15:12)+' 分钟','全身力量 · '+sets+' 轮','下肢、肩背、胸和髋',sets===2?15:12,base,why,true);
+  if(sets===2)add('light','全身力量减少一轮 12 分钟','全身力量 · 1 轮','每个动作各做一组',12,base.map(x=>x.replace('做两轮','做一轮')),why+'少一轮也可以。',true);
+ }
+ const w=Math.max(5,walkTime);
+ add('walk','室内走路 '+w+' 分钟','室内走 '+w+' 分钟',easy?'放慢脚步，能轻松说话就好':'前后放慢，中间能完整说话',w,['开始和结束各慢走 1 分钟。','中间 '+(w-2)+' 分钟在平整地面来回走，保持能说完整句子的速度。','不用另外补俯卧撑。如有不适就停下。'],note);
+ if(w>5)add('short','室内轻松走 5 分钟','轻松走 5 分钟','不用跳，也不要求速度',5,['找一段平整通道，放松肩膀。','轻松走 5 分钟，能自然交谈就好。'],note+'没时间时保留五分钟版本。');
+ if(!planned&&!easy&&m>=10)add('step','轻松原地踏步 8 分钟','原地踏步 8 分钟','脚步放轻，膝盖不必抬高',8,['留出平整、防滑的空间。','先慢踏 2 分钟，舒适速度踏步 4 分钟，最后放慢 2 分钟。'],note+'在家腾出一小块地方就够了。');
+ return choices;
+}
+function dishes(p,k,i){
+ const index=Math.abs(diff(k,'2026-01-01'))+i;
+ const opts=[['番茄牛肉饭','熟米饭 1 碗','炖牛肉 1 掌','西兰花或青菜 2 拳','meat'],['香菇鸡腿饭','杂粮饭 1 碗','去骨熟鸡腿肉 1 掌','香菇、青菜共 2 拳','meat'],['家常豆腐饭','熟米饭 1 碗','北豆腐约 200 克','彩椒、青菜共 2 拳','plant'],['清蒸鱼配米饭','熟米饭 1 碗','去骨熟鱼肉 1 掌','西兰花、番茄共 2 拳','meat'],['香煎豆腐配杂粮','杂粮饭 1 碗','北豆腐约 200 克','菇类、青菜共 2 拳','plant'],['土豆鸡肉配饭','土豆和米饭合计 1 碗','熟鸡肉 1 掌','清炒时蔬 2 拳','meat']].filter(a=>p.proteinPref==='both'||a[4]===p.proteinPref);
+ return opts.slice(index%opts.length).concat(opts.slice(0,index%opts.length));
+}
+function meals(s,k){
+ const p=s.p,r=getDay(s,k),prev=getDay(s,shift(k,-1));
+ if(problems(p).length||r.reported||!canEat(p))return [];
+ 
+ return ['first','second'].map((slot,i)=>{
+  let options=dishes(p,k,i);
+  const x=options.find(v=>v[0]===r.prefer?.[slot])||options[(r.swap?.[slot]||0)%options.length];
+  let time=p[slot];
+  const appetite=prev.hunger==='hungry'?'上次反馈容易饿。今天别压缩饭量，主食可再添半碗。':prev.hunger==='full'?'上次吃完太撑，按舒服的份量吃，剩下的留到稍后。':'这是开餐时的参考量，按饥饿感和活动量添减。';
+  const historyNote=({both:'上次主食和蔬菜都少，今天两样都留一份。',grain:'上次主食少，今天记得配上主食。',veg:'上次菜少，今天先盛一份蔬菜。'})[prev.actual?.balance];
+  const guide=[x[1]+'起，按平常饭量添减。',x[2]+'，平常的份量合适就保留。',x[3]+'。',appetite];
+  if(historyNote) guide.push(historyNote);
+  if(p.cook==='out')guide.push('点餐选有主食和时蔬的套餐，蔬菜少就单点一份。');
+  if(i===1) guide.push('如果晚餐后到睡前又饿了，可以加一份水果'+(p.dairy==='yes'&&p.proteinPref!=='plant'?'或一杯牛奶':'')+'。不用忍饿。');
+  return {slot,kind:'food',time,at:mark(p,time),title:x[0],byMenu:!!r.menuFrom?.[slot]&&r.menuFrom?.[slot]===x[0],desc:'主食 1 碗起 · 蔬菜 2 拳',guide,why:(p.pattern==='high'?'你平时两餐以蛋白质为主，先把主食和蔬菜放回餐盘。':'兼顾主食、蛋白质来源和蔬菜。')+'这些份量只是这一餐的起点，不能据此判断全天的热量或蛋白质是否足够。',options:options.length};
+ });
+}
+function menus(s,k){
+  const p=s.p,d=getDay(s,k);
+  if(!canEat(p)||d.reported||problems(p).length||d.done?.first&&d.done?.second)return [];
+  const cols=['first','second'].filter(slot=>!d.done?.[slot]), locked=['first','second'].filter(slot=>d.done?.[slot]).map(slot=>d.records?.[slot]?.title);
+  const foods=dishes(p,k,0).filter(x=>!locked.includes(x[0])), presets=[];
+  if(foods.length<cols.length)return [];
+  for(let i=0;i<Math.min(3,foods.length);i++){
+    const prefer={};cols.forEach((key,n)=>{prefer[key]=foods[(i+n)%foods.length][0]});
+    let label=cols.map(key=>prefer[key]).join('、');
+    if(p.cook==='out')label+=' 外卖搭配';
+    presets.push({id:'plate'+i,label,prefer})
+  }
+  return presets
+}
+function selector(s,k,choices){
+ const r=getDay(s,k);
+ return {goal:s.p.goal,energy:r.energy||'ready',recent:recent(s,k),minutes:+s.p.minutes,choices:choices.map(({id,label})=>({id,label}))};
+}
+function rows(s,k){
+ const r=getDay(s,k),saved=r.records||{},out=[];
+ if(r.reported){
+  for(const slot of ['enough','push']) if(saved[slot])out.push(saved[slot]);
+  return out;
+ }
+ if(!s.p.goal||problems(s.p).length)return out;
+ let list=meals(s,k),opts=movement(s,k);
+ if(opts.length){
+  const model=r.model,valid=model&&model.stamp===JSON.stringify(selector(s,k,opts));
+  let picked=opts.find(x=>x.id===(valid?model.id:r.pick))||opts[0];
+  list.push({...picked,ranked:!!valid&&picked.id===model.id});
+ }
+ for(const it of list) if(!r.done?.[it.slot])out.push(it);
+ for(const slot of ['first','second','exercise'])if(r.done?.[slot]&&saved[slot])out.push({...saved[slot],past:true});
+ return out.sort((a,b)=>path(s.p,a.time)-path(s.p,b.time));
+}
+function flip(s,k,it){
+ let d=dayEdit(s,k);d.records??={}; d.done??={};
+ const was=!!d.done[it.slot];d.done[it.slot]=!was;
+ if(!was)d.records[it.slot]={...it};
+ if(was&&!d.reported)delete d.records[it.slot];
+ if(was&&it.slot==='exercise')d.rating='none';
+ return !was;
+}
+function doneCount(s,k){let d=getDay(s,k);return Object.values(d.done||{}).filter(Boolean).length}
+function markMeasure(s,k,values){s.measure[k]={...s.measure[k],...values};if(!Object.values(s.measure[k]).some(Boolean))delete s.measure[k]}
+function latest(s,k,field){let date=Object.keys(s.measure).filter(x=>x<=k&&s.measure[x][field]).sort().pop();return date?{date,value:s.measure[date][field]}:null}
+function swapMeal(s,k,slot){let d=dayEdit(s,k);if(d.done?.[slot]||d.reported||!canEat(s.p))return false;const keep=rows(s,k).filter(t=>t.kind==='food').map(x=>x.title);const opts=dishes(s.p,k,slot==='first'?0:1);const at=opts.findIndex(x=>x[0]===rows(s,k).find(y=>y.slot===slot)?.title);const next=opts.slice(at+1).concat(opts.slice(0,at)).find(x=>!keep.includes(x[0]));if(!next)return false;d.prefer??={};d.prefer[slot]=next[0];if(d.menuFrom)delete d.menuFrom[slot];return true}
+const api={menus,swapMeal,clock,fmt,key,shift,diff,dateName,wakeDay,nextChange,mark,goal,mode,level,entered,clearRecord,getDay,dayEdit,history,recent,lastStrength,movement,meals,selector,rows,flip,doneCount,markMeasure,latest,problems,canEat,canMove,path};
+if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.AY=api;
+})(globalThis);
+</script>
+<script>// Summit light. Absolute time, no timers, listeners or external resources.
+window.SummitLight = function (canvas, seed = 1, all = false) {
+  const c = canvas.getContext('2d');
+  let state = seed >>> 0;
+  const rand = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const {sin, cos, PI, min, max, pow} = Math;
+  function smooth(a, b, x) {
+    const u = min(1, max(0, (x - a) / (b - a)));
+    return u * u * (3 - 2 * u);
+  }
+  function sprite(stops) {
+    const s = document.createElement('canvas');
+    s.width = s.height = 128;
+    const g = s.getContext('2d'), glow = g.createRadialGradient(64,64,0,64,64,64);
+    for (const [p, a] of stops) glow.addColorStop(p, 'rgba('+a+')');
+    g.fillStyle = glow;
+    g.fillRect(0, 0, 128, 128);
+    return s;
+  }
+  const light = sprite([[0,'255,255,248,1'],[.14,'255,253,224,1'],[.24,'255,223,154,.88'],[.41,'255,186,99,.29'],[1,'255,160,56,0']]);
+  const mist = sprite([[0,'255,246,210,1'],[.19,'255,214,138,.60'],[.44,'255,177,87,.23'],[1,'255,151,54,0']]);
+  function shine(img,x,y,w,h,a) {
+    if(a < .005) return;
+    c.globalAlpha = min(1,a);
+    c.drawImage(img,x-w,y-h,w*2,h*2);
+  }
+
+  // Petal coordinates are shared by the translucent folds and the dust.
+  const petals = [0,-1,1,-2,2,-3,3,-.5,.5,-1.5,1.5].map((k,i)=>({
+    angle:k*(i<7?.47:.58), length:i<7?124-5*Math.abs(k):84,
+    width:i<7?28:23, delay:Math.abs(k)*.012+(i<7?0:.038)
+  }));
+  const dust = Array.from({length:428}, (_, i) => {
+    const lane = i%4, depth = rand();
+    return {
+      lane, birth:rand()*.16-.065, phase:rand()*PI*2,
+      width:(rand()+rand()-1)*(i%5?19:88), height:(rand()-.5)*54,
+      petal:petals[i%petals.length], u:rand(), side:(rand()<.5?-1:1)*(i%4?1:rand()),
+      size:depth>.963?11+rand()*16:1.8+rand()**2*5.2, soft:depth>.963,
+      power:depth>.963?.15+rand()*.24:.44+rand()*.56,
+      drift:rand()-.5, rise:rand(), release:rand()*.16, life:rand()*.13
+    };
+  });
+  // The last check across both lists adds a high, cool trail above the blossom.
+  const frost=all?sprite([[0,'255,255,255,1'],[.2,'196,244,255,.84'],[.47,'121,198,255,.28'],[1,'92,180,233,0']]):null;
+  const stars=Array.from({length:all?222:0},(_,i)=>({
+    phase:rand()*2*PI,u:rand(),blur:rand()**3,off:(rand()+rand()-1)*(i%4?9:39),
+    depth:rand(),bias:rand()-.5,side:i%2?1:-1
+  }));
+  function stream(t,edge){
+    if(!all||t<.39||t>.97)return;
+    const head=smooth(.39,.75,t),tail=smooth(.57,.96,t);
+    for(const s of stars){
+      const a=smooth(s.u-.07,s.u+.03,head)*smooth(s.u+.22,s.u,tail)*smooth(.96,.76,t);
+      if(a<.012)continue;
+      const q=s.u,f=smooth(.60,.93,t),v=1/(1-.2*(s.depth-.5));
+      const x=s.side*(q*(edge+30)+s.off*(.34+f)+f*s.bias*87)*v;
+      const y=(-31-142*Math.sin(q*2.21)+s.off+15*s.side*q-57*f*s.depth)*v;
+      const r=(1.4+3.6*s.blur)*v;
+      const strength=a*(.35+.45*s.depth)*(.8+.2*Math.cos(t*14+s.phase));
+      shine(s.depth>.36?frost:light,x,y,r,r,strength);
+      if(s.blur>.82&&s.depth>.4){
+        shine(frost,x,y,1.65,10,strength*.66);
+        shine(frost,x,y,7,1.35,strength*.68);
+      }
+    }
+  }
+  let width, height, scale, dead = false;
+  function draw(t) {
+    if(dead) return;
+    const w=canvas.clientWidth, h=canvas.clientHeight;
+    if(!w || !h) return;
+    const d=min(window.devicePixelRatio||1,2,Math.sqrt(1600000/(w*h)));
+    if(w!==width || h!==height || d!==scale) {
+      width=w; height=h; scale=d;
+      canvas.width=Math.round(w*d); canvas.height=Math.round(h*d);
+    }
+    c.setTransform(1,0,0,1,0,0);
+    c.clearRect(0,0,canvas.width,canvas.height);
+    if(!(t>0 && t<1)) return;
+    const unit=min(w/390,h/730), edge=w/(2*unit), ground=h*.655/unit;
+    c.setTransform(d*unit,0,0,d*unit,w*d*.5,h*d*.345);
+    c.globalCompositeOperation='lighter';
+    stream(t,edge);
+    const flash=smooth(.248,.353,t)*smooth(.48,.353,t);
+    const ember=smooth(.04,.32,t)*smooth(.94,.52,t);
+    shine(mist,0,0,134+flash*95,110+flash*77,.48*ember+.29*flash);
+    shine(mist,0,0,201,6+flash*7,.33*ember+.47*flash);
+    shine(light,0,0,38+flash*39,36+flash*36,ember);
+    for(const p of petals) {
+      const age=t-p.delay;
+      const open=1-pow(1-smooth(.307,.576,age),1.4);
+      p.a=p.angle*(.32+.68*open+.11*smooth(.49,.74,age));
+      p.s=sin(p.a); p.c=cos(p.a);
+      p.l=p.length*(open+.16*smooth(.50,.78,age));
+      p.b=p.width*open;
+      const alpha=smooth(.315,.44,age)*smooth(.698,.507,age);
+      if(alpha<.005) continue;
+      c.save();
+      c.rotate(p.a);
+      const fill=c.createLinearGradient(-p.b,0,p.b,0);
+      fill.addColorStop(0,'rgba(255,199,119,.54)');
+      fill.addColorStop(.35,'rgba(255,197,110,.11)');
+      fill.addColorStop(.65,'rgba(255,201,124,.025)');
+      fill.addColorStop(1,'rgba(255,227,163,.46)');
+      c.fillStyle=fill;
+      c.globalAlpha=alpha;
+      c.beginPath(); c.moveTo(0,0);
+      c.bezierCurveTo(-p.b,-.38*p.l,-p.b,-.65*p.l,0,-p.l);
+      c.bezierCurveTo(p.b,-.65*p.l,p.b,-.38*p.l,0,0);
+      c.fill();
+      c.strokeStyle='rgba(255,236,183,.65)'; c.lineWidth=.65;
+      c.stroke();
+      shine(mist,0,-p.l,p.b*.8,p.b*.8,.40*alpha);
+      shine(light,0,-p.l,5,5,.97*alpha);
+      c.restore();
+    }
+    for(const m of dust) {
+      const q=smooth(m.birth,.312+.38*m.birth,t);
+      let a=m.power*smooth(0,.065,t)*smooth(m.birth,m.birth+.051,t)*smooth(.991-m.life,.702,t);
+      if(a<.005) continue;
+      let x,y;
+      if(q<1) {
+        const r=1-q, sign=m.lane%2?-1:1;
+        const twist=4.95*q+(m.lane>1?1.29:-.46);
+        x=(sign*edge*(.768+.138*sin(twist))+m.width)*Math.sqrt(r);
+        y=(ground*(m.lane>1?.54:1.08)+m.height)*r - 79*sin(PI*q);
+        x+=sign*25*sin(2*PI*q)*sin(PI*q);
+        a*=.74+.26*cos(twist);
+      } else {
+        const p=m.petal, u=m.u;
+        const unfold=smooth(.302,.39,t);
+        const fade=smooth(.509+m.release,.891+m.release*.53,t);
+        const spread=1+fade*1.54;
+        const v=p.l*u*spread;
+        const b=p.b*m.side*3*u*(1-u)+m.width*(.075+.032*cos(m.phase));
+        x=(v*p.s+b*p.c)*unfold+fade*(m.drift*389+79*sin(m.phase+fade*2));
+        y=(-v*p.c+b*p.s)*unfold+fade*(175-346*m.rise+38*cos(m.phase+fade*2));
+        a*=.68+.21*cos(m.phase+7*t)+.27*smooth(.59,.82,t);
+      }
+      a*=1-.98*smooth(.25,.304,t)*smooth(.437,.35,t);
+      if(y>0) a*=1-smooth(ground*.16,ground*.23,y)*smooth(edge*.83,edge*.56,Math.abs(x));
+      const size=m.size*(1+.12*sin(m.phase+t*7));
+      shine(m.soft?mist:light,x,y,size,size,a);
+    }
+    c.globalAlpha=1;
+    c.globalCompositeOperation='source-over';
+  }
+  function destroy(){
+    dead=true;
+    canvas.width=canvas.height=0;
+    light.width=mist.width=0;
+    if(frost)frost.width=0;
+    stars.length=0;
+    dust.length=0;
+  }
+  return {draw,destroy};
+};
+</script>
+<script>(async()=>{
+'use strict';
+const storage='aydew.pocket.v1', A=window.AY,$=id=>document.getElementById(id);
+let canStore=true,raw=null,broken=false,notice=0,offset=0,act='',token=0,busy=false;
+const blank=()=>A.clearRecord(A.key(new Date()));
+let incoming=null, scanFailed=false, hold=null;
+let code=pocketEntry.initial();
+if(code){
+ try{incoming=await pocketEntry.decode(code)}catch{scanFailed=true}
+}
+code='';
+function read(){
+ try{raw=localStorage.getItem(storage)}
+ catch{canStore=false;return incoming||blank()}
+ if(!raw)return blank();
+ try{
+  const x=JSON.parse(raw);
+  if(x&&x.version===1&&x.p&&x.measure&&x.d&&typeof x.anchor==='string')return x;
+ }catch{}
+ broken=true;return blank();
+}
+let s=read();
+const emptyState=x=>x.empty&&Object.keys(x.d).length===0&&!Object.keys(x.measure).length&&!x.p.name&&!x.p.wake&&!x.p.goal;
+function installFirst(x){
+ if(!canStore){s=x;return}
+ try{
+  if(localStorage.getItem(storage)!==raw){s=read();return}
+  const data=JSON.stringify(x);localStorage.setItem(storage,data);raw=data;s=x;
+ }catch{canStore=false;s=x}
+}
+if(incoming&&!broken){
+ if(!raw)installFirst(incoming);
+ else if(emptyState(s)&&s.rev)hold=incoming;
+}
+incoming=null;
+
+
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const svg=name=>`<svg aria-hidden="true"><use href="#${name}"/></svg>`;
+const img=id=>`<span class="still ${id}" aria-hidden="true"></span>`;
+
+function today(){return s.p.wake&&s.p.bed?A.wakeDay(s.p):A.key(new Date())}
+let stamp=today(),view=()=>A.shift(stamp,offset),day=()=>A.getDay(s,view()),list=()=>A.rows(s,view());
+const clone=x=>JSON.parse(JSON.stringify(x));
+function msg(t){clearTimeout(notice);$('toast').hidden=false;$('toast').textContent=t;notice=setTimeout(()=>$('toast').hidden=true,3000)}
+function store(edit,force=false){
+ if(broken&&!force){msg('记录暂时无法读取，未覆盖原记录');return false}
+ const next=clone(s);edit(next);next.rev=(s.rev||0)+1;
+ if(canStore)try{
+  if(localStorage.getItem(storage)!==raw&&!force){sync();msg('另一页更新了记录，请重新确认');return false}
+  const out=JSON.stringify(next);localStorage.setItem(storage,out);raw=out;
+ }catch{msg('保存失败，请检查浏览器存储权限');return false}
+ s=next;broken=false;token++;busy=false;
+ if(stamp!==today()){stamp=today();offset=0}
+ paint();return true;
+}
+function sync(){
+ if(!canStore)return;
+ try{if(localStorage.getItem(storage)===raw)return}catch{return}
+ token++;busy=false;broken=false;s=read();stamp=today();offset=0;close();paint();
+}
+function refresh(){
+ if(stamp!==today()){stamp=today();offset=0;token++;busy=false;close();paint()}
+ else sync();
+}
+addEventListener('storage',e=>{if(e.key===storage||e.key===null)sync()});
+addEventListener('pageshow',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+setInterval(refresh,20000);
+const button=(a,t,c='chip',d=false)=>`<button type="button" class="${c}" data-action="${esc(a)}" ${d?'disabled':''}>${t}</button>`;
+const line=(a,t,v,tip='',cl='')=>button(a,`<span><b>${t}</b>${tip?`<small>${esc(tip)}</small>`:''}</span><em>${esc(v)}${svg('next')}</em>`,'line '+cl);
+const txt=(x,c='explain')=>`<p class="${c}">${esc(x)}</p>`;
+const section=(title,html)=>`<section class="box"><h3>${title}</h3>${html}</section>`;
+const thin=(title,body)=>`<div class="plain"><h3>${title}</h3>${body}</div>`;
+const quiet=(x)=>txt(x,'quiet');
+const nextday=()=>offset>1?A.dateName(view()):offset===1?'下一天':'今天';
+const missing=(m)=>Object.keys(m).some(k=>m[k]);
+const pInfo=p=>[p.height?p.height+' cm':'',p.range?p.range+' kg（自述）':''].filter(Boolean).join(' · ');
+function actionRow(x,d){
+ const done=!!d.done?.[x.slot],key=x.slot;
+ return `<div class="task ${done?'done':''}" data-id="${key}">
+ <button class="taskbody" data-action="see:${key}"><small>${esc(x.at)}${x.at!== '运动'&&x.at!=='饮食'?'　'+({first:'第一餐',second:'第二餐',exercise:'运动'}[key]||''):''}</small>
+ <b><span class="ink">${esc(x.title)}</span></b><span class="desc">${esc(x.desc)}</span></button>
+ ${offset?button('see:'+key,svg('next'),'previewlink'):`<button class="check" aria-label="${done?'撤销':'完成'}${esc(x.title)}" aria-pressed="${done}" data-action="check:${key}"><span class="seal">${svg('tick')}</span></button>`}</div>`;
+}
+const tabs=[['food','饮食'],['skin','护肤'],['hair','发型'],['move','运动']];
+// If a home-screen web app has separate storage, it can read the original QR locally.
+const pickImage=$('readPhoto');
+function restoreButton(){
+ return button('photo','从相册读取专属码','ghost');
+}
+let readerReady;
+function loadReader(){
+ if(window.jsQR)return Promise.resolve();
+ if(readerReady)return readerReady;
+ readerReady=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  script.integrity='sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=';script.crossOrigin='anonymous';
+  script.src='../assets/qr-reader.js';
+  script.onload=()=>resolve();
+  script.onerror=()=>{script.remove();readerReady=null;reject(Error('Reader unavailable'))};
+  document.head.appendChild(script);
+ });
+ return readerReady;
+}
+async function readImage(file){
+ if(!file||!s.empty||broken)return;
+ let bmp;
+ try{
+  if(file.size>12000000)throw Error();
+  await loadReader();
+  bmp=await createImageBitmap(file);
+  const canvas=document.createElement('canvas'),scale=Math.min(1,1800/Math.max(bmp.width,bmp.height));
+  canvas.width=Math.round(bmp.width*scale);canvas.height=Math.round(bmp.height*scale);
+  const c=canvas.getContext('2d',{willReadFrequently:true});c.drawImage(bmp,0,0,canvas.width,canvas.height);
+  const pixels=c.getImageData(0,0,canvas.width,canvas.height);
+  const item=window.jsQR(pixels.data,canvas.width,canvas.height);
+  if(!item)throw Error();
+  const u=new URL(item.data);
+  if(u.origin!==location.origin||u.pathname!==location.pathname||u.search)throw Error();
+  const seed=await pocketEntry.decode(u.hash);
+  if(!s.empty||!emptyState(s)||broken){msg('已开始填写资料，保留当前内容');return}
+  installFirst(seed);hold=null;stamp=today();offset=0;paint();
+ }catch{msg('无法读入，请选择完整的个人版二维码原图。')}
+ finally{bmp?.close?.();pickImage.value=''}
+}
+pickImage.addEventListener('change',()=>readImage(pickImage.files?.[0]));
+
+
+function paint(){
+ const r=day(),all=list(),p=s.p,done=A.doneCount(s,view()),ok=all.length&&done===all.length&&!offset;
+ const need=A.problems(p).length||broken;
+ const small=need?(scanFailed?'专属码不完整，请重新扫码':'填写个人资料，或用专属码带入'):offset?(A.goal[p.goal]+' · 预览，可调整'):ok?'已记录，'+A.nextChange(p)+' 开始新的一天':(r.energy==='pain'?'今天暂停运动':(r.energy==='rest'?'今天给自己留个休息日':A.goal[p.goal]+' · 在家练习'));
+ const title=need?'从了解你开始':offset>1?'这一天的计划':offset?'睡醒后的计划':ok?'今天就到这里':'今天的计划';
+ $('app').classList.toggle('compact',all.length===3);
+ let warning='';
+ if(!need&&!r.reported){
+  if(!A.canEat(p))warning+='已暂停具体配餐。';
+  if(!A.canMove(p)||r.energy==='pain')warning+='先暂停运动，确认身体情况。';
+  else if(r.energy==='rest')warning+='今天休息，不补练。';
+ }
+ $('home').innerHTML=`<div class="overview"><button type="button" data-action="rhythm" class="eyebrow">${esc(p.name||'我的日常')}<i></i>${A.dateName(view())}</button>
+ <h1>${title}</h1><p>${small}</p></div>
+ ${!canStore?txt('浏览器未开放存储，本次记录关页后不会保存。','alert'):''}
+ ${broken?txt('本机记录暂时无法读取。原记录已保留。','alert'):''}
+ ${need?`<div class="card welcome">${txt('目标、作息和身体限制会改变安排。你可以分几次补充。')}${button('profile','完善我的资料','primary')+(broken||!emptyState(s)?'':hold?button('restore','重新带入起始资料','ghost'):restoreButton())}</div>`:
+ `<section class="card plan"><div class="topline"><div class="toggle">${button('now','今天',!offset?'on':'')}${button('next',offset>1?'计划预览':'下一天',offset?'on':'')}</div>${button('future',offset?svg('day')+'看一周':`<span>${done} / ${all.length}</span> 已完成 ${svg('day')}`,'counter')}</div>
+ ${warning?txt(warning,'alert'):''}${all.map(x=>actionRow(x,r)).join('')}
+ <div class="tail">${button('feedback',svg('spark')+(offset?'调整这天':r.rating&&r.rating!=='none'?'今日感受 · '+A.level[r.rating]:'今天感觉如何？'),'inline')}${button('why','为什么这样排'+svg('next'),'inline')}</div></section>`}
+ <nav class="chapters" aria-label="四项日常">${tabs.map(([id,name])=>button(id,img(id)+'<span>'+name+'</span>','chapter')).join('')}</nav>
+ <footer>${button('week',svg('day')+'七日回顾','foot')}<i></i>${button('privacy',svg('lock')+'隐私与数据','foot')}</footer>`;
+}
+const dialog=$('sheet'),pane=$('pane');
+let from='',stack=[];
+function close(){token++;busy=false;stack=[];act='';dialog.close();pane.replaceChildren();document.body.classList.remove('modal');$('toast').hidden=true}
+dialog.addEventListener('cancel',e=>{e.preventDefault();back()});
+dialog.addEventListener('click',e=>{if(e.target===dialog){let r=dialog.getBoundingClientRect();if(e.clientY<r.top||e.clientX<r.left||e.clientX>r.right)close()}});
+function back(){if(!stack.length)return close();const last=stack.pop();open(last,false)}
+function show(title,html){
+ pane.innerHTML=`<div class="cap">${stack.length?button('back',svg('back')+'<span class="sr">返回</span>','icon'):'<span></span>'}<h2 id="sheetTitle" tabindex="-1">${title}</h2>${button('close',svg('close')+'<span class="sr">关闭</span>','icon')}</div><div class="inside">${html}</div>`;
+ if(!dialog.open)dialog.showModal();document.body.classList.add('modal');dialog.scrollTop=0;$('sheetTitle').focus({preventScroll:true});
+}
+function field(name,label,value,type='text',extra='',wide=''){
+ return `<label class="field ${wide}"><span>${label}</span><input type="${type}" name="${name}" value="${esc(value)}" ${extra} autocomplete="off"></label>`;
+}
+function pick(name,label,val,data,extra=''){
+ return `<label class="field wide"><span>${label}</span><select name="${name}" ${extra}>${Object.entries(data).map(([v,t])=>`<option value="${v}" ${v===String(val)?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
+}
+const form=(id,html,cta='保存')=>`<form autocomplete="off" id="change" data-save="${id}">${html}<p id="invalid" role="alert" hidden></p><button class="primary" type="submit">${cta}</button></form>`;
+const grid=h=>`<div class="grid">${h}</div>`;
+const heading=x=>`<h3 class="sub">${x}</h3>`;
+function chipList(key,data,selected){return '<div class="group">'+Object.entries(data).map(([v,t])=>button(key+':'+v,esc(t),'chip'+(v===selected?' chosen':''))).join('')+'</div>'}
+const cat=name=>`<div class="art">${img(name)}</div>`;
+function readout(x,i){
+ const del=x.past||day().done?.[x.slot];
+ const btn=offset?'':button('check:'+x.slot,del?'撤销这次记录':'完成这一项',del?'ghost':'primary');
+ return `${cat(x.kind)}<div class="subject"><small>${esc(x.at)}${x.minutes?'　约 '+x.minutes+' 分钟':''}</small><h3>${esc(x.title)}</h3></div>`+
+  (del&&!day().reported?txt('已完成 · 保留当时的安排，修改资料不会改写记录。'):'')+
+  `<div class="instructions">${x.guide.map((v,index)=>`<div><span>${String(index+1).padStart(2,'0')}</span><p>${esc(v)}</p></div>`).join('')}</div>`+
+  (x.kind==='move'&&!day().reported&&!del?quiet('不追求力竭。出现疼痛、胸闷、头晕等不适立即停下。'):'')+
+  thin('为什么这样排',txt(x.why)+((x.ranked||x.byMenu)?quiet('由手机匹配 Qwen 预先排好的方案。'):''))+
+  (!del&&!day().reported?(x.kind==='food'?button('swap:'+x.slot,svg('swap')+'换这一餐','ghost'):button('move','调整强度或换动作','ghost')):'')+btn;
+}
+function gapText(){
+ const p=s.p,k=stamp,weight=A.latest(s,k,'weight'),waist=A.latest(s,k,'waist');
+ return [!weight?'近期晨重':'',!waist?'腰围':'',!A.latest(s,k,'fat')?'实测体脂':''].filter(Boolean).join('、');
+}
+function profile(){
+ let p=s.p, g=gapText(), w=A.latest(s,stamp,'weight');
+ const status=(p.safe==='yes'&&p.moveSafe==='yes'&&p.foodSafe==='yes'&&!p.injury&&!p.block)?'已确认':p.safe&&p.moveSafe&&p.foodSafe?'有限制':'待确认';
+ return `<div class="identity"><span class="sun">${esc(p.name?.slice(0,1)||'A')}</span><div><h3>${esc(p.name||'私人日常')}</h3><p>${esc(A.goal[p.goal]||'先选目标')}${p.height?'　'+esc(p.height)+' cm':''}</p></div></div>`+
+ section('制定计划需要',line('basics','身体与目标',p.goal?A.goal[p.goal]:'待补充',w?(p.height?p.height+' cm · ':'')+w.value+' kg（实测）':pInfo(p))+line('limits','运动与饮食限制',status,'只写需要避开的项目')+line('rhythm','睡眠与两餐',p.wake&&p.bed?p.wake+' 起':'待补充',p.first&&p.second? p.first+' / '+p.second+' · 每天两餐':'按作息排，不在零点重置')+line('routine','居家训练',(p.sourceTrain?'试排 ':'')+p.minutes+' 分钟',p.habit?'平常俯卧撑 '+p.habit+' 个，分 '+p.sets+' 组':'不需要健身房')+line('taste','饮食偏好',p.pattern==='high'?'偏蛋白质':'日常搭配'))+
+ section('判断变化需要',line('measure','晨起测量',w?w.value+' kg':'添加',g?'待补充 · '+g:'已有测量记录')+line('baseline','实际餐量','记录一餐','用来调整下一天的搭配')+quiet('不凭照片估算体脂。没有可靠的连续记录，就不计算减脂速度或热量缺口。'))+
+ line('privacy','隐私与数据','查看');
+}
+function open(where,push=true){
+ if((broken||A.problems(s.p).length)&&['move','food','menu','smart','feedback','rhythm'].includes(where)&&!dialog.open)where='profile';
+ token++;busy=false;
+ if(dialog.open&&push&&where!==act)stack.push(act);act=where;
+ const [id,key]=where.split(':'),p=s.p,k=view(),d=day(),xs=list();
+ const yesno={'':'待确认',yes:'是',no:'否或不确定'},safeOpt={'':'待确认',yes:'没有',no:'有或不确定'};
+ switch(id){
+ case 'profile':return show('我的资料',profile());
+ case 'basics':return show('身体与目标',form(id,grid(field('name','称呼',p.name,'text','maxlength="18"')+field('height','身高 · cm',p.height,'number','min="80" max="250" step="0.1" inputmode="decimal"')+pick('adult','已满 18 岁',p.adult,yesno,'required')+pick('sex','性别 · 可不填',p.sex,{'':'不填写',male:'男',female:'女',other:'其他'})+pick('goal','现阶段最想做的事',p.goal,{'':'选择目标',...A.goal},'required'))+txt('先用力量训练、规律吃饭和恢复打基础。跟踪腰围和动作表现，不预设极低体脂目标。')));
+ case 'limits':return show('运动与饮食限制',form(id,grid(pick('safe','医生有特别要求吗',p.safe,safeOpt,'required')+pick('moveSafe','目前有伤痛或运动不适吗',p.moveSafe,safeOpt,'required')+field('injury','需避开的动作或部位',p.injury,'text','maxlength="80" placeholder="没有就留空"','wide')+pick('foodSafe','有食物过敏或特殊饮食限制吗',p.foodSafe,safeOpt,'required')+field('block','需避开的食物',p.block,'text','maxlength="80" placeholder="没有就留空"','wide'))+txt('有不适或饮食限制时，先暂停对应推荐。备注只留在这里，模型不会尝试解读病情。')));
+ case 'rhythm':return show('睡眠与两餐',form(id,txt(p.sourceTimes?'起床和入睡时间按你提供的范围取中间值，可以随时修改。':'本版支持跨零点的两餐作息。')+grid(field('wake','通常醒来',p.wake,'time','required')+field('bed','通常入睡',p.bed,'time','required')+field('first','第一餐',p.first,'time','required')+field('second','第二餐',p.second,'time','required')+field('exercise',p.sourceTimes?'计划运动 · 试排':'计划运动',p.exercise,'time','required','wide'))+txt(p.wake&&p.bed?'现在按睡眠中点 '+A.nextChange(p)+' 换日。凌晨打勾算在起床的那天。'+(p.sourceMeal?'第二餐时间为估计值，可以调整。':''):'时间可以跨零点。')+quiet('时间只用于排列计划，不会自动发送通知。')));
+ case 'routine':return show('居家训练',form(id,txt(p.sourceTrain?'时间和器材是试排值。按自己的情况调整即可。':'计划按时间上限安排，结束时保留余力。')+grid(pick('minutes','每次能留多少时间',p.minutes,{5:'5 分钟',10:'10 分钟',15:'15 分钟',20:'20 分钟',25:'25 分钟'})+pick('equipment','可用器材',p.equipment,{none:'徒手 · 稳固椅子',bell:'有轻哑铃'})+field('habit','常做俯卧撑 · 共几个',p.habit,'number','min="0" max="999" required inputmode="numeric"')+field('sets','通常分几组',p.sets,'number','min="0" max="99" required inputmode="numeric"'))+quiet('记录平时的量，计划不会每天再要求你做满这个次数。')));
+ case 'taste':return show('饮食偏好',form(id,grid(pick('pattern','两餐通常怎样吃',p.pattern||'unknown',{high:'主要是蛋白质食物',mixed:'主食、肉菜都吃',unknown:'还不确定'})+pick('proteinPref','主菜偏好',p.proteinPref,{both:'荤素都可以',meat:'鱼、肉为主',plant:'只选植物主菜'})+pick('dairy','平时能喝牛奶吗',p.dairy,yesno)+pick('cook','怎样解决两餐',p.cook,{any:'都可以',home:'自己做',out:'外卖或食堂'}))+quiet('过敏、忌口和医生要求请填在「运动与饮食限制」。')));
+ case 'measure':return measureForm(stamp);
+ case 'baseline':return mealLog(stamp);
+ case 'week':return show('七日回顾',week());
+ case 'future':return show('一周安排',future());
+ case 'menu':return show('帮我选餐',smart(true));
+ case 'privacy':return show('隐私与数据',privacy());
+ case 'reset':return show('清除本机记录',txt('删除这个浏览器里的资料、打勾和测量记录，下一次打开将是空白档案。此操作无法撤销。')+quiet('原始专属码仍含起始资料，清除不会删除二维码，也不会清除其他设备上的记录。')+button('erase','确认清除','primary danger')+button('back','保留记录','ghost'));
+ case 'see':{let x=xs.find(t=>t.slot===key);if(!x)return close();return show(x.kind==='food'?'这一餐':'这次运动',readout(x))}
+ case 'why':return show('为什么这样排',reason());
+ case 'feedback':return show(offset?'调整下一天':'今天的感受',feedback());
+ case 'food':case 'move':return show(id==='food'?'饮食':'运动',chapter(id));
+ case 'hair':case 'skin':return show(id==='skin'?'护肤':'发型',notes(id));
+ case 'smart':return show('帮我选运动',smart());
+ case 'refs':return show('参考与边界',refs());
+ case 'replay':close();return celebrate();
+ }
+}
+
+
+function measureForm(k){
+ const m=s.measure[k]||{};
+ return show('晨起测量',form('measure',txt('起床、如厕后，吃第一餐前测。尽量用相同条件。没有测过的项目留空。')+
+ grid(field('date','起床的日期',k,'date',`max="${stamp}" required`,'wide')+
+ field('weight','晨重 · kg',m.weight,'number','min="25" max="400" step="0.1" inputmode="decimal"')+field('waist','腰围 · cm',m.waist,'number','min="30" max="250" step="0.1" inputmode="decimal"')+
+ field('fat','体脂率 · %',m.fat,'number','min="1" max="75" step="0.1" inputmode="decimal"','wide')+
+ pick('method','体脂测量方法',m.method||'',{'':'未测量',scale:'体脂秤',caliper:'皮褶测量',scan:'专业检测',other:'其他实测方法'}))+
+ quiet('同一天的测量会被这里保存的内容替换。体脂秤读数只看趋势，不作为减重处方。')));
+}
+function mealLog(k){
+ const d=A.getDay(s,k),x=d.actual||{};
+ return show('实际餐量',form('baseline',txt('两餐大概吃了什么？可以只写一餐。手掌、饭碗或包装克数都行。')+
+ grid(field('a','第一餐',x.a,'text','maxlength="140" placeholder="如 一碗饭、一掌牛肉、半盘菜"','wide')+
+ field('b','第二餐',x.b,'text','maxlength="140" placeholder="写实际吃的食物和量"','wide')+
+ field('extra','加餐和饮品',x.extra,'text','maxlength="100" placeholder="可留空"','wide')+
+ pick('balance','这两餐里有什么',x.balance||'',{'':'还不确定',all:'主食和蔬菜都有',veg:'蔬菜很少',grain:'主食很少',both:'主食和蔬菜都少'}))+
+ quiet('分类会调整下一天的提示。文字仅作为你的本机日志，不会自动发给模型或折算成营养克数。')));
+}
+function stat(s,kind,unit){
+ const a=Object.keys(s.measure).filter(k=>k<=stamp&&k>=A.shift(stamp,-6)&&s.measure[k][kind]).sort();
+ const format=k=>s.measure[k][kind]+' '+unit;
+ const same=kind!=='fat'||s.measure[a[0]]?.method===s.measure[a.at(-1)]?.method;
+ if(a.length<2||!same)return !a.length?'未记录':format(a.at(-1))+(same?' · 1 次':' · 方法不同');
+ return format(a[0])+' → '+format(a.at(-1));
+}
+function future(){
+  const items=Array.from({length:7},(_,i)=>{
+   const k=A.shift(stamp,i),lines=A.rows(s,k),x=lines.find(x=>x.kind==='move');
+   const title=i===0?'今天':i===1?'下一天':A.dateName(k);
+   const what=x?.title||'暂停运动';
+   const hints=lines.filter(row=>row.kind==='food').map(row=>row.title).join(' · ');
+   return line('offset:'+i,title,what,hints);
+  }).join('');
+  return quiet('先看接下来 7 天。到当天才能打勾，体力和反馈会改变未完成的安排。')+items+button('week','回看打勾记录','ghost');
+}
+function week(){
+ const days=A.history(s,stamp),recorded=days.filter(x=>Object.values(x.done||{}).some(Boolean));
+ const grid7=days.slice().reverse().map(x=>{
+  const n=A.doneCount(s,x.date),has=n||x.energy||x.rating&&x.rating!=='none'||s.measure[x.date]||x.actual||x.hair||x.skin;
+  return `<span><small>${Number(x.date.slice(-2))} 日</small><b class="${n?'gold':''}">${n|| (has?'·':'—')}</b></span>`;
+ }).join('');
+ const hard=days.filter(d=>d.rating==='hard').length;
+ return heading('过去 7 天 · '+recorded.length+' 天有打勾')+'<div class="week">'+grid7+'</div>'+
+ quiet('数字为当天打勾数。圆点表示只做了记录，横线表示没有记录。')+
+ section('身体变化',['晨重','腰围','体脂率'].map((a,i)=>line('measure',a,stat(s,['weight','waist','fat'][i],['kg','cm','%'][i]))).join('')+
+ quiet('显示窗口内第一次与最近一次测量。体脂测法改变时不比较。'))+
+ thin('下一步',txt(hard?'上次觉得吃力，下一次先缩短活动时间，其他安排不变。':recorded.length<7?'先积累几天记录，再结合腰围和训练表现看变化。':'回顾最近几次的体力和饥饿感，下周只改一项。'))+
+ button('measure','记录晨重与腰围','primary');
+}
+function privacy(){
+ return thin('默认留在当前浏览器',txt('资料、打勾和反馈使用浏览器本地存储。没有广告、分析脚本或商业数据接口。未启用跨设备同步，也没有额外的应用密码。能使用本机浏览器的人可能看到记录。'))+
+ thin('你的专属码',txt('二维码包含起始资料，拿到它的人也能看到，请勿分享。扫码后本页在设备上读取并清理地址栏。二维码图片或浏览器同步记录可能另有副本。'))+
+ thin('手机自己完成',txt('页面和图片来自公开站点。此页不会把资料、勾选或照片传给服务器。推荐在本机匹配预先排好的选项，不连接电脑。清空浏览器数据会丢失本机记录。'))+
+ line('refs','参考与边界','查看')+button('reset','清除本浏览器记录','ghost danger');
+}
+function refs(){
+ return txt('这些资料支持总体原则。具体用餐时间和动作数量是这版的试排，需要根据你的反馈复核。')+
+ thin('训练',txt('美国运动医学会 2026 年力量训练立场声明建议关注主要肌群和长期参与。动作起点参考 NHS 的 Strength exercises 及 Mayo Clinic 的核心训练示范。'))+
+ thin('吃饭',txt('两餐按《中国居民平衡膳食餐盘（2022）》搭配食物种类，份量用家用餐具估计，不代替营养评估。'))+
+ thin('什么时候停下',txt('运动时有明显不适先停下。胸痛、晕厥或严重呼吸困难时立即寻求当地急救。需要限制运动或饮食时按专业人员给出的范围执行。'));
+}
+function reason(){
+ const p=s.p,d=day(),g=gapText(),chosen=list().find(x=>x.ranked);
+ const prev=A.getDay(s,A.shift(view(),-1)),log=prev.actual?.balance;
+ return thin('你告诉我的',txt('目标是'+A.goal[p.goal]+'。'+(p.habit?'平时俯卧撑 '+p.habit+' 个，分 '+p.sets+' 组。':'')+(p.pattern==='high'?'两餐主要吃蛋白质食物，':'每天两餐，')+'这一周先把动作做稳，让两餐更均衡。'))+
+ thin('这次如何安排',txt(d.reported?'今天的勾选来自你的反馈。蛋白质是自评，训练量以原始记录为准。':chosen?'手机先筛掉不合适的动作，再根据 Qwen 预先计算的组合选出「'+chosen.title+'」。':'按你的目标、两餐时间、最近力量训练和反馈在本机安排。没有临时调用云端模型。')+
+ (log?txt(({both:'上次主食和蔬菜都少，今天重点把这两样放回餐盘。',veg:'上次蔬菜偏少，本次先留出蔬菜的位置。',grain:'上次主食少，训练日不省主食。',all:'上次主食和蔬菜都有，先保持这个搭配。'})[log]):''))+
+ thin('仍待验证',txt((g?'还缺'+g+'。':'已有部分测量，请继续在相同条件下记录。')+'份量和训练时间先试行。用七日回顾看表现与体感，不能用打卡数推断体脂或建议的准确率。'))+
+ line('measure','补充测量','可选')+line('refs','参考与边界','查看')+(!offset&&A.doneCount(s,view())>0&&A.doneCount(s,view())===list().length?button('replay','回看完成动效','ghost'):'');
+}
+function feedback(){
+ const d=day(), trained=d.done?.push||d.done?.exercise;
+ return (!trained?thin(offset?'下一天想怎样练':'现在的状态',chipList('energy',{ready:'正常',tired:'有点累',rest:'休息',pain:'有不适'},d.energy)+quiet(d.energy==='pain'?'暂停训练。如有明显不适，请寻求专业帮助。':'随时可以调整，休息日不会补练。')):'')+
+ (trained?thin('这次练得怎么样',chipList('rating',{easy:'很轻松',fine:'刚好',hard:'吃力'},d.rating)+quiet('反馈吃力，下次先减量。不会根据一次轻松就加量。')):'')+
+ (!offset?thin('两餐后感觉如何',chipList('hunger',{hungry:'容易饿',fine:'刚好',full:'太撑'},d.hunger)+quiet('影响下一天的餐量提示。'))+line('baseline','实际吃了什么',d.actual?'查看':'补充'):'')+
+ (!trained?line('smart','帮我选运动','可选'):'')+button('close','完成','primary');
+}
+function chapter(id){
+ const d=day(),items=list().filter(x=>x.kind===id),food=id==='food',p=s.p;
+ let html=cat(id)+heading(nextday()+(food?' · 饮食':' · 居家活动'))+items.map(x=>line('see:'+x.slot,esc(x.title),d.done?.[x.slot]?'已完成':x.at,x.desc)).join('');
+ if(!items.length)html+=txt(food?'已暂停具体配餐。请先确认饮食限制。':!A.canMove(p)||d.energy==='pain'?'先确认身体状况，暂不推荐动作。':'今天安排休息，没有待补训练。');
+ if(food){
+  if(items.some(i=>i.byMenu))html+=quiet('已采用离线优选，份量可以按饥饿感调整。');
+  if(A.menus(s,view()).length>1)html+=line('menu','帮我选餐','可选');
+  if(!offset)html+=line('baseline','实际吃了什么',d.actual?'已记录':'选填');
+  html+=line('taste','饮食偏好','调整')+line('limits','食物与运动限制','核对');
+  if(A.canEat(p))html+=thin('不用额外采购',txt('先从家里有的主食、蔬菜和蛋白质食物中选。没有安排补剂或额外采购。'));
+ }else{
+  if(!A.problems(p).length&&!d.reported&&!d.done?.exercise&&A.canMove(p)){
+    html+=thin('体力和安排',chipList('energy',{ready:'正常',tired:'轻松些',rest:'休息',pain:'有不适'},d.energy));
+    html+=line('smart','帮我选运动',items[0]?.ranked?'已选择':'可选');
+    const variants=A.movement(s,view());
+    if(variants.length>1)html+=section('也可以自己换',variants.filter(x=>x.id!==items[0]?.id).map(x=>line('pick:'+x.id,esc(x.title),x.minutes+' 分钟')).join(''));
+  }
+  html+=line('routine','时间和器材','调整')+line('feedback',d.reported?'这次练得怎么样':'训练反馈','查看');
+  if(d.reported&&!offset)html+=button('tomove','看下一次安排','ghost');
+ }
+ return html;
+}
+function notes(id){
+ const v=day()[id]||{},skin=id==='skin';
+ return cat(id)+form(id,txt('保留一条你自己的日常，不计入训练或饮食进度。')+
+ grid(field('step',skin?'今天用什么':'今天怎么打理',v.step,'text','maxlength="55" placeholder="写下想做的一件事"','wide')+
+ field('memo',skin?'使用后的感受':'想保留的变化',v.memo,'text','maxlength="130" placeholder="可不填"','wide'))+
+ (offset?'':pick('status','进度',v.status||'todo',{todo:'待做',done:'已完成'})));
+}
+// Model preferences for generic, already filtered choices. Never send the user's inputs.
+const scores={"{\"goal\":\"shape\",\"energy\":\"ready\",\"recent\":\"none\",\"minutes\":15,\"choices\":[{\"id\":\"full\",\"label\":\"居家全身力量 2 轮 15 分钟\"},{\"id\":\"light\",\"label\":\"全身力量减少一轮 12 分钟\"},{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"}]}":"full","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭、家常豆腐饭\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭、清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭、香煎豆腐配杂粮\"}]}":"plate1","{\"goal\":\"strong\",\"energy\":\"ready\",\"recent\":\"none\",\"minutes\":15,\"choices\":[{\"id\":\"full\",\"label\":\"居家全身力量 2 轮 15 分钟\"},{\"id\":\"light\",\"label\":\"全身力量减少一轮 12 分钟\"},{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"}]}":"full","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭、家常豆腐饭\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭、清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭、香煎豆腐配杂粮\"}]}":"plate1","{\"goal\":\"routine\",\"energy\":\"ready\",\"recent\":\"none\",\"minutes\":15,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭、家常豆腐饭\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭、清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭、香煎豆腐配杂粮\"}]}":"plate1","{\"goal\":\"shape\",\"energy\":\"ready\",\"recent\":\"none\",\"minutes\":15,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭、家常豆腐饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭、清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭、香煎豆腐配杂粮 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"energy\":\"ready\",\"recent\":\"none\",\"minutes\":15,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭、家常豆腐饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭、清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭、香煎豆腐配杂粮 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"energy\":\"ready\",\"recent\":\"none\",\"minutes\":10,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 10 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭、家常豆腐饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭、清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭、香煎豆腐配杂粮 外卖搭配\"}]}":"plate2","{\"goal\":\"strong\",\"energy\":\"ready\",\"recent\":\"none\",\"minutes\":10,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 10 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭、香菇鸡腿饭\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭、清蒸鱼配米饭\"}]}":"plate2","{\"goal\":\"routine\",\"energy\":\"ready\",\"recent\":\"none\",\"minutes\":10,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 10 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭、香菇鸡腿饭\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭、清蒸鱼配米饭\"}]}":"plate2","{\"goal\":\"shape\",\"energy\":\"ready\",\"recent\":\"none\",\"minutes\":20,\"choices\":[{\"id\":\"full\",\"label\":\"居家全身力量 2 轮 15 分钟\"},{\"id\":\"light\",\"label\":\"全身力量减少一轮 12 分钟\"},{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"}]}":"full","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭、香菇鸡腿饭\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭、清蒸鱼配米饭\"}]}":"plate2","{\"goal\":\"strong\",\"energy\":\"ready\",\"recent\":\"none\",\"minutes\":20,\"choices\":[{\"id\":\"full\",\"label\":\"居家全身力量 2 轮 15 分钟\"},{\"id\":\"light\",\"label\":\"全身力量减少一轮 12 分钟\"},{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"}]}":"full","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭、香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭、清蒸鱼配米饭 外卖搭配\"}]}":"plate2","{\"goal\":\"routine\",\"energy\":\"ready\",\"recent\":\"none\",\"minutes\":20,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭、香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭、清蒸鱼配米饭 外卖搭配\"}]}":"plate2","{\"goal\":\"shape\",\"energy\":\"ready\",\"recent\":\"none\",\"minutes\":20,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭、香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭、清蒸鱼配米饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"energy\":\"ready\",\"recent\":\"none\",\"minutes\":20,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮、家常豆腐饭\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭、香煎豆腐配杂粮\"}]}":"plate0","{\"goal\":\"shape\",\"energy\":\"ready\",\"recent\":\"none\",\"minutes\":25,\"choices\":[{\"id\":\"full\",\"label\":\"居家全身力量 2 轮 15 分钟\"},{\"id\":\"light\",\"label\":\"全身力量减少一轮 12 分钟\"},{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"}]}":"full","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮、家常豆腐饭\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭、香煎豆腐配杂粮\"}]}":"plate0","{\"goal\":\"strong\",\"energy\":\"ready\",\"recent\":\"none\",\"minutes\":25,\"choices\":[{\"id\":\"full\",\"label\":\"居家全身力量 2 轮 15 分钟\"},{\"id\":\"light\",\"label\":\"全身力量减少一轮 12 分钟\"},{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"}]}":"full","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮、家常豆腐饭\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭、香煎豆腐配杂粮\"}]}":"plate0","{\"goal\":\"routine\",\"energy\":\"ready\",\"recent\":\"none\",\"minutes\":25,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮、家常豆腐饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭、香煎豆腐配杂粮 外卖搭配\"}]}":"plate0","{\"goal\":\"shape\",\"energy\":\"ready\",\"recent\":\"none\",\"minutes\":25,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮、家常豆腐饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭、香煎豆腐配杂粮 外卖搭配\"}]}":"plate0","{\"goal\":\"strong\",\"energy\":\"ready\",\"recent\":\"none\",\"minutes\":25,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮、家常豆腐饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭、香煎豆腐配杂粮 外卖搭配\"}]}":"plate0","{\"goal\":\"shape\",\"energy\":\"ready\",\"recent\":\"fine\",\"minutes\":15,\"choices\":[{\"id\":\"full\",\"label\":\"居家全身力量 2 轮 15 分钟\"},{\"id\":\"light\",\"label\":\"全身力量减少一轮 12 分钟\"},{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"}]}":"full","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭、清蒸鱼配米饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭、香煎豆腐配杂粮\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮、土豆鸡肉配饭\"}]}":"plate1","{\"goal\":\"strong\",\"energy\":\"ready\",\"recent\":\"fine\",\"minutes\":15,\"choices\":[{\"id\":\"full\",\"label\":\"居家全身力量 2 轮 15 分钟\"},{\"id\":\"light\",\"label\":\"全身力量减少一轮 12 分钟\"},{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"}]}":"full","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭、清蒸鱼配米饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭、香煎豆腐配杂粮\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮、土豆鸡肉配饭\"}]}":"plate1","{\"goal\":\"routine\",\"energy\":\"ready\",\"recent\":\"fine\",\"minutes\":15,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭、清蒸鱼配米饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭、香煎豆腐配杂粮\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮、土豆鸡肉配饭\"}]}":"plate1","{\"goal\":\"shape\",\"energy\":\"ready\",\"recent\":\"fine\",\"minutes\":15,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭、清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭、香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮、土豆鸡肉配饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"energy\":\"ready\",\"recent\":\"fine\",\"minutes\":15,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭、清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭、香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮、土豆鸡肉配饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"energy\":\"ready\",\"recent\":\"fine\",\"minutes\":10,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 10 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭、清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭、香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮、土豆鸡肉配饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"energy\":\"ready\",\"recent\":\"fine\",\"minutes\":10,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 10 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭、香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭、清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭、土豆鸡肉配饭\"}]}":"plate1","{\"goal\":\"routine\",\"energy\":\"ready\",\"recent\":\"fine\",\"minutes\":10,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 10 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭、香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭、清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭、土豆鸡肉配饭\"}]}":"plate1","{\"goal\":\"shape\",\"energy\":\"ready\",\"recent\":\"fine\",\"minutes\":20,\"choices\":[{\"id\":\"full\",\"label\":\"居家全身力量 2 轮 15 分钟\"},{\"id\":\"light\",\"label\":\"全身力量减少一轮 12 分钟\"},{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"}]}":"full","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭、香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭、清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭、土豆鸡肉配饭\"}]}":"plate1","{\"goal\":\"strong\",\"energy\":\"ready\",\"recent\":\"fine\",\"minutes\":20,\"choices\":[{\"id\":\"full\",\"label\":\"居家全身力量 2 轮 15 分钟\"},{\"id\":\"light\",\"label\":\"全身力量减少一轮 12 分钟\"},{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"}]}":"full","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭、香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭、清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭、土豆鸡肉配饭 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"energy\":\"ready\",\"recent\":\"fine\",\"minutes\":20,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭、香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭、清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭、土豆鸡肉配饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"energy\":\"ready\",\"recent\":\"fine\",\"minutes\":20,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭、香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭、清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭、土豆鸡肉配饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"energy\":\"ready\",\"recent\":\"fine\",\"minutes\":20,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭、香煎豆腐配杂粮\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮、家常豆腐饭\"}]}":"plate0","{\"goal\":\"shape\",\"energy\":\"ready\",\"recent\":\"fine\",\"minutes\":25,\"choices\":[{\"id\":\"full\",\"label\":\"居家全身力量 2 轮 15 分钟\"},{\"id\":\"light\",\"label\":\"全身力量减少一轮 12 分钟\"},{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"}]}":"full","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭、香煎豆腐配杂粮\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮、家常豆腐饭\"}]}":"plate0","{\"goal\":\"strong\",\"energy\":\"ready\",\"recent\":\"fine\",\"minutes\":25,\"choices\":[{\"id\":\"full\",\"label\":\"居家全身力量 2 轮 15 分钟\"},{\"id\":\"light\",\"label\":\"全身力量减少一轮 12 分钟\"},{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"}]}":"full","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭、香煎豆腐配杂粮\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮、家常豆腐饭\"}]}":"plate0","{\"goal\":\"routine\",\"energy\":\"ready\",\"recent\":\"fine\",\"minutes\":25,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭、香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮、家常豆腐饭 外卖搭配\"}]}":"plate0","{\"goal\":\"shape\",\"energy\":\"ready\",\"recent\":\"fine\",\"minutes\":25,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭、香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮、家常豆腐饭 外卖搭配\"}]}":"plate0","{\"goal\":\"strong\",\"energy\":\"ready\",\"recent\":\"fine\",\"minutes\":25,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭、香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮、家常豆腐饭 外卖搭配\"}]}":"plate0","{\"goal\":\"shape\",\"energy\":\"ready\",\"recent\":\"easy\",\"minutes\":15,\"choices\":[{\"id\":\"full\",\"label\":\"居家全身力量 2 轮 15 分钟\"},{\"id\":\"light\",\"label\":\"全身力量减少一轮 12 分钟\"},{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"}]}":"full","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭、香煎豆腐配杂粮\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮、土豆鸡肉配饭\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭\"}]}":"plate1","{\"goal\":\"strong\",\"energy\":\"ready\",\"recent\":\"easy\",\"minutes\":15,\"choices\":[{\"id\":\"full\",\"label\":\"居家全身力量 2 轮 15 分钟\"},{\"id\":\"light\",\"label\":\"全身力量减少一轮 12 分钟\"},{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"}]}":"full","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭、香煎豆腐配杂粮\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮、土豆鸡肉配饭\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭\"}]}":"plate1","{\"goal\":\"routine\",\"energy\":\"ready\",\"recent\":\"easy\",\"minutes\":15,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭、香煎豆腐配杂粮\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮、土豆鸡肉配饭\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭\"}]}":"plate1","{\"goal\":\"shape\",\"energy\":\"ready\",\"recent\":\"easy\",\"minutes\":15,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭、香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮、土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"energy\":\"ready\",\"recent\":\"easy\",\"minutes\":15,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭、香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮、土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"energy\":\"ready\",\"recent\":\"easy\",\"minutes\":10,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 10 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭、香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮、土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"energy\":\"ready\",\"recent\":\"easy\",\"minutes\":10,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 10 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭、清蒸鱼配米饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭、土豆鸡肉配饭\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭\"}]}":"plate1","{\"goal\":\"routine\",\"energy\":\"ready\",\"recent\":\"easy\",\"minutes\":10,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 10 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭、清蒸鱼配米饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭、土豆鸡肉配饭\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭\"}]}":"plate1","{\"goal\":\"shape\",\"energy\":\"ready\",\"recent\":\"easy\",\"minutes\":20,\"choices\":[{\"id\":\"full\",\"label\":\"居家全身力量 2 轮 15 分钟\"},{\"id\":\"light\",\"label\":\"全身力量减少一轮 12 分钟\"},{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"}]}":"full","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭、清蒸鱼配米饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭、土豆鸡肉配饭\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭\"}]}":"plate1","{\"goal\":\"strong\",\"energy\":\"ready\",\"recent\":\"easy\",\"minutes\":20,\"choices\":[{\"id\":\"full\",\"label\":\"居家全身力量 2 轮 15 分钟\"},{\"id\":\"light\",\"label\":\"全身力量减少一轮 12 分钟\"},{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"}]}":"full","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭、清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭、土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"energy\":\"ready\",\"recent\":\"easy\",\"minutes\":20,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭、清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭、土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"energy\":\"ready\",\"recent\":\"easy\",\"minutes\":20,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭、清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭、土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"energy\":\"ready\",\"recent\":\"easy\",\"minutes\":20,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮、土豆鸡肉配饭\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭、香菇鸡腿饭\"}]}":"plate0","{\"goal\":\"shape\",\"energy\":\"ready\",\"recent\":\"easy\",\"minutes\":25,\"choices\":[{\"id\":\"full\",\"label\":\"居家全身力量 2 轮 15 分钟\"},{\"id\":\"light\",\"label\":\"全身力量减少一轮 12 分钟\"},{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"}]}":"full","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮、土豆鸡肉配饭\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭、香菇鸡腿饭\"}]}":"plate0","{\"goal\":\"strong\",\"energy\":\"ready\",\"recent\":\"easy\",\"minutes\":25,\"choices\":[{\"id\":\"full\",\"label\":\"居家全身力量 2 轮 15 分钟\"},{\"id\":\"light\",\"label\":\"全身力量减少一轮 12 分钟\"},{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"}]}":"full","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮、土豆鸡肉配饭\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭、香菇鸡腿饭\"}]}":"plate0","{\"goal\":\"routine\",\"energy\":\"ready\",\"recent\":\"easy\",\"minutes\":25,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮、土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭、香菇鸡腿饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"energy\":\"ready\",\"recent\":\"easy\",\"minutes\":25,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮、土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭、香菇鸡腿饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"energy\":\"ready\",\"recent\":\"easy\",\"minutes\":25,\"choices\":[{\"id\":\"walk\",\"label\":\"室内走路 15 分钟\"},{\"id\":\"short\",\"label\":\"室内轻松走 5 分钟\"},{\"id\":\"step\",\"label\":\"轻松原地踏步 8 分钟\"}]}":"walk","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮、土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭、香菇鸡腿饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭、土豆鸡肉配饭\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭、香菇鸡腿饭\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭、土豆鸡肉配饭\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭、香菇鸡腿饭\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭、土豆鸡肉配饭\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭、香菇鸡腿饭\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭、土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭、香菇鸡腿饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭、土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭、香菇鸡腿饭 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭、土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭、香菇鸡腿饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭、香菇鸡腿饭\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭、家常豆腐饭\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭、香菇鸡腿饭\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭、家常豆腐饭\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭、香菇鸡腿饭\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭、家常豆腐饭\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭、香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭、家常豆腐饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭、香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭、家常豆腐饭 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭、番茄牛肉饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭、香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭、家常豆腐饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭、香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭、家常豆腐饭\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭、清蒸鱼配米饭\"}]}":"plate2","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭、香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭、家常豆腐饭\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭、清蒸鱼配米饭\"}]}":"plate2","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭、香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭、家常豆腐饭\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭、清蒸鱼配米饭\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭、香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭、家常豆腐饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭、清蒸鱼配米饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭、香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭、家常豆腐饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭、清蒸鱼配米饭 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭、香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭、家常豆腐饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭、清蒸鱼配米饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮\"}]}":"plate0","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭\"}]}":"plate2","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮\"}]}":"plate0","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭\"}]}":"plate0","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭\"}]}":"plate2","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"}]}":"plate2","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭 外卖搭配\"}]}":"plate2","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"}]}":"plate2","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭 外卖搭配\"}]}":"plate0","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭 外卖搭配\"}]}":"plate2","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭\"}]}":"plate2","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭\"}]}":"plate2","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭\"}]}":"plate2","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭\"}]}":"plate0","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭\"}]}":"plate0","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭\"}]}":"plate0","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭\"}]}":"plate2","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭\"}]}":"plate2","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭 外卖搭配\"}]}":"plate2","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭 外卖搭配\"}]}":"plate2","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭\"}]}":"plate0","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭 外卖搭配\"}]}":"plate2","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭 外卖搭配\"}]}":"plate2","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"家常豆腐饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭 外卖搭配\"}]}":"plate2","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"土豆鸡肉配饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭\"}]}":"plate0","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭\"}]}":"plate0","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭\"}]}":"plate0","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭 外卖搭配\"}]}":"plate2","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭 外卖搭配\"}]}":"plate2","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭 外卖搭配\"}]}":"plate2","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭 外卖搭配\"}]}":"plate2","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭 外卖搭配\"}]}":"plate2","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭\"}]}":"plate2","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭 外卖搭配\"}]}":"plate2","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭 外卖搭配\"}]}":"plate2","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"番茄牛肉饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭\"}]}":"plate0","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"香煎豆腐配杂粮 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭\"}]}":"plate2","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭\"}]}":"plate2","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭\"}]}":"plate0","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"清蒸鱼配米饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"香菇鸡腿饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭\"}]}":"plate0","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭\"}]}":"plate0","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭\"}]}":"plate0","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭\"}]}":"plate0","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭 外卖搭配\"}]}":"plate1","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"香菇鸡腿饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭 外卖搭配\"}]}":"plate1","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"土豆鸡肉配饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"家常豆腐饭 外卖搭配\"}]}":"plate1","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭\"}]}":"plate2","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭\"}]}":"plate2","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭\"}]}":"plate2","{\"goal\":\"shape\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭 外卖搭配\"}]}":"plate2","{\"goal\":\"strong\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭 外卖搭配\"}]}":"plate2","{\"goal\":\"routine\",\"choices\":[{\"id\":\"plate0\",\"label\":\"番茄牛肉饭 外卖搭配\"},{\"id\":\"plate1\",\"label\":\"家常豆腐饭 外卖搭配\"},{\"id\":\"plate2\",\"label\":\"清蒸鱼配米饭 外卖搭配\"}]}":"plate2"};
+function lookup(food){
+ const opts=food?A.menus(s,view()):A.movement(s,view());
+ const spec=food?{goal:s.p.goal,choices:opts.map(({id,label})=>({id,label}))}:A.selector(s,view(),opts);
+ const key=JSON.stringify(spec);
+ const chosen=opts.find(y=>y.id===scores[key]);
+ return {opts,chosen,key};
+}
+function smart(food=false){
+ const d=day();
+ if(!d.energy&&!food)return heading('现在感觉如何')+chipList('energy',{ready:'正常',tired:'有点累',rest:'想休息',pain:'有不适'},'')+quiet('先看身体状态，再从可行的运动中选择。');
+ const {opts,chosen}=lookup(food);
+ if(!opts.length)return txt('暂时不需要新安排，已有记录不变。')+button('back','返回','primary');
+ if(!chosen)return txt(opts.length===1?'只有一种合适的安排，继续使用当前计划。':'没有匹配的离线优选，保留当前计划。')+button('back','返回','primary');
+ return cat(food?'food':'move')+thin('这次推荐',txt(chosen.label))+
+ quiet('先根据本机资料筛选，再匹配 Qwen 预先排好的选项。无需连接电脑，已完成的项目不会更改。')+
+ button('rank',svg('spark')+'采用这个安排','primary')+button('close','保持原计划','ghost');
+}
+function rank(){
+ const food=act==='menu',k=view(),{chosen,key}=lookup(food);
+ if(!dialog.open||!chosen||(!food&&(!day().energy||act!=='smart')))return;
+ if(store(t=>{
+   const r=A.dayEdit(t,k);
+   if(food){r.prefer={...r.prefer,...chosen.prefer};r.menuFrom={...r.menuFrom,...chosen.prefer}}
+   else {r.model={id:chosen.id,stamp:key};delete r.pick}
+ })){
+  stack=[];open(food?'food':'see:exercise',false);
+ }
+}
+
+
+function invalid(t){const p=$('invalid');p.hidden=false;p.textContent=t;p.scrollIntoView({block:'nearest'})}
+document.addEventListener('change',event=>{
+ if(event.target.name==='date'&&act==='measure'&&event.target.value&&event.target.value<=stamp)measureForm(event.target.value);
+});
+document.addEventListener('submit',e=>{
+ e.preventDefault();if(e.target.id!=='change')return;
+ if(today()!==stamp){refresh();return}
+ const form=e.target,kind=form.dataset.save, data=Object.fromEntries(new FormData(form));
+ for(const k in data)data[k]=data[k].trim();
+ let next=clone(s),p=next.p;
+ if(kind==='measure'){
+  if(!data.date||data.date>stamp)return invalid('请选已经到来的作息日。');
+  if(Boolean(data.fat)!==Boolean(data.method))return invalid('体脂数值和测量方式请一起填，没测就都留空。');
+  const k=data.date;delete data.date;
+  if(!missing(data))return invalid('至少填一个实测数值，未知的可以先留空。');
+  A.markMeasure(next,k,data);
+ }else if(kind==='baseline'){
+   A.dayEdit(next,stamp).actual=data;
+ }else if(['hair','skin'].includes(kind)){
+   if(data.status==='done'&&!data.step)return invalid('请写下完成了哪一项。');
+   A.dayEdit(next,view())[kind]=data;
+ }else{
+  if(kind==='routine'&&((+data.sets>+data.habit)||(+data.sets===0)!==(+data.habit===0)))return invalid('请核对次数和组数，不做俯卧撑可以都填 0。');
+  if(kind==='rhythm'){p.sourceTimes=false;p.sourceMeal=false}
+  if(kind==='routine'){p.sourceTrain=false}
+  Object.assign(p,data);
+  if(kind==='rhythm'){
+   const problem=A.problems({...p,goal:'routine',adult:'yes',moveSafe:'yes',foodSafe:'yes',safe:'yes'});
+   if(problem.length)return invalid(problem[0]);
+  }
+  for(const [date,d] of Object.entries(next.d))if(date>=stamp&&!d.reported){
+    delete d.pick;delete d.model;if(kind==='taste'||kind==='limits'){delete d.prefer;delete d.menuFrom}
+  }
+  if(next.empty&&!A.problems(p).length){next.empty=false;next.anchor=A.wakeDay(p)}
+ }
+ const ok=store(x=>Object.assign(x,next));
+ if(!ok)return invalid('未保存。请先确认浏览器允许本地存储。');
+ back();if(!dialog.open)msg(canStore?'已保存到本机':'仅在这次打开期间保留');
+});
+let endTimer=0,finishFrame=0,fountain=null;
+const motion=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
+function end(){
+ clearTimeout(endTimer);cancelAnimationFrame(finishFrame);fountain?.destroy();fountain=null;$('finale').hidden=true;
+}
+function celebrate(){
+ if(!motion()){msg('今天的计划已完成');return}
+ end();const guard=stamp;
+ endTimer=setTimeout(()=>{
+  if(guard!==today()||offset||dialog.open||!list().length||list().length!==A.doneCount(s,view()))return;
+  $('award').innerHTML='<b>日日生花</b><small>今天的 '+list().length+' 件事，都做到了。</small>';
+  $('finale').hidden=false;
+  const t0=performance.now();try{fountain=window.SummitLight($('blossom'),47,true)}catch{}
+  function frame(t){const dt=(t-t0)/2900;if(dt>=1)return end();fountain?.draw(Math.max(0,dt));finishFrame=requestAnimationFrame(frame)}
+  finishFrame=requestAnimationFrame(frame);
+ },450);
+}
+$('finale').onclick=end;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')end()});
+function sparkle(el){
+ if(!motion()||!el)return;
+ const r=el.getBoundingClientRect();
+ for(let i=0;i<23;i++){
+   let dot=document.createElement('i');dot.className='dust';dot.style.top=(r.y+r.height/2)+'px';dot.style.left=(r.x+r.width/2)+'px';document.body.append(dot);
+   let a=i*2.39996,len=18+Math.random()*36;
+   let an=dot.animate([{opacity:0,transform:'scale(.6)'},{opacity:1,offset:.19},{opacity:0,transform:'translate('+Math.cos(a)*len+'px,'+(Math.sin(a)*len-8)+'px) scale(.24)'}],{duration:660+Math.random()*320,easing:'cubic-bezier(.25,.6,.26,1)'});
+   an.onfinish=()=>dot.remove();
+ }
+}
+function check(slot){
+ if(offset||stamp!==today())return refresh();
+ const k=view(),item=list().find(x=>x.slot===slot);if(!item)return;
+ let add;
+ if(!store(t=>{add=A.flip(t,k,item)}))return;
+ close();end();
+ const el=document.querySelector('[data-id="'+slot+'"]');
+ if(add&&el){el.classList.add('fresh');sparkle(el.querySelector('.seal'))}
+ if(add&&A.doneCount(s,k)===list().length)celebrate();
+}
+document.addEventListener('click',event=>{
+ const el=event.target.closest('[data-action]');if(!el||el.disabled)return;
+ const action=el.dataset.action,[a,v]=action.split(':'),k=view();
+ if(stamp!==today()){refresh();return}
+ if(a==='offset'){end();close();offset=Number(v);paint();window.scrollTo(0,0);return}
+ if(a==='now'||a==='next'||a==='tomove'){
+  end();close();offset=a==='now'?0:1;paint();if(a==='tomove')open('move');return;
+ }
+ if(a==='photo'){pickImage.click();return}
+ if(a==='restore'&&hold&&emptyState(s)){installFirst(hold);hold=null;stamp=today();offset=0;paint();return}
+ if(a==='close')return close();
+ if(a==='back')return back();
+ if(a==='erase'){hold=null;
+   if(store(x=>{for(const i in x)delete x[i];Object.assign(x,A.clearRecord(A.key(new Date())))},true)){close();offset=0;paint();msg('已清空本浏览器记录')}
+   return
+ }
+ if(a==='check')return check(v);
+ if(a==='rank')return rank(el);
+ if(a==='swap'){
+   let done=false;
+   if(store(t=>done=A.swapMeal(t,k,v))){
+    if(done)open(act,false);else{el.textContent='没有其他符合偏好的搭配';el.disabled=true}
+   }return
+ }
+ if(['energy','rating','hunger','pick'].includes(a)){
+  if(store(t=>{
+    const r=A.dayEdit(t,k);r[a]=v;
+    if(a==='energy'||a==='pick'){delete r.model;if(a==='energy')delete r.pick}
+  })){
+   if(a==='pick')open('see:exercise',false);else open(act,false)
+  }
+  return
+ }
+ open(action);
+});
+paint();
+})();
+
+</script>
+</body>
+</html>

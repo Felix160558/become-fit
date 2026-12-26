@@ -1,0 +1,23 @@
+{
+  "name": "AYDEW · 私人日常",
+  "short_name": "AYDEW 私人",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "lang": "zh-CN",
+  "display": "standalone",
+  "background_color": "#fbfaf7",
+  "theme_color": "#e0ebf6",
+  "icons": [
+    {
+      "src": "../assets/icon.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "../assets/aydew-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ]
+}
