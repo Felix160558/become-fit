@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="theme-color" content="#050f19">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AYDEW">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src https://xfncmvxrpdswevqwxwqj.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
+<title>AYDEW · 六个角度的你</title>
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="icon" href="../assets/signet.svg?v=19">
+<link rel="manifest" href="../manifest.webmanifest?v=19">
+<link rel="stylesheet" href="../studio.css?v=20">
+<link rel="stylesheet" href="beta.css?v=21">
+<script defer src="config.js?v=21"></script>
+<script defer src="transport.js?v=21"></script>
+<script defer src="app.js?v=21"></script>
+</head>
+<body data-view="login">
+<main id="world">
+ <div class="horizon" aria-hidden="true"></div>
+ <div class="cinema" aria-hidden="true"><img id="last" class="plate" src="../assets/alpine.webp?v=4" alt=""></div>
+ <div class="shade" aria-hidden="true"></div>
+ <header class="nav">
+  <a href="../?try=20#start" class="mark" aria-label="返回 AYDEW 首页"><img width="122" height="36" src="../assets/aydew-512.png?v=19" alt="AYDEW"></a>
+ </header>
+ <section id="login" class="scene">
+  <div class="arrival">
+   <p id="progress" class="latin" hidden></p>
+   <h1 id="headline">六个角度的你</h1>
+   <p id="hint" class="hint" role="status">正在打开</p>
+   <button type="button" class="primary" id="mainAction" hidden></button>
+   <div class="routes">
+    <a class="text" href="../daily/?v=20">今日计划</a>
+    <button type="button" class="text" id="info">照片说明</button>
+   </div>
+  </div>
+ </section>
+ <section id="studio" class="subpage" hidden>
+  <div class="panel">
+   <div class="subnav">
+    <button type="button" class="glass" id="back" aria-label="返回"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+    <img id="identity" src="../assets/aydew-512.png?v=19" alt="AYDEW">
+    <button type="button" class="glass" id="options" aria-label="照片管理"><svg viewBox="0 0 24 24"><path d="M8 10V7a4 4 0 0 1 8 0v3M6 10h12v10H6zM12 14v2"/></svg></button>
+   </div>
+   <div class="caption" aria-live="polite">
+    <p class="count" id="count"></p><h1 id="photoTitle"></h1><p class="hint" id="photoHint"></p>
+   </div>
+   <div class="mat" id="mat">
+    <button class="side previous" id="left" aria-label="上一张"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+    <div id="photoWell">
+     <div id="subject"></div><span id="label"></span><button id="replace" hidden>更换</button>
+    </div>
+    <button class="side next" id="right" aria-label="下一张"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+   </div>
+   <div class="studio-foot">
+    <div id="navigator"></div>
+    <button class="primary" id="action"></button>
+    <div class="routes"><button class="text" id="other"></button><a class="text" id="daily" href="../daily/?v=20" hidden>今日计划</a></div>
+   </div>
+  </div>
+ </section>
+ <dialog id="sheet" aria-labelledby="sheetTitle">
+  <h2 id="sheetTitle"></h2><p id="sheetInfo"></p>
+  <button class="primary" id="confirm"></button><button class="text" id="cancel"></button>
+ </dialog>
+ <div role="status" id="notice" hidden></div>
+ <input id="shots" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple hidden>
+ <input id="one" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" hidden>
+ <noscript>需要开启 JavaScript 以在手机上加密照片。</noscript>
+</main>
+</body></html>

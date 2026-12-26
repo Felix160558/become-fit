@@ -1,0 +1,20 @@
+.cinema{height:var(--h);width:100%;object-fit:cover}
+#last{object-fit:cover}
+.arrival{width:min(86%,364px)}
+#hint{white-space:pre-line;line-height:1.85;margin:11px 0 clamp(21px,4.25vh,40px)}
+#progress{font:500 21px var(--latin);color:#fee3b6;letter-spacing:.18em;margin-bottom:13px}
+body[data-view="login"] .shade{background:linear-gradient(180deg,#03101a88,transparent 20%,transparent 44%,#06172955 56%,#051323bb 76%,#020b18e0)}
+#identity{width:106px;height:32px;object-fit:cover;border-radius:5px}
+#navigator.views .thumb{object-fit:cover;width:100%;height:100%}
+#subject img{-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+#subject img:only-child{animation:fade .38s ease}
+#photoHint{letter-spacing:.025em}
+#subject.guide{background-image:url(../assets/capture.webp);background-size:201% 201%;background-position:100% 0;cursor:pointer}
+#subject.guide.side-view{background-position:0 100%}
+#subject.guide.front{background-position:0 0}
+#other{letter-spacing:.045em}
+#sheet{max-height:calc(100dvh - 36px);padding-top:20px}
+#sheet p{font-size:14px;line-height:1.8}
+@media(min-aspect-ratio:59/100){.cinema{width:calc(.516 * var(--h));left:50%;transform:translateX(-50%)}}
+@media(max-height:540px) and (orientation:landscape){#hint{font-size:12px;line-height:1.5;margin:5px 0 12px}#progress{margin-bottom:3px}}
+@media(prefers-reduced-motion:reduce){.arrival,#subject img{animation:none!important}}

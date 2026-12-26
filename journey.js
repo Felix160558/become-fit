@@ -17,6 +17,21 @@ const handTyped=privateSite&&location.hash==='#manual';
 const afterScan=handTyped||Boolean(invitation&&(params.has('intro')||!sameDevice));
 const ownerEntry=!privateSite&&location.hash==='#mac';
 const guest=!privateSite&&!ownerEntry;
+
+// Only the existence of a receipt is signaled to the rest of AYDEW.
+// An explicit return to the home screen still exposes the normal daily flow.
+function hasPortrait(){
+ try{return guest&&localStorage.getItem('aydew-beta-v1')==='active'}catch{return false}
+}
+if(hasPortrait()&&!location.hash&&navigator.onLine){
+ location.replace('./beta/');return;
+}
+function refreshPortrait(){
+ if(guest)write('sample',hasPortrait()?'我的六张图':'视角示例');
+}
+window.addEventListener('pageshow',refreshPortrait);
+window.addEventListener('storage',e=>{if(!e.key||e.key==='aydew-beta-v1')refreshPortrait()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPortrait()});
 const quickEntry=guest&&new URLSearchParams(location.search).get('try')==='20';
 const backToLogin=quickEntry||ownerEntry||(!privateSite&&['#login','#start'].includes(location.hash));
 if(backToLogin||handTyped)history.replaceState(null,'',location.pathname+location.search);
@@ -30,7 +45,7 @@ if(!guest){
   script.src='scan.js?v=20';document.head.appendChild(script);
  }
 }else{
- write('sample','视角示例');
+ refreshPortrait();
  $('pickBack').setAttribute('aria-label','返回首页');
 }
 if(privateSite){
@@ -155,7 +170,7 @@ const fallback=mobile?compact:lite;
 const preferred=(dataSaver||(mobile&&slowStart()))?fallback:mobile?phone:full;
 const publicSite=!privateSite&&location.pathname==='/become-fit/'&&
  (location.hostname==='felix160558.github.io'||sameDevice);
-const filmCache='become-fit:/become-fit/:20.1';
+const filmCache='become-fit:/become-fit/:21';
 const sizes=new Map([[phone,5502355],[compact,1614323]]);
 let worker,storage,cacheReady,queuedExtras=false;
 if(publicSite){
@@ -626,7 +641,7 @@ function openPrivate(){
  state.offline=false;state.busy=false;
  scene('studio');paint();if(state.batch)poll(10);
 }
-tap('sample',demo);
+tap('sample',()=>hasPortrait()?location.assign('./beta/'):demo());
 function sprite(el,type,x,y,mini=false){
  if(mini){
   el.style.backgroundImage='url("assets/'+type+'.webp")';
