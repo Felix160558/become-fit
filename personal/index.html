@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'sha256-CAx6nQVPUizlvU0RdJdfULfAGO3HXX8N71gXK89NctI=' 'sha256-X4yzX/oCMvb6XoNse7ODjFitpXaemmTFRM4rvxxxal4=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-iSs73sjl04lKWJWEEwmuY7mlnMeKB3wsgt3rZfRP5IE='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'sha256-CAx6nQVPUizlvU0RdJdfULfAGO3HXX8N71gXK89NctI=' 'sha256-X4yzX/oCMvb6XoNse7ODjFitpXaemmTFRM4rvxxxal4=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-nFfvQj41zv7zwu8PkMRgHTNW8XM0o1bfKJqSu3aZo8U='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
 <meta name="theme-color" content="#e0ebf6">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
@@ -12,6 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="AYDEW 私人">
 <title>AYDEW · 私人日常</title>
+<meta name="aydew-private-release" content="3.2">
 <script>'use strict';
 const pocketEntry=(()=>{
   let initial=location.hash;
@@ -239,6 +240,7 @@ input::-webkit-date-and-time-value{text-align:left}input::-webkit-datetime-edit{
 .alink,.pactions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 19px}
 .alink .subtle,.photobox .subtle{font-size:14px;color:var(--tone);min-height:44px;letter-spacing:.04em}
 .alink:empty{display:none}
+.album-note{display:inline-flex;align-items:center;min-height:44px;color:var(--tone);font-size:14px;letter-spacing:.04em}
 #album .quiet,.photobox .quiet{margin:5px auto 0;font-size:13px;line-height:1.65;text-align:center}
 .albumhistory{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:18px}.albumhistory .atile{letter-spacing:.01em;font-size:12px}
 .albumhistory .apic,.previewpair img{border-radius:17px}.previewpair{display:flex;align-items:flex-start;justify-content:center;text-align:center}
@@ -1033,6 +1035,64 @@ const handoff=(()=>{
  return {keep,claim,discard};
 })();
 
+// Private mobile only. Never activate a user from a receipt. A prior signed
+// diary must already exist before this navigation. The opaque local change
+// marker pins the migration to the receipt present on the first return.
+const restoreKey='aydew.pocket.v1.pair-migration';
+const hasBeta=()=>localStorage.getItem('aydew-beta-v1')==='active';
+const receiptRevision=()=>localStorage.getItem('aydew-receipt-change')||'original';
+function previousReceipt(record){
+ if(!canStore||broken||!raw||record.empty||record.p.adult!=='yes'||!record.d[record.anchor]?.reported)return null;
+ try{
+  const revision=hasBeta()?receiptRevision():'off';
+  const prev=localStorage.getItem(restoreKey);
+  if(prev===null)localStorage.setItem(restoreKey,revision);
+  if(revision==='off'||localStorage.getItem(restoreKey)!==revision)return null;
+  return revision;
+ }catch{return null}
+}
+async function restoreOnOpen(el,g,db,snapshot){
+ if(!snapshot.pristine||!restoreAnchor||cancelBridge||backgroundShot||act!=='profile')return;
+ const view=()=>albumLive(g)&&act==='profile'&&el===$('album');
+ const stillCurrent=()=>{
+  try{
+   return view()&&!backgroundShot&&s.p.adult==='yes'&&canStore&&!broken&&localStorage.getItem(storage)===raw&&
+    localStorage.getItem(restoreKey)===restoreAnchor&&hasBeta()&&receiptRevision()===restoreAnchor;
+  }catch{return false}
+ };
+ if(!stillCurrent())return;
+ const controls=el.querySelector('.alink');
+ const saved=controls.innerHTML;
+ const explain=el.querySelector('p');
+ if(explain)explain.hidden=true;
+ const status=document.createElement('span');
+ status.setAttribute('role','status');status.className='album-note';status.textContent='正在取回起点照和理想照…';
+ controls.replaceChildren(status);
+ try{
+  const pair=await pullPair(g);
+  if(!stillCurrent())throw Error('stale');
+  // A partial receipt is only offered in the existing explicit preview.
+  if(!(pair.front instanceof Blob))throw Error('partial');
+  const rows=pairEntries(pair);
+  await db.put(rows,snapshot.rev,stillCurrent);
+  if(view()){
+   try{localStorage.setItem(restoreKey,'off')}catch{}
+   await mountAlbum();
+  }
+ }catch(e){
+  if(!view())return;
+  if(e.message==='stale'||!stillCurrent()){
+   controls.innerHTML=saved;
+   if(explain)explain.hidden=false;
+   return;
+  }
+  const text={partial:'还可单独取回理想照',missing:'这里没找到原来的照片',pending:'影像还在生成',network:'网络暂时不可用',expired:'内测影像已过期',invalid:'未能核对两张照片'}[e.message];
+  if(explain){explain.textContent=text||photoIssue(e);explain.hidden=false}
+  controls.innerHTML=e.message==='partial'?minor('pull','查看理想照'):
+   ['network','pending'].includes(e.message)?minor('retryRestore','重新取回'):saved;
+ }
+}
+
 const storage='aydew.pocket.v1';
 const blank=()=>A.clearRecord(A.key(new Date()));
 function read(){
@@ -1046,6 +1106,7 @@ function read(){
  broken=true;return blank();
 }
 let s=read();
+const restoreAnchor=previousReceipt(s);
 
 let bootFail=false;
 async function unlock(scanned){
@@ -1073,6 +1134,9 @@ async function unlock(scanned){
     if(localStorage.getItem(storage)!==raw){s=read();return}
     const data=JSON.stringify(initial);
     localStorage.setItem(storage,data);raw=data;
+    // This release migrates existing private installations only. A new
+    // activation on a shared phone must never adopt a prior session.
+    try{localStorage.setItem(restoreKey,'off')}catch{}
    }catch{canStore=false}
    s=initial;
  }
@@ -1093,8 +1157,8 @@ async function unlock(scanned){
  else if(scanned&&s.anchor===initial.anchor&&s.p.name===initial.p.name&&s.p.safe===initial.p.safe&&s.p.foodSafe===initial.p.foodSafe&&s.p.moveSafe===initial.p.moveSafe&&!s.p.block&&!s.p.injury)try{await handoff.keep(code)}catch{}
 }
 await unlock(pocketEntry.initial());
-const forgetTransfer=()=>handoff.discard();
-const privacyHint='初始资料来自私人码。添加到主屏幕时，手机可在 30 分钟内接收一次加密的初始资料。两个入口的后续记录分别保存在各自浏览器，清空浏览器会删除本机记录。';
+const forgetTransfer=()=>{handoff.discard();try{localStorage.setItem(restoreKey,'off')}catch{}};
+const privacyHint='初始资料来自私人码。添加到主屏幕时，手机可在 30 分钟内接收一次加密的初始资料。两个入口的后续记录分别保存在各自浏览器，清空浏览器会删除本机记录。旧版首次打开「我的资料」时，会尝试将同一入口仍有效的两张内测影像加密保存到空相册。';
 
 function today(){return s.p.wake&&s.p.bed?A.wakeDay(s.p):A.key(new Date())}
 let stamp=today(),view=()=>A.shift(stamp,offset),day=()=>A.getDay(s,view()),list=()=>schedule(view());
@@ -1211,7 +1275,7 @@ function paint(){
  app.querySelector('.right').hidden=!ok;app.classList.toggle('compact',all.length>=3);app.classList.toggle('locked',!ok);
  if(!ok){
   if(isDaily){home.innerHTML=publicWelcome();publicAfter();return}
-  const text=broken?'本机记录暂时无法读取，原记录已保留。':bootFail?'入口不完整，请从原始专属码打开。':s.empty&&s.rev?'本机资料已清除。':'请用手机相机扫你的专属码打开。';
+  const text=broken?'本机记录暂时无法读取，原记录已保留。':bootFail?'入口不完整，请从原来的主屏幕图标打开。':s.empty&&s.rev?'本机资料已清除。':'这里没有保存私人资料，请从原来的主屏幕图标或浏览器打开。';
   home.innerHTML=`<div class="overview welcome"><h1>私人日常</h1>${txt(text,'note')}${broken?minor('privacy','隐私与数据'):''}</div>`;return;
  }
  const title=offset===1?'明天的计划':offset?'这天的计划':finished?'今日已完成':'今天的计划';
@@ -1672,9 +1736,9 @@ window.openAydewAlbum=async function(scope){
   return {name:'AES-GCM',iv,additionalData:codec.encode(name+'/'+id)};
  }
  async function list(){
-  return transaction('readonly',null,({rev},_,photos)=>{
+  return transaction('readonly',null,({rev,key,suppressRestore},_,photos)=>{
    const keys=photos.getAllKeys();
-   return ()=>({rev,ids:keys.result});
+   return ()=>({rev,ids:keys.result,pristine:!key&&!suppressRestore&&!keys.result.length});
   });
  }
  async function read(id){
@@ -1712,7 +1776,7 @@ window.openAydewAlbum=async function(scope){
   }
   return key;
  }
- async function put(entries,rev){
+ async function put(entries,rev,beforeWrite){
   if(typeof rev!=='string')fail('stale');
   if(!Array.isArray(entries)||!entries.length)fail('invalid');
   const inputs=entries.map(prepare);
@@ -1731,6 +1795,8 @@ window.openAydewAlbum=async function(scope){
    rows.push({id,iv,box:await subtle.encrypt(parameters(id,iv),key,bytes)});
   }
   return mutate(rev,(_,photos)=>{
+   // Check again inside the final transaction, after the asynchronous encryption.
+   if(beforeWrite&&!beforeWrite())fail('stale');
    for(const {id,iv,box} of rows)photos.put({iv,box},id);
    return {key};
   });
@@ -1746,11 +1812,11 @@ window.openAydewAlbum=async function(scope){
  async function remove(id,rev){
   checkId(id);
   if(typeof rev!=='string')fail('stale');
-  return mutate(rev,(current,photos)=>{photos.delete(id);return current});
+  return mutate(rev,(current,photos)=>{photos.delete(id);return {...current,suppressRestore:true}});
  }
  function clear(){
-  // Retain only a fresh revision tombstone so old tabs cannot repopulate the album.
-  return mutate(null,(_,photos)=>{photos.clear();return {}});
+  // Retain a fresh tombstone. No key, scores or photos survive a clear.
+  return mutate(null,(_,photos)=>{photos.clear();return {suppressRestore:true}});
  }
  return {list,read,put,remove,clear,close};
 };
@@ -1853,7 +1919,7 @@ async function mountAlbum(){
  const el=$('album');if(!el)return;
  const gen=albumEpoch;
  try{
-  const db=await getAlbum(),{ids,rev}=await db.list(),keys=roleKeys();
+  const db=await getAlbum(),snapshot=await db.list(),{ids,rev}=snapshot,keys=roleKeys();
   const rows=await Promise.all(keys.map(id=>ids.includes(id)?db.read(id):null));
   if(!albumLive(gen))return;
   if((await db.list()).rev!==rev){if(albumLive(gen))return mountAlbum();return}
@@ -1864,6 +1930,7 @@ async function mountAlbum(){
    '<div class="alink">'+(pull?minor('pull',rows[2]?'更新内测影像':'取回内测影像'):'')+
    (n?minor('roll','每日留影 · '+n):'')+'</div>'+
    (!n?quiet('每天一张，正对镜头拍到腰部。'):'');
+  if(!isDaily&&!isMac)await restoreOnOpen(el,gen,db,snapshot);
  }catch(e){if(albumLive(gen))el.innerHTML=quiet(photoIssue(e))}
 }
 function flowZone(){return $('photoInside')}
@@ -2079,6 +2146,17 @@ function pullPair(g){
   frame.src='../beta/album.html?v=27';document.body.appendChild(frame);
  });
 }
+function pairEntries(pair){
+ const row=(id,blob)=>{
+  const key=id==='start'?'current':'ideal';
+  const report=pair.report;
+  const rows=photoDims.map(name=>report.rows.find(x=>x.name===name)?.[key]??null);
+  return {id,blob,meta:{source:pair.source,at:Date.now(),total:report[key],rows}};
+ };
+ const entries=[row('ideal',pair.ideal)];
+ if(pair.front)entries.unshift(row('start',pair.front));
+ return entries;
+}
 async function beginPull(){
  if(!card||isMac||act!=='pull'||cancelBridge)return;
  const g=albumEpoch;
@@ -2086,14 +2164,7 @@ async function beginPull(){
  try{
   const pair=await pullPair(g);
   if(!albumLive(g))return;
-  const row=(id,blob)=>{
-   const key=id==='start'?'current':'ideal';
-   const report=pair.report;
-   const rows=photoDims.map(name=>report.rows.find(x=>x.name===name)?.[key]??null);
-   return {id,blob,meta:{source:pair.source,at:Date.now(),total:report[key],rows}};
-  };
-  const entries=[row('ideal',pair.ideal)];
-  if(pair.front)entries.unshift(row('start',pair.front));
+  const entries=pairEntries(pair);
   chosen=entries;
   const replaceStart=pair.front&&card.ids.includes('start');
   flowZone().innerHTML='<div class="previewpair">'+entries.map(e=>'<figure><img src="'+photoURL(e.blob)+'" alt="'+photoLabel(e.id)+'"><figcaption>'+photoLabel(e.id)+'</figcaption></figure>').join('')+'</div>'+
@@ -2126,6 +2197,7 @@ function photoAction(a,v,el){
   case 'leaveScore':leaveAnalyzing();return true;
   case 'photoCam':case 'photoPick':pickPhoto(a==='photoCam');return true;
   case 'saveScore':case 'analyzeSaved':case 'savePhoto':doScore(a==='savePhoto',a==='analyzeSaved');return true;
+  case 'retryRestore':if(act==='profile')open('profile',false);return true;
   case 'readPair':beginPull();return true;
   case 'savePair':case 'idealOnly':case 'photoDelete':photoMutation(a,albumEpoch,el);return true;
   default:return false;
