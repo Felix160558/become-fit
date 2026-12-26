@@ -31,8 +31,8 @@ h1{text-align:center;font-size:clamp(25px,6.9vw,30px);letter-spacing:.052em;text
 .bar{position:absolute;top:max(calc(var(--top) + 8px),calc(3.45 * var(--vh)));left:0;right:0;z-index:1;display:flex;min-height:44px;align-items:center}
 .brand-bar{justify-content:space-between;padding:0 calc(var(--gutter) - 5px)}
 .brand{display:flex;align-items:center;color:var(--ink);gap:9px}
-.brand svg{width:27px;height:27px;color:var(--gold)}
-.brand span{font:500 14.5px/1 Roman,Baskerville,serif;letter-spacing:.20em;white-space:nowrap}
+.brand img{display:block;width:30px;height:30px;border-radius:23%;flex:none}
+.brand span{font:500 16px/1 Roman,Baskerville,serif;letter-spacing:.175em;white-space:nowrap}
 .date{display:flex;align-items:center;min-height:44px;gap:5px;font-size:13px;letter-spacing:.05em;color:var(--type);font-variant-numeric:tabular-nums;white-space:nowrap}
 .date svg{width:15px;height:15px;opacity:.82}
 #datepick{padding:0 4px;margin-right:-4px}
@@ -188,8 +188,8 @@ h2{font-size:22px;letter-spacing:.04em}
  .storage-link{margin-bottom:var(--bottom)}
 }
 @media(max-width:354px){
- .brand span{font-size:12px}
- .brand svg{width:23px;height:23px}
+ .brand span{font-size:14px}
+ .brand img{width:26px;height:26px}
  .date{font-size:12px}
  .brand{gap:5px}
  #shortcuts{gap:18px}

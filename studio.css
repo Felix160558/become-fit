@@ -40,9 +40,9 @@ body:is([data-view="studio"],[data-view="screening"]) #embers{opacity:0}
 .nav>*{pointer-events:auto}
 body:not([data-view="login"]) .nav{display:none}
 .mark{display:flex;align-items:center;animation:fade .8s var(--ease) both;gap:10px;min-height:44px;text-shadow:0 2px 16px #0009}
-.mark svg{width:32px;height:32px;color:var(--warm)}
+.mark img{display:block;width:34px;height:34px;border-radius:23%;flex:none}
 .mark span,.latin{font-family:var(--latin);font-weight:500}
-.mark span{font-size:16px;letter-spacing:.205em;white-space:nowrap}
+.mark span{font-size:18px;letter-spacing:.175em;white-space:nowrap}
 .glass{height:43px;min-width:43px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;letter-spacing:.07em;border-radius:36px;background:#08142042;border:1px solid #fff1d733;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
 .glass svg{width:19px;height:19px}
 .scene{height:var(--h);text-align:center;isolation:isolate}

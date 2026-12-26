@@ -182,7 +182,7 @@ function home(focus=false){
  closeSheet();active='';initial=null;
  $('entry').hidden=true;$('home').hidden=false;
  load();renderHome();
- document.title='四项日常 · Become Fit';
+ document.title='四项日常 · AYDEW';
  window.scrollTo(0,0);
  if(focus)$('daytitle').focus({preventScroll:true});
 }
@@ -277,7 +277,7 @@ function edit(id,fromHistory=false,manual=false){
  suggested='';
  active=id;initial=day[id]||null;
  const kind=kinds[id],c=counts(day);
- document.title=kind.name+' · Become Fit';
+ document.title=kind.name+' · AYDEW';
  $('home').hidden=true;$('entry').hidden=false;
  $('entry').dataset.kind=id;
  $('category').textContent=kind.name;

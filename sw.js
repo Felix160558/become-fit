@@ -1,14 +1,14 @@
-/* Only the public Become Fit shell and scenery. Bump the release when the shell changes. */
+/* Only the public AYDEW shell and scenery. Bump the release when the shell changes. */
 'use strict';
 const base=self.registration.scope;
 const url=path=>new URL(path,base).href;
 const prefix='become-fit:/become-fit/:';
-const release=prefix+'11';
-const page=url('?v=11');
-const entries=new Set(['','index.html','?v=4','?v=5','?v=6','?v=7','?v=11'].map(url));
-const shell=['journey.js?v=11','studio.css?v=11'].map(url);
+const release=prefix+'17';
+const page=url('?v=17');
+const entries=new Set(['','index.html','?v=4','?v=5','?v=6','?v=7','?v=11','?v=17'].map(url));
+const shell=['journey.js?v=17','studio.css?v=17','assets/aydew-180.png','manifest.webmanifest?v=17'].map(url);
 const scenery=['assets/alpine.webp?v=4','assets/roman.woff2','assets/song.woff2',
- 'assets/signet.svg','assets/icon.png'].map(url);
+ 'assets/signet.svg?v=17','assets/icon.png?v=17','assets/aydew-512.png'].map(url);
 const assets=new Set([...shell,...scenery]);
 const phone=url('assets/bloom-phone.mp4?v=6'),compact=url('assets/bloom-compact.mp4?v=7');
 const films=new Map([
@@ -27,7 +27,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
  if(new URL(base).pathname!=='/become-fit/')throw Error('Unexpected scope');
  const response=await fetch(page,{cache:'no-cache'});
  const html=await response.clone().text();
- if(response.status!==200||response.redirected||!html.includes('src="journey.js?v=11"')||!html.includes('href="studio.css?v=11"')){
+ if(response.status!==200||response.redirected||!html.includes('src="journey.js?v=17"')||!html.includes('href="studio.css?v=17"')){
   throw Error('Release not ready');
  }
  const cache=await openCache();
@@ -38,15 +38,16 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  const names=await caches.keys();
  // Preserve unchanged, verified public files already saved by the previous release.
- const previous=[prefix+'7',prefix+'6'].find(name=>names.includes(name));
+ const previous=[prefix+'11',prefix+'7',prefix+'6'].find(name=>names.includes(name));
  if(previous){
   try{
    const before=await caches.open(previous),current=await openCache();
-   for(const src of [...films.keys(),...scenery]){
+   for(const src of [...films.keys(),...transition.keys(),...scenery]){
     const saved=await before.match(src);
     if(!saved||saved.status!==200||saved.redirected||saved.headers.has('Content-Range'))continue;
-    if(films.has(src)&&(Number(saved.headers.get('Content-Length'))!==films.get(src)||
-       saved.headers.get('Content-Type')?.split(';')[0]!=='video/mp4'))continue;
+    const expected=transition.get(src)||(films.has(src)?['video/mp4',films.get(src)]:null);
+    if(expected&&(Number(saved.headers.get('Content-Length'))!==expected[1]||
+       saved.headers.get('Content-Type')?.split(';')[0]!==expected[0]))continue;
     await current.put(src,saved);
    }
   }catch{}

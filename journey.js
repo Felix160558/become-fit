@@ -1,4 +1,4 @@
-/* Become Fit. No remote scripts, credentials, tracking or photo storage. */
+/* AYDEW. No remote scripts, credentials, tracking or photo storage. */
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
@@ -324,7 +324,7 @@ function chooseQR(){
  $('qrInput').click();
 }
 function pairingInfo() {
- ask('与 Mac 配对','在 Mac 上打开 Become Fit 私测入口。两台设备连同一个 Wi-Fi，用手机相机扫描 Mac 上的配对码。也可以在这里拍下二维码。配对码只在本机识别。','拍摄配对码',chooseQR,'先看示例',demo);
+ ask('与 Mac 配对','在 Mac 上打开 AYDEW 私人配对页。两台设备连同一个 Wi-Fi，用手机相机扫描 Mac 上的配对码。也可以在这里拍下二维码。配对码只在本机识别。','拍摄配对码',chooseQR,'先看示例',demo);
 }
 function pairManually(note='') {
  invitation='';
@@ -399,7 +399,7 @@ on('qrInput','change',async ev=>{
   if(u.protocol!=='https:'||u.username||u.password||u.pathname!=='/'||u.search||u.port!=='8743'||!localIP(u.hostname)||u.hostname==='127.0.0.1'||!/^#pair=[\w-]{43}$/.test(u.hash))throw Error();
   ask('连接私人空间','请确认 Mac 上的地址是 '+u.host+'。如系统提示证书未受信任，请先与 Mac 的指纹核对，无法核对时请勿上传。','前往登录',()=>{location.assign(u.href+'&intro=1')},'取消');
  }catch{
-  ask('未识别到配对码','请用手机系统相机直接扫描你 Mac 上最新的 Become Fit 二维码。','重新拍摄',chooseQR,'取消');
+  ask('未识别到配对码','请用手机系统相机直接扫描你 Mac 上最新的 AYDEW 二维码。','重新拍摄',chooseQR,'取消');
  }
 });
 
@@ -622,7 +622,7 @@ function paint(){
  $('goLeft').disabled=n===0||state.busy;
  $('goRight').disabled=(results?!done.includes(n+1):n===2)||state.busy;
  write('count',waiting?'0  /  6':'0'+(n+1)+(results?'  /  06':'  /  03'));
- write('identity',sample?'示例  ·  BECOME FIT':'BECOME FIT');
+ write('identity',sample?'示例  ·  AYDEW':'AYDEW');
  write('photoTitle',waiting&&state.batch?.status==='error'?'生成中断':title);
  write('batchState','');write('label','');
  visible('replace',!sample&&!results&&!!selected&&!state.busy);
@@ -858,7 +858,7 @@ async function discard(logout){
 }
 function saveCurrent(){
  if(state.sample||!state.paired||!displayed().includes(state.i))return;
- const a=document.createElement('a');a.href='/api/image/'+state.i+'?download=1';a.download='Become-'+(state.i+1)+'.png';
+ const a=document.createElement('a');a.href='/api/image/'+state.i+'?download=1';a.download='AYDEW-'+(state.i+1)+'.png';
  document.body.append(a);a.click();a.remove();
 }
 tap('prevPage',()=>{
