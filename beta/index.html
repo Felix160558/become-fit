@@ -10,18 +10,18 @@
 <meta name="apple-mobile-web-app-title" content="AYDEW">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src https://xfncmvxrpdswevqwxwqj.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
-<title>AYDEW · 六个角度的你</title>
+<title>AYDEW · 你的正面造型</title>
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link rel="icon" href="../assets/signet.svg?v=19">
 <link rel="manifest" href="../manifest.webmanifest?v=19">
 <link rel="stylesheet" href="../studio.css?v=22">
-<link rel="stylesheet" href="beta.css?v=22">
+<link rel="stylesheet" href="beta.css?v=23">
 <script defer src="config.js?v=21"></script>
-<script defer src="transport.js?v=22"></script>
+<script defer src="transport.js?v=23"></script>
 <script defer src="../daily/store.js?v=14"></script>
 <script defer src="../daily/plan.js?v=14"></script>
 <script defer src="../daily/goal.js?v=22"></script>
-<script defer src="app.js?v=22"></script>
+<script defer src="app.js?v=23"></script>
 </head>
 <body data-view="opening">
 <main id="world">
@@ -29,12 +29,12 @@
  <div class="cinema" aria-hidden="true"><img id="last" class="plate" src="../assets/alpine.webp?v=4" alt=""></div>
  <div class="shade" aria-hidden="true"></div>
  <header class="nav">
-  <a href="../?v=22#start" class="mark" aria-label="返回 AYDEW 首页"><img src="../assets/wordmark.svg?v=22" width="76" height="15" alt="AYDEW"></a>
+  <a href="../?v=23#start" class="mark" aria-label="返回 AYDEW 首页"><img src="../assets/wordmark.svg?v=22" width="76" height="15" alt="AYDEW"></a>
  </header>
  <section id="login" class="scene" hidden>
   <div class="arrival">
    <p id="progress" class="latin" hidden></p>
-   <h1 id="headline">六个角度的你</h1>
+   <h1 id="headline">你的正面造型</h1>
    <p id="hint" class="hint" role="status">正在打开</p>
    <button type="button" class="primary" id="mainAction" hidden></button>
    <div class="routes">
@@ -62,15 +62,39 @@
    <div class="studio-foot">
     <div id="navigator"></div>
     <button class="primary" id="action"></button>
-    <div class="routes"><button class="text" id="other"></button><a class="text" id="daily" href="../daily/?v=22" hidden>今日计划</a></div>
+    <div class="routes"><button class="text" id="other"></button></div>
    </div>
   </div>
  </section>
- <section id="wish" hidden aria-label="我的理想造型"></section>
+ <section id="wish" hidden aria-label="现在的你与理想中的你"></section>
+<template id="frame">
+<section class="page">
+ <div class="portrait">
+  <div class="photo today"><img alt="你上传的正脸近照" draggable="false"></div>
+  <div class="photo next"><img alt="AI 正面造型方案" draggable="false"></div>
+  <div class="mist" aria-hidden="true"></div>
+  <div class="top">
+   <button id="pairMenu" class="mark" aria-label="AYDEW，保存或管理影像"><img width="74" height="15" src="../assets/wordmark.svg?v=22" alt="AYDEW"></button>
+   <button class="index" aria-label="切换现在与理想造型"><span>01</span><i></i><span>02</span></button>
+  </div>
+ </div>
+ <header class="overview">
+  <h1 aria-live="polite"></h1>
+  <p class="caption"></p>
+  <button class="total" aria-label="查看造型评分依据"><span class="big"><b></b>/ 10</span><span class="by">造型参考分<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.1"/></svg></span></button>
+ </header>
+ <div class="lines"></div>
+ <div class="action"><button class="primary"><span></span><svg viewBox="0 0 28 16"><path d="M1 8h24m-6-6 6 6-6 6"/></svg></button></div>
+</section>
+</template>
  <dialog id="sheet" aria-labelledby="sheetTitle">
   <h2 id="sheetTitle"></h2><p id="sheetInfo"></p>
   <input id="inviteInput" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="粘贴完整的内测邀请链接" maxlength="240" hidden>
   <button class="primary" id="confirm"></button><button class="text" id="cancel"></button>
+  <div id="pairTools" hidden>
+   <button class="text" id="returnHome">返回首页</button>
+   <button id="closeTools" aria-label="收起菜单"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+  </div>
  </dialog>
  <div role="status" id="notice" hidden></div>
  <input id="camera" type="file" accept="image/*" capture="user" hidden>

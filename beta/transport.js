@@ -36,6 +36,22 @@ function store(mode,op){
  });
 }
 const ticket=()=>store('readonly',s=>s.get(slot));
+const frontLimit=640000,life=48*60*60*1000;
+const fresh=t=>Number.isFinite(t.began)&&t.began<=Date.now()&&Date.now()-t.began<life;
+const frontAAD=t=>enc.encode('aydew-v1:'+t.job+':local-front:'+t.began);
+async function clearFront(task){
+ await store('readwrite',s=>{
+  const key=s.get(slot);
+  key.onsuccess=()=>{
+   const t=key.result;
+   if(t?.job===task.job&&'frontBox' in t){
+    delete t.frontBox;
+    s.put(t,slot);
+   }
+  };
+ });
+ delete task.frontBox;
+}
 async function confirmReceipt(t){
  if(t.confirmed)return;
  await store('readwrite',s=>{
@@ -55,6 +71,7 @@ async function open(){
   request.onerror=request.onblocked=()=>reject(Error('storage'));
  });
  const t=await ticket();
+ if(t&&'frontBox' in t&&!fresh(t))await clearFront(t);
  try{if(t)localStorage.setItem(id,'active');else localStorage.removeItem(id)}catch{}
  return t;
 }
@@ -63,20 +80,36 @@ async function drop(task){
   const key=s.get(slot);
   key.onsuccess=()=>{if(key.result?.job===task.job)s.delete(slot)};
  });
+ delete task.frontBox;
  if(!await ticket())try{localStorage.removeItem(id)}catch{}
 }
 const auth=t=>({p_job:t.job,p_owner:t.owner});
+function checkJPEG(raw,limit){
+ if(raw.length<6||raw.length>limit||raw[0]!==255||raw[1]!==216||raw[2]!==255||
+    raw.at(-2)!==255||raw.at(-1)!==217)fail('invalid');
+}
 async function prepare(photos,invite){
+ if(!Array.isArray(photos)||photos.length!==3)fail('invalid');
+ const files=await Promise.all(Array.from(photos,async f=>{
+  if(!(f instanceof Blob)||f.type!=='image/jpeg'||!f.size||f.size>frontLimit)fail('invalid');
+  const raw=new Uint8Array(await f.arrayBuffer());
+  checkJPEG(raw,frontLimit);
+  return raw;
+ }));
  const key=await crypto.subtle.importKey('spki',bytes(spki),{name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt']);
  const raw=random(32),iv=random(12),job=crypto.randomUUID(),owner=hex(random(32));
  const wrapped=await crypto.subtle.encrypt({name:'RSA-OAEP'},key,raw);
  const aes=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
  raw.fill(0);
- const packed=enc.encode(JSON.stringify({v:1,photos:await Promise.all(photos.map(async f=>b64(await f.arrayBuffer())))}));
+ const packed=enc.encode(JSON.stringify({v:2,photos:files.map(f=>b64(f.buffer))}));
  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode('aydew-v1:'+job+':input')},aes,packed);
  packed.fill(0);
  const payload=new Uint8Array(ct.byteLength+12);payload.set(iv);payload.set(new Uint8Array(ct),12);
  const task={job,owner,key:aes,began:Date.now()};
+ const localIV=random(12);
+ const box=await crypto.subtle.encrypt({name:'AES-GCM',iv:localIV,additionalData:frontAAD(task)},aes,files[0]);
+ files.forEach(f=>f.fill(0));
+ task.frontBox={iv:localIV,box};
  const data={...auth(task),p_invite:invite,p_box:b64(wrapped),p_data:b64(payload)};
  if(data.p_data.length>4000000)fail('invalid');
  // add, not put: two tabs cannot overwrite each other's only receipt.
@@ -98,21 +131,45 @@ async function unseal(task,i){
 async function photo(task,i){
  if(!Number.isInteger(i)||i<0||i>6)fail('invalid');
  const raw=await unseal(task,i);
- if(raw[0]!==255||raw[1]!==216||raw.at(-2)!==255||raw.at(-1)!==217)fail('invalid');
+ checkJPEG(raw,375000-28);
  return new Blob([raw],{type:'image/jpeg'});
 }
-async function report(task){
- const raw=await unseal(task,7);
+async function front(task){
+ // Re-read the receipt so an older tab cannot revive a removed local copy.
+ const t=await ticket();
+ if(!t||t.job!==task.job||!('frontBox' in t))return null;
+ try{
+  if(!fresh(t))fail('expired');
+  const {iv,box}=t.frontBox;
+  if(!(iv instanceof Uint8Array)||iv.length!==12||!(box instanceof ArrayBuffer)||
+     box.byteLength<22||box.byteLength>frontLimit+16)fail('invalid');
+  const raw=new Uint8Array(await crypto.subtle.decrypt({
+   name:'AES-GCM',iv,additionalData:frontAAD(t)
+  },t.key,box));
+  checkJPEG(raw,frontLimit);
+  if(!fresh(t))fail('expired');
+  return new Blob([raw],{type:'image/jpeg'});
+ }catch{
+  await clearFront(task);
+  return null;
+ }
+}
+async function report(task,i=7){
+ if(i!==1&&i!==7)fail('invalid');
+ const raw=await unseal(task,i);
  if(raw.length>16384)fail('invalid');
  const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));
  const score=v=>v===null||Number.isFinite(v)&&v>=0&&v<=10;
  const note=(v,n)=>typeof v==='string'&&v.length<=n;
  const pair=o=>o&&score(o.current)&&score(o.ideal);
+ const unit=v=>Number.isFinite(v)&&v>=0&&v<=1;
+ const frame=f=>f&&unit(f.x)&&unit(f.y)&&unit(f.w)&&f.w>0;
+ if(data?.frames!==undefined&&(!frame(data.frames?.current)||!frame(data.frames?.ideal)))fail('invalid');
  if(!pair(data)||data.v!==1||!note(data.method,420)||!Array.isArray(data.rows)||
     data.rows.length>8||!data.rows.every(r=>pair(r)&&note(r.name,24)&&note(r.tip,180)))fail('invalid');
  return data;
 }
-window.vault=Object.freeze({open,ticket,prepare,photo,report,drop,confirmReceipt,
+window.vault=Object.freeze({open,ticket,prepare,photo,report,front,clearFront,drop,confirmReceipt,
  submit:data=>rpc('submit',data),
  status:t=>rpc('status',auth(t)),
  async forget(t){

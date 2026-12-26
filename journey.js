@@ -23,7 +23,7 @@ function hasPortrait(){
  try{return guest&&localStorage.getItem('aydew-beta-v1')==='active'}catch{return false}
 }
 if(hasPortrait()&&!location.hash&&navigator.onLine){
- location.replace('./beta/');return;
+ location.replace('./beta/?v=23');return;
 }
 function refreshPortrait(){
  if(!guest)return;
@@ -31,7 +31,7 @@ function refreshPortrait(){
  try{goal=!!localStorage.getItem('aydew:goal:v1')}catch{}
  const active=hasPortrait();
  write('shootCopy',active?'查看我的影像':'拍下现在的我');
- $('shoot').href=active?'beta/':'beta/#capture';
+ $('shoot').href=active?'beta/?v=23':'beta/?v=23#capture';
  write('loginHint',active?'回到你的专属影像':'一张正脸，一张全身，一张侧身');
  write('sample','先看示例');
  visible('daily',quickEntry||goal||active);
@@ -179,7 +179,7 @@ const fallback=mobile?compact:lite;
 const preferred=(dataSaver||(mobile&&slowStart()))?fallback:mobile?phone:full;
 const publicSite=!privateSite&&location.pathname==='/become-fit/'&&
  (location.hostname==='felix160558.github.io'||sameDevice);
-const filmCache='become-fit:/become-fit/:22';
+const filmCache='become-fit:/become-fit/:23';
 const sizes=new Map([[phone,5502355],[compact,1614323]]);
 let worker,storage,cacheReady,queuedExtras=false;
 if(publicSite){
@@ -628,7 +628,7 @@ tap('pickPhotos',()=>{
 function demo(){
  if(!quickEntry)return beginRetreat(true);
  if(state.mode!=='login'||state.busy)return;
- state.sample=true;state.stage='views';state.i=0;
+ state.sample=true;state.stage=guest?'input':'views';state.i=0;
  scene('studio');paint();
 }
 function enterPrivate(){
@@ -837,7 +837,8 @@ function paint(){
   }else if(selected.src)showPhoto(selected.src,title);
   else write('label','已选 · HEIC 照片');
   if(sample){
-   setAction('查看 6 个角度',()=>{
+   if(guest)setAction(hasPortrait()?'查看我的影像':'拍下现在的我',()=>location.assign($('shoot').href),'arr','返回首页',()=>scene('login'));
+   else setAction('查看 6 个角度',()=>{
     state.stage='views';state.i=0;paint()
    },'arr',guest?'返回首页':'返回登录',()=>scene('login'));
   }else if(state.busy)setAction(state.preparing?'正在读取照片':'正在传送到 Mac',null,'lock');
@@ -892,7 +893,7 @@ function paint(){
 }
 function privacy() {
  if(state.sample){
-  ask('视角示例','这六张图使用预先制作的虚构成年人物，展示不同角度的效果。不会读取你的照片。','知道了',()=>sheet.close());return;
+  ask('拍摄示例','示例使用虚构成年人物，不会读取你的照片。','知道了',()=>sheet.close());return;
  }
  if(guest){
   ask('今日留影','影卡使用你选的原照，只在本机排版，不会上传或推测未拍到的角度。返回首页会清除这里的照片，已下载的影卡由你保管。','知道了',()=>sheet.close(),'清除照片并返回首页',()=>{clearPersonal();scene('login')});

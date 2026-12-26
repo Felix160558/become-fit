@@ -6,15 +6,16 @@ const args=new URLSearchParams(location.hash.slice(1));
 const fromLink=/^[a-f0-9]{64}$/.test(args.get('join')||'');
 let remembered=false,ideal=null,evaluation=null;
 let invite=args.get('join')||'';
-if(location.hash)history.replaceState(null,'',location.pathname);
+if(location.hash)history.replaceState(null,'',location.pathname+'?v=23');
 if(!/^[a-f0-9]{64}$/.test(invite))invite='';
 try{
  if(invite){sessionStorage.setItem('aydew-entry',invite);remembered=sessionStorage.getItem('aydew-entry')===invite}
  else invite=sessionStorage.getItem('aydew-entry')||'';
 }catch{}
 const shots=['正脸近照','正面全身','侧身全身'],tips=['自然光下，露出完整头发','从头顶拍到鞋底','侧身站直，双臂自然下垂'];
-const views=['左转近照','右转近照','左转全身','右转全身','后侧全身','正背全身'];
-const photos=[null,null,null],results=Array(6).fill(null),sheet=$('sheet');
+const photos=[null,null,null],results=[null,null];
+const sheet=$('sheet');
+let sizing;
 let task=null,pending=null,deadline=0,mode='',busy=false,index=0,target=0,timer,toast,seq=0;
 const text=(id,v)=>{$(id).textContent=v};
 const button=(id,title,action)=>{
@@ -25,6 +26,7 @@ function say(s){
  toast=setTimeout(()=>$('notice').hidden=true,4700);
 }
 function ask(title,copy,label,go,back='取消'){
+ $('pairTools').hidden=true;
  $('inviteInput').hidden=true;$('inviteInput').value='';
  text('sheetTitle',title);text('sheetInfo',copy);
  button('confirm',label,()=>{sheet.close();go?.()});
@@ -33,8 +35,8 @@ function ask(title,copy,label,go,back='取消'){
 }
 function setMode(next){
  mode=next;
- const studio=['review','results'].includes(next);
- const reveal=['wish','scores'].includes(next);
+ const studio=next==='review';
+ const reveal=next==='pair';
  $('login').hidden=next!=='home';$('studio').hidden=!studio;
  $('wish').hidden=!reveal;$('wish').replaceChildren();
  document.body.dataset.view=studio?'studio':reveal?next:'login';
@@ -48,26 +50,28 @@ function home(title,sub,cta,go,total=''){
  $('progress').hidden=!total;text('progress',total);
  button('info',task?'管理照片':'照片说明',privacy);
 }
-const publicHome=()=>location.replace('../?v=22#start');
+const publicHome=()=>location.replace('../?v=23#start');
 function start(){
- index=0;render(false);
+ index=0;render();
 }
 function invitation(){
  const input=$('inviteInput');
  ask('内测邀请','已选照片还在手机上。请粘贴朋友发来的邀请链接。','使用邀请',null);
  input.hidden=false;input.focus();
  $('confirm').onclick=()=>{
-  const code=input.value.trim().match(/^(?:https:\/\/felix160558\.github\.io\/become-fit\/beta\/#join=)?([a-f0-9]{64})$/i);
+  const code=input.value.trim().match(/^(?:https:\/\/felix160558\.github\.io\/become-fit\/beta\/(?:\?v=23)?#join=)?([a-f0-9]{64})$/i);
   if(!code){text('sheetInfo','请粘贴完整的内测链接，再试一次。');return}
   invite=code[1].toLowerCase();input.value='';sheet.close();
   try{sessionStorage.setItem('aydew-entry',invite)}catch{}
-  render(false);
+  render();
  };
 }
 sheet.addEventListener('close',()=>{$('inviteInput').value=''});
 function clear(list){
  if(list===results){
-  if(ideal)URL.revokeObjectURL(ideal.url);
+  sizing?.disconnect();sizing=null;
+  if(sheet.open)sheet.close();
+  $('confirm').onclick=$('cancel').onclick=null;
   ideal=evaluation=null;$('wish').replaceChildren();
   for(const id of ['action','other','replace'])$(id).onclick=null;
  }
@@ -80,8 +84,8 @@ function relTime(iso){
 }
 const localTest=relay.endpoint.startsWith('http://127.0.0.1:');
 const privacyText=()=> (localTest?
- '照片只在这台 Mac 的浏览器和本地模型之间传递。请用同一浏览器查看，保持终端窗口开启。\n\n本次体验从启动起最多 2 小时。请在结束前保存结果，关闭服务后无法取回。':
- '只提交你本人的成年照片。照片先在手机上加密，经 Supabase（'+relay.region+'）中转。AYDEW 运营者的 Mac 会解密并用本地 AI 处理，运营者能接触处理中的照片。\n\n从哪里提交，就回到哪里查看。浏览器和主屏幕 App 的取图凭证可能不互通，清除网站数据会丢失凭证。\n\n提交后 24 小时内未处理完将到期。处理完清除输入，结果保留 24 小时，可提前删除。')+'\n\n六个角度和正面造型由 AI 生成，细节可能有偏差。评分只反映照片中的造型。选择开启计划后，两项总分和进度保存在此浏览器。';
+ '照片只在本机浏览器和本地模型之间传递。请保留终端窗口，在同一浏览器查看，关闭服务前保存结果。':
+ '只提交本人的成年照片。手机加密后经 Supabase（'+relay.region+'）中转，AYDEW 运营者的 Mac 会解密并处理，运营者可以接触照片。\n\n请在同一个浏览器或主屏幕 App 查看，清除网站数据会丢失取图凭证。任务超过 24 小时未完成会到期，完成后清除输入和草稿，结果保留 24 小时。')+'\n\n为方便对照，本机加密暂存第一张正脸照。删除任务时清除，过期后再次打开时清除。点影像左上角的 AYDEW 可保存或删除。AI 造型和评分仅供参考。开启计划后分数和进度保存在本机。';
 function privacy(){
  if(busy)return;
  if(!task)ask('照片如何处理',privacyText(),'知道了',null,'');
@@ -177,7 +181,7 @@ async function select(e){
   for(const p of prepared)URL.revokeObjectURL(p.url);
   error=e.message;
  }finally{
-  busy=false;render(false);if(error)say(error);
+  busy=false;render();if(error)say(error);
  }
 }
 $('camera').onchange=$('shots').onchange=$('one').onchange=select;
@@ -194,41 +198,29 @@ function save(p,n){
 function picture(p,alt){
  const img=new Image();img.src=p.url;img.alt=alt;img.draggable=false;return img;
 }
-function render(done){
- const list=done?results:photos,names=done?views:shots;
- if(mode!==(done?'results':'review'))setMode(done?'results':'review');
+function render(){
+ const list=photos,names=shots;
+ if(mode!=='review')setMode('review');
  const p=list[index],area=$('subject'),nav=$('navigator');
  text('count','0'+(index+1)+'   /   0'+list.length);
  text('photoTitle',names[index]);
- text('photoHint',done?(localTest?'AI 生成 · 关闭服务前保存':'AI 生成 · '+relTime(deadline)+' 前保存'):tips[index]);
+ text('photoHint',tips[index]);
  $('left').disabled=index===0;$('right').disabled=index===list.length-1;
  area.replaceChildren();area.className='';
- area.onclick=done?null:()=>choose(index,!p);
+ area.onclick=()=>choose(index,!p);
  if(p){area.appendChild(picture(p,names[index]));text('label','')}
  else{
   area.className='guide '+['front','','side-view'][index];
   text('label','拍摄示例');
  }
- button('replace',!done&&p?'更换':'',()=>choose(index));
- nav.replaceChildren();nav.className=done?'views':'';
+ button('replace',p?'更换':'',()=>choose(index));
+ nav.replaceChildren();
  names.forEach((name,n)=>{
   const b=document.createElement('button');
   b.setAttribute('aria-current',String(n===index));b.setAttribute('aria-label',name);
-  if(done){
-   const img=picture(list[n],'');img.className='thumb';b.append(img);
-  }else b.textContent=['正脸','全身','侧身'][n]+(list[n]?' ✓':'');
+  b.textContent=['正脸','全身','侧身'][n]+(list[n]?' ✓':'');
   b.onclick=()=>move(n);nav.appendChild(b);
  });
- $('daily').hidden=!done||!!ideal&&!window.AydewGoal?.read();
- if(done){
-  if(ideal){
-   button('action','遇见更好的自己',reveal);
-   button('other','保存这一张',()=>save(p,index+1));
-  }else{
-   button('action','保存这一张',()=>save(p,index+1));
-   button('other','生成新版造型',()=>ask('用三张照片重新开始？','旧版只生成了六个角度，原片已清除。请先保存需要的图片。继续会删除本次任务，需要重新打开内测邀请并占用新名额。','删除并重新开始',erase));
-  }
- }else{
   const missing=photos.findIndex(p=>!p);
   if(missing!==-1){
    const next=p?missing:index;
@@ -238,88 +230,150 @@ function render(done){
     if(index===missing||p)$('shots').click();else choose(index);
    });
   }else{
-   button('action',invite?'生成 6 个角度':'使用内测邀请',invite?()=>ask('生成我的造型',privacyText(),'我已成年，同意并提交',upload,'暂不提交'):invitation);
+   button('action',invite?'生成我的造型':'使用内测邀请',invite?()=>ask('生成我的造型',privacyText(),'我已成年，同意并提交',upload,'暂不提交'):invitation);
    button('other','重新拍摄',()=>choose(index,true));
   }
   if(!invite&&missing!==-1)text('photoHint',tips[index]+' · 生成需邀请');
- }
 }
-function sheetNav(day){
- const nav=document.querySelector('#studio .subnav').cloneNode(true);
- for(const node of nav.querySelectorAll('[id]'))node.removeAttribute('id');
- if(day)nav.querySelector('img').src='../assets/wordmark-day.svg?v=22';
- nav.querySelector('.backmark').onclick=day?reveal:()=>render(true);
- nav.querySelector('.glass').onclick=privacy;
- return nav;
-}
-function element(tag,cls,copy){
- const node=document.createElement(tag);node.className=cls;
- if(copy!==undefined)node.textContent=copy;return node;
-}
-function reveal(){
- setMode('wish');
- const hero=element('div','portrait-page'),intro=element('div','portrait-copy');
- const image=picture(ideal,'由你的照片和六个角度生成的正面造型');
- image.className='portrait-image';
- intro.innerHTML='<p class="eyeline">AI 造型预览</p><h1>理想中的你</h1><button id="compare" class="primary">看看哪里变了</button><button id="saveIdeal" class="text">保存正面照</button>';
- hero.append(image,sheetNav(false),intro);$('wish').append(hero);
- $('compare').onclick=compare;
- $('saveIdeal').onclick=()=>save(ideal,'portrait');
-}
+const motifs=[
+ '<path d="M4 17c-1-5 1-12 9-13 4-.6 6 1 7 2-4 0-6 1-8 4-2 3-3 5-8 7Zm0 0c1-4 4-8 9-10M8 20c5-1 7-5 8-8 1-2 2-3 4-4"/>',
+ '<path d="M8 4 4 6l-2 5 4 1 1-2v10h10V10l1 2 4-1-2-5-4-2a4 4 0 0 1-8 0ZM9 4h6"/>',
+ '<circle cx="12" cy="8" r="5.6"/><circle cx="8.4" cy="14.5" r="5.6"/><circle cx="15.6" cy="14.5" r="5.6"/>',
+ '<circle cx="12" cy="5.7" r="3.1"/><path d="M10 10c-.1 1-.6 2-1.8 2.6L4 14.4c-1.3.5-1.8 1.3-2 2.5L1.7 19M14 10c.1 1 .6 2 1.8 2.6l4.2 1.8c1.3.5 1.8 1.3 2 2.5l.3 2.1M12 14v7"/>',
+ '<path d="M10 4c0 5-2 8-8 9 6 .5 8 4 8 9 .5-5 2.5-8.5 8-9-5.5-1-7.5-4-8-9ZM18 1.5c-.2 2.4-1.5 4-3.5 4.2 2 .4 3.3 1.8 3.5 4.3.3-2.5 1.6-3.9 4-4.3-2.4-.2-3.7-1.8-4-4.2Z"/>'
+];
+
 const scored=()=>Number.isFinite(evaluation?.current)&&Number.isFinite(evaluation?.ideal);
 function sameGoal(){
  const g=window.AydewGoal?.read();
  return !!g&&scored()&&g.start===evaluation.current&&g.target===evaluation.ideal;
 }
-function compare(){
- setMode('scores');
- const page=element('div','score-page'),pair=element('div','comparison');
- const mark=n=>n===null?'—':n.toFixed(1);
- const total=(label,n)=>{
-  const col=element('div','grade');
-  col.append(element('span','',label),element('strong','',mark(n)));return col;
- };
- pair.append(total('实拍',evaluation.current),element('span','grade-arrow','⟶'),total('方案',evaluation.ideal));
- const header=element('header','grade-head');
- header.append(element('h1','','你的风格变化'),element('p','eyeline','AI 造型参考  ·  10 分制'));
- const list=element('div','dimensions');
- if(evaluation.rows.length){
-  const labels=element('div','keys');
-  labels.append(element('span','','造型维度'),element('span','','实拍'),element('span','','方案'));
-  list.append(labels);
- }
- for(const row of evaluation.rows){
-  const box=element('details','dimension'),heading=element('summary','');
-  heading.append(element('span','',row.name),element('b','',mark(row.current)),element('b','',mark(row.ideal)));
-  box.append(heading,element('p','',row.tip));list.append(box);
- }
- const info=element('details','scoring-note');
- info.append(element('summary','','评分怎么算'),element('p','',evaluation.method));
- const foot=element('div','score-foot');
- foot.innerHTML='<button id="adopt" class="primary"></button><p id="planNote"></p>';
- page.append(sheetNav(true),header);
- if(scored()||evaluation.rows.length)page.append(pair,list);
- if(!scored())page.append(element('p','no-score','这次没有足够信息给出总分，仍可开始四项日常。'));
- page.append(info,foot);
- $('wish').append(page);
- const openPlan=()=>location.assign('../daily/?v=22');
+function plan(){
  const apply=()=>{
   if(scored()&&!sameGoal()&&!window.AydewGoal?.set(evaluation.current,evaluation.ideal)){
    say('未能保存目标，请检查本机存储设置。');return;
   }
-  openPlan();
+  location.assign('../daily/?v=22');
  };
- const existing=window.AydewGoal?.read();
- text('planNote',scored()&&!sameGoal()?'保存目标到本机 · 打卡推进计划，复拍再评分':'打卡记录完成度，复拍再评估造型。');
- button('adopt',sameGoal()?'回到今日计划':scored()?'开启七日计划':'查看四项日常',()=>{
-  if(scored()&&existing&&!sameGoal())ask('更新计划目标？','按本次实拍和方案重新计算七日进度，以前的打卡记录会保留。','更新目标',apply);
-  else apply();
+ if(scored()&&window.AydewGoal?.read()&&!sameGoal())
+  ask('更新计划目标？','按本次实拍和方案重新计算七日进度，以前的打卡记录会保留。','更新目标',apply);
+ else apply();
+}
+function pairMenu(){
+ ask('我的影像',localTest?'关闭服务前请保存理想照。':'请在 '+relTime(deadline)+' 前保存理想照。\n删除任务会同时移除本机暂存的正脸照。','保存理想照',()=>save(ideal,'portrait'),'管理照片');
+ $('cancel').onclick=privacy;
+ $('pairTools').hidden=false;
+ $('closeTools').onclick=()=>sheet.close();
+ $('returnHome').onclick=publicHome;
+}
+const fmt=v=>Number.isFinite(v)?v.toFixed(1):'—';
+function explain(title,copy){
+ ask(title,copy,'知道了',null,'');
+}
+function showPair(){
+ setMode('pair');
+ const page=$('frame').content.firstElementChild.cloneNode(true);
+ const el=s=>page.querySelector(s),hero=el('.portrait'),report=evaluation;
+ const current=results[0],align=[];
+ let goal=false,touch=null,swiped=0;
+ // Use the eye midpoint and separation to keep framing stable, without reshaping the image.
+ function place(selector,data,frame){
+  const box=el(selector),img=box.querySelector('img');
+  if(!data){box.hidden=true;return}
+  const layout=()=>{
+   const W=box.clientWidth,H=box.clientHeight;
+   if(!W||!H||!img.naturalWidth||!frame?.w)return;
+   const width=Math.max(W*.56,Math.min(W*3,Math.min(H*.13,W*.148)/frame.w));
+   const height=width*img.naturalHeight/img.naturalWidth;
+   img.style.width=width+'px';
+   img.style.left=W*.5-frame.x*width+'px';
+   img.style.top=H*.39-frame.y*height+'px';
+   img.classList.add('framed');
+  };
+  align.push(layout);
+  img.onload=()=>{
+   // Extend only the background colours, so a loose crop can't repeat the face behind itself.
+   try{
+    const sample=document.createElement('canvas');
+    sample.width=12;sample.height=10;
+    const ctx=sample.getContext('2d');
+    ctx.drawImage(img,0,0,12,10);
+    const rgb=ctx.getImageData(0,0,12,10).data;
+    const edge=(x,y)=>'rgb('+[0,1,2].map(k=>Math.round([y,y+1].reduce((v,j)=>v+rgb[4*(j*12+x)+k],0)/2)).join(',')+')';
+    box.style.backgroundImage='radial-gradient(ellipse at 5% 66%,'+edge(0,4)+',transparent 65%),radial-gradient(ellipse at 95% 66%,'+edge(11,4)+',transparent 65%),linear-gradient(100deg,'+edge(0,0)+','+edge(11,0)+')';
+    sample.width=0;
+   }catch{}
+   layout();
+  };
+  img.src=data.url;
+ }
+ place('.today',current,report.frames?.current);
+ place('.next',ideal,report.frames?.ideal);
+ const available=report.rows.filter(r=>Number.isFinite(r.current));
+ const best=available.slice().sort((a,b)=>b.current-a.current)[0];
+ const change=available.filter(r=>Number.isFinite(r.ideal)&&r.ideal>r.current)
+  .sort((a,b)=>(b.ideal-b.current)-(a.ideal-a.current))[0];
+ const bars=report.rows.map((r,i)=>{
+  const b=document.createElement('button');b.className='metric';
+  b.innerHTML='<svg class="sign" viewBox="0 0 24 24" aria-hidden="true">'+(motifs[i]||motifs[4])+'</svg><span class="name"></span><span class="rule" aria-hidden="true"><i class="fill"></i><i class="was"></i></span><span class="number"></span>';
+  b.querySelector('.name').textContent=r.name;
+  const was=b.querySelector('.was');
+  if(Number.isFinite(r.current)&&Number.isFinite(r.ideal)&&r.ideal>=r.current)
+   was.style.width=10*r.current+'%';
+  else was.hidden=true;
+  b.onclick=()=>explain(r.name,'现在 '+fmt(r.current)+'　→　理想 '+fmt(r.ideal)+'\n\n'+r.tip);
+  el('.lines').append(b);return b;
  });
+ if(!bars.length)el('.lines').textContent='本次照片不足以评估造型，仍可查看四项日常。';
+ el('.total').onclick=()=>explain('造型参考分','实拍 '+fmt(report.current)+'　→　AI 预览 '+fmt(report.ideal)+'\n\n'+report.method+'\n\n打卡记录计划完成度，实拍分在复拍后更新。');
+ el('#pairMenu').onclick=pairMenu;
+ function paint(next){
+  goal=next;
+  const title=goal?'理想中的你':'现在的你',score=fmt(goal?report.ideal:report.current);
+  page.classList.toggle('goal',goal);
+  el('h1').textContent=title;
+  page.setAttribute('aria-label',title);
+  el('.caption').textContent=goal?'AI 预览 · '+(change?change.name+'提升最多':'正面造型方案'):
+   '实拍 · '+(best?best.name+'最突出':'当前造型');
+  el('.big b').textContent=score;
+  el('.total').setAttribute('aria-label','造型参考分 '+score+'，查看依据');
+  el('.index').setAttribute('aria-label',goal?'切换到现在的你':'切换到理想中的你');
+  el('.primary span').textContent=goal?(sameGoal()?'回到今日计划':scored()?'开启七日计划':'查看四项日常'):'遇见更好的自己';
+  el('.today').setAttribute('aria-hidden',String(goal));el('.next').setAttribute('aria-hidden',String(!goal));
+  page.querySelectorAll('.index span').forEach((n,k)=>n.classList.toggle('selected',k===Number(goal)));
+  bars.forEach((n,k)=>{
+   const r=report.rows[k],v=goal?r.ideal:r.current,fill=n.querySelector('.fill');
+   fill.hidden=!Number.isFinite(v);
+   fill.style.width=(Number.isFinite(v)?v*10:0)+'%';
+   n.querySelector('.number').textContent=fmt(v);
+   n.setAttribute('aria-label',r.name+' '+fmt(v)+'，查看建议');
+  });
+ }
+ el('.primary').onclick=()=>goal?plan():paint(true);
+ el('.index').hidden=!current;
+ if(current){
+  el('.index').onclick=()=>paint(!goal);
+  hero.onclick=e=>{if(!e.target.closest('button')&&performance.now()>swiped)paint(!goal)};
+  page.addEventListener('touchstart',e=>{touch=e.touches.length===1?e.touches[0]:null},{passive:true});
+  page.addEventListener('touchend',e=>{
+   const t=e.changedTouches[0];if(!touch||!t)return;
+   const dx=t.clientX-touch.clientX,dy=t.clientY-touch.clientY;touch=null;
+   if(Math.abs(dx)>45&&Math.abs(dx)>1.4*Math.abs(dy)){swiped=performance.now()+400;paint(dx<0)}
+  },{passive:true});
+  page.addEventListener('keydown',e=>{
+   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();paint(e.key==='ArrowRight')}
+  });
+ }
+ paint(!current);
+ $('wish').append(page);
+ sizing=new ResizeObserver(()=>align.forEach(layout=>layout()));
+ sizing.observe(hero);
+ if(!current)say('本机没有留存正脸照，仅显示理想造型。');
 }
 
 function move(n){
- if(busy||n<0||n>=(mode==='results'?6:3))return;
- index=n;render(mode==='results');
+ if(busy||n<0||n>=photos.length)return;
+ index=n;render();
 }
 $('left').onclick=()=>move(index-1);$('right').onclick=()=>move(index+1);
 let from;
@@ -349,7 +403,7 @@ async function upload(){
  }finally{busy=false}
  if(error){
   if(task){clear(photos);return update()}
-  render(false);say(error);return;
+  render();say(error);return;
  }
  await transmit();
 }
@@ -388,28 +442,27 @@ async function update(){
   if(pending||invite||!task.confirmed)accepted();
   deadline=status.expires;
   if(status.status==='done'){
-   if(['results','wish','scores'].includes(mode)&&results.every(Boolean)){poll(60000);return}
+   if(mode==='pair'&&ideal){poll(60000);return}
+   if(status.items===6)return home('旧版任务已完成','这次任务没有生成理想正面照。可从管理照片中清除后，用邀请重新提交。','管理照片',privacy);
+   if(status.items!==2&&status.items!==8)throw Error('invalid');
    home('正在取回影像','在这台设备上解密。');
-   // Limit simultaneous image reads on mobile networks.
-   for(let i=0;i<6;i+=2){
-    const pair=await Promise.all([vault.photo(t,i),vault.photo(t,i+1)]);
-    if(ticket!==seq)return;
-    pair.forEach((blob,k)=>{
-     if(results[i+k])URL.revokeObjectURL(results[i+k].url);
-     results[i+k]={url:URL.createObjectURL(blob)};
-    });
-   }
+   // Previous jobs have the same two outputs in slots 6 and 7. Never request the draft slots.
+   const slot=status.items===2?0:6;
+   const [front,goal,report]=await Promise.all([
+    vault.front(t),vault.photo(t,slot),vault.report(t,slot+1)
+   ]);
    if(ticket!==seq)return;
-   if(status.items===8){
-    const [front,report]=await Promise.all([vault.photo(t,6),vault.report(t)]);
-    if(ticket!==seq)return;
-    ideal={url:URL.createObjectURL(front)};evaluation=report;
-   }
-   index=0;render(true);poll(60000);return;
+   results[0]=front?{url:URL.createObjectURL(front)}:null;
+   ideal=results[1]={url:URL.createObjectURL(goal)};evaluation=report;
+   showPair();poll(60000);return;
   }
-  if(status.status==='failed')return home('生成未完成','这次处理已结束，输入照片已从队列清除。','清除本次任务',erase);
+  if(status.status==='failed'){
+   await vault.clearFront(t).catch(()=>{});
+   if(ticket!==seq)return;
+   return home('生成未完成','这次处理已结束，输入照片已从队列清除。','清除本次任务',erase);
+  }
   const running=status.status==='running';
-  home(running?(status.count===6?'正在生成正面照和评分':'正在生成六个角度'):'已进入队列',localTest?'可以关掉网页，请保留终端窗口。\n稍后用同一浏览器打开查看。':'可以关掉页面了。\n稍后用同一浏览器或 App 打开查看。','查看进度',update,running?status.count+'  /  6':'');
+  home(running?(status.count===6?'正在整理正面照和评分':'正在设计你的造型'):'已进入队列',localTest?'可以关掉网页，请保留终端窗口。\n稍后用同一浏览器打开查看。':'可以关掉页面了。\n稍后用同一浏览器或 App 打开查看。','查看进度',update);
   poll(running?6000:15000);
  }catch(e){
   if(ticket!==seq)return;
@@ -431,7 +484,11 @@ async function update(){
    await vault.drop(t).catch(()=>{});task=pending=null;
    return home('任务已结束','任务已到期、已删除或未完成提交。',invite?'重新选择照片':'返回首页',invite?start:publicHome);
   }
-  if(['results','wish','scores'].includes(mode)&&results.every(Boolean)&&Date.parse(deadline)>Date.now()){poll(15000);return}
+  if(mode==='pair'&&ideal){
+   if(Date.parse(deadline)>Date.now()){poll(15000);return}
+   await vault.clearFront(t).catch(()=>{});
+   if(ticket!==seq)return;
+  }
   clear(results);
   home('暂时无法取回','已保留本机凭证，请稍后再试。','重试',update);
   poll(20000);
@@ -448,7 +505,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('pagehide',()=>{
  ++seq;clearTimeout(timer);
- if(['results','wish','scores'].includes(mode)){clear(results);home('正在打开','正在确认这组照片。')}
+ if(mode==='pair'){clear(results);home('正在打开','正在确认这组照片。')}
  if(mode==='review'&&!busy){clear(photos);start()}
 });
 (async()=>{
@@ -463,7 +520,7 @@ window.addEventListener('pagehide',()=>{
  try{
   task=await vault.open();
   if(task)await update();
-  else if(fromLink&&remembered)location.replace('../?v=22#first');
+  else if(fromLink&&remembered)location.replace('../?v=23#first');
   else start();
  }catch{home('需要本机存储','请用普通浏览窗口打开原邀请链接，允许保存取图凭证。','重试',()=>location.reload())}
 })();
