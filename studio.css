@@ -1,9 +1,8 @@
-@font-face{font-family:Cormorant;src:url(assets/roman.woff2) format('woff2');font-weight:500;font-display:swap}
-@font-face{font-family:Silk;src:url(assets/song.woff2) format('woff2');font-weight:400;font-display:swap}
-:root{color-scheme:dark;--cream:#fff4db;--warm:#f7dbac;--muted:#c6ced1;--night:#050e17;--serif:Silk,"Songti SC","STSong","Noto Serif CJK SC",serif;--latin:Cormorant,"Baskerville","Times New Roman",serif;--ease:cubic-bezier(.2,.7,.15,1);--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);--h:100vh;--unit:1vh}
+@font-face{font-family:Song;src:url(daily/song.woff2?v=27) format('woff2');font-weight:400 650;font-display:swap}
+:root{color-scheme:dark;--cream:#fff4db;--warm:#f7dbac;--muted:#c6ced1;--night:#050e17;--serif:Song,"Songti SC",STSong,SimSun,serif;--latin:var(--serif);--ease:cubic-bezier(.2,.7,.15,1);--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);--h:100vh;--unit:1vh}
 @supports(height:100dvh){:root{--h:100dvh;--unit:1dvh}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--night);color:var(--cream);min-height:100%;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+html,body{margin:0;background:var(--night);color:var(--cream);min-height:100%;font-family:var(--serif)}
 body{font-size:15px;isolation:isolate;overscroll-behavior:none;-webkit-text-size-adjust:100%}
 h1,h2,p{margin:0}
 button,a{font:inherit;color:inherit;text-decoration:none;touch-action:manipulation}
@@ -85,7 +84,7 @@ body.pulling .nav>*{pointer-events:none}
 #pickBack{position:absolute;top:max(calc(var(--safe-t) + 4px),calc(4.81 * var(--unit)));left:max(11px,env(safe-area-inset-left));width:46px;height:46px;display:grid;place-items:center}
 #pickBack svg{width:21px;height:21px;stroke-width:1.5}
 #pickTitle,#pickPhotos{position:absolute;inset-inline:0;margin:auto}
-#pickTitle{bottom:max(calc(23.94 * var(--unit)),calc(118px + var(--safe-b)));font:400 clamp(21px,min(6.49vw,3.16vh),30px)/1.46 "Songti SC",STSong,"Noto Serif CJK SC",serif;letter-spacing:.08em;text-indent:.08em}
+#pickTitle{bottom:max(calc(23.94 * var(--unit)),calc(118px + var(--safe-b)));font:400 clamp(21px,min(6.49vw,3.16vh),30px)/1.46 var(--serif);letter-spacing:.08em;text-indent:.08em}
 #pickPhotos{bottom:max(calc(12.44 * var(--unit)),calc(20px + var(--safe-b)));width:min(80%,360px);letter-spacing:.115em;text-indent:.115em;box-shadow:none}
 @media(max-height:540px) and (orientation:landscape){
  #pickTitle,#pickPhotos{left:56%;right:3%;width:41%}
@@ -172,6 +171,7 @@ dialog h2{font-size:23px;margin:9px 0 18px;letter-spacing:.095em}
 dialog p{font-size:14px;line-height:1.92;letter-spacing:.025em;text-align:left;white-space:pre-line;color:#d5dedf;overflow-wrap:anywhere}
 dialog .primary{margin-top:25px;font-size:15px;min-height:50px}
 dialog .text{margin-top:7px}
+input,textarea,select{font-family:inherit}
 dialog input{margin:20px auto 0;width:100%;height:59px;letter-spacing:.26em;font-size:21px;font-variant-numeric:tabular-nums;background:#0515209c;border-radius:12px;border:1px solid #d8c7b172;text-align:center;color:var(--cream);outline-offset:2px}
 #notice{position:fixed;max-width:90%;width:max-content;left:50%;bottom:max(8%,calc(24px + var(--safe-b)));transform:translateX(-50%);padding:13px 18px;background:#162a38fa;color:#fff3dd;border:1px solid #fbdfb64d;backdrop-filter:blur(15px);box-shadow:0 2px 22px #09131d88;z-index:12;border-radius:18px;line-height:1.52;font-size:14px;text-align:center;white-space:pre-line;pointer-events:none;animation:fade .28s both}
 @media(max-height:710px){
@@ -234,7 +234,7 @@ dialog input{margin:20px auto 0;width:100%;height:59px;letter-spacing:.26em;font
 #action.flip{flex-direction:row-reverse}
 /* Wide-screen ambient light is sampled from the same playing frame. */
 #bounce{display:none}
-#count{font:400 11.5px/1.56 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;letter-spacing:.17em;font-variant-numeric:tabular-nums}
+#count{font:400 11.5px/1.56 var(--serif);letter-spacing:.17em;font-variant-numeric:tabular-nums}
 @media(min-aspect-ratio:59/100){
  .cinema{width:calc(.516 * var(--h));mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
  #bounce{pointer-events:none;position:absolute;display:block;inset:-1%;width:102%;height:102%;opacity:0;transform:scale(1.12);filter:blur(clamp(16px,3vw,72px)) brightness(.52) saturate(.94);transition:opacity .74s ease}

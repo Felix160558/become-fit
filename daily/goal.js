@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 const db=window.Daybook,plans=window.DailyPlanner;
-const key='aydew:goal:v1';
+const key='aydew:goal:v1', dailyKey='aydew.daily.v27';
 const ids=['food','move','skin','hair'];
 const limit=[3,3,1,1];
 const score=n=>Number.isFinite(n)&&n>=0&&n<=10;
@@ -14,46 +14,75 @@ function counts(day){
   return Math.min(limit[i],n+Number(!!row?.done));
  });
 }
-function load(){
+// Six units per day represent both halves and thirds exactly. Keep v1 base
+// in its original tick counts so existing goals require no migration.
+const dailyUnits=6, cap=7*dailyUnits;
+const validBase=(a,max)=>Array.isArray(a)&&a.length===4&&
+ a.every((n,i)=>Number.isInteger(n)&&n>=0&&n<=max[i]);
+function current(){
+ return JSON.parse(window.localStorage.getItem(dailyKey));
+}
+function ticks(state,iso){
+ const d=state?.d?.[iso], done=d?.done;
+ const meals=(d?.mealCount??state?.p?.mealCount)===2?2:3;
+ const food=Number(done?.first===true)+Number(done?.second===true)+
+  Number(meals===3&&done?.third===true);
+ return [food*dailyUnits/meals,done?.exercise===true?6:0,
+  d?.skin?.status==='done'?6:0,d?.hair?.status==='done'?6:0];
+}
+function load(raw){
  try{
-  const g=JSON.parse(window.localStorage.getItem(key));
+  const g=JSON.parse(raw);
   if(g&&score(g.start)&&score(g.target)&&db.shift(g.date,0)===g.date&&
-     Array.isArray(g.base)&&g.base.length===4&&g.base.every((n,i)=>Number.isInteger(n)&&n>=0&&n<=limit[i]))return g;
+     validBase(g.base,limit)&&(!('base27' in g)||validBase(g.base27,[6,6,6,6])))return g;
  }catch{}
  return null;
 }
-function read(){
- const g=load();
+function goal(){
+ try{return load(window.localStorage.getItem(key))}catch{return null}
+}
+function read(state){
+ const g=goal();
  if(!g)return null;
+ if(state===undefined){
+  try{state=current()}catch{/* Legacy progress remains readable. */}
+ }
  const {start,target}=g,today=db.today();
  const units=[0,0,0,0];
- // Seven days' worth per category. Missing a day doesn't erase prior work.
+ // Merge each category before subtracting day-one credit. Switching
+ // interfaces must never count the same work twice.
  for(let iso=g.date;iso<=today;iso=db.shift(iso,1)){
+  const earned=ticks(state,iso);
   try{
    counts(db.get(iso)).forEach((n,i)=>{
-    const earned=Math.max(0,n-(iso===g.date?g.base[i]:0));
-    units[i]=Math.min(21,units[i]+earned*3/limit[i]);
+    earned[i]=Math.max(earned[i],n*dailyUnits/limit[i]);
    });
-  }catch{/* Never edit unreadable dates or grant credit for them. */}
-  if(iso===today||units.every(n=>n===21))break;
+  }catch{/* Skip only the unreadable legacy day. */}
+  earned.forEach((n,i)=>{
+   const before=iso===g.date?Math.max(g.base[i]*dailyUnits/limit[i],g.base27?.[i]??0):0;
+   units[i]=Math.min(cap,units[i]+Math.max(0,n-before));
+  });
+  if(iso===today||units.every(n=>n===cap))break;
  }
- const progress=units.reduce((a,b)=>a+b,0)/84;
+ const progress=units.reduce((a,b)=>a+b,0)/(cap*ids.length);
  const value=target<=start?start:progress===1?target:start+(target-start)*progress;
  return {start,target,progress,value};
 }
 function set(start,target){
  if(!score(start)||!score(target))return null;
  try{
-  const date=db.today(),base=counts(db.get(date));
-  window.localStorage.setItem(key,JSON.stringify({start,target,date,base}));
-  return read();
+  const raw=window.localStorage.getItem(key);
+  if(raw!==null&&!load(raw))return null;
+  const date=db.today(),base=counts(db.get(date)),state=current(),base27=ticks(state,date);
+  window.localStorage.setItem(key,JSON.stringify({start,target,date,base,base27}));
+  return read(state);
  }catch{return null}
 }
 function clear(){
  try{window.localStorage.removeItem(key);return true}catch{return false}
 }
 window.AydewGoal=Object.freeze({set,clear,read,includes:iso=>{
- const g=load();
+ const g=goal();
  return !!g&&iso>=g.date&&iso<=db.today();
 },key});
 })();

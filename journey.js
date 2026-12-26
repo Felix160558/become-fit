@@ -23,7 +23,7 @@ function hasPortrait(){
  try{return guest&&localStorage.getItem('aydew-beta-v1')==='active'}catch{return false}
 }
 if(hasPortrait()&&!location.hash&&navigator.onLine){
- location.replace('./beta/?v=26');return;
+ location.replace('./beta/?v=27');return;
 }
 function refreshPortrait(){
  if(!guest)return;
@@ -31,7 +31,7 @@ function refreshPortrait(){
  try{goal=!!localStorage.getItem('aydew:goal:v1')}catch{}
  const active=hasPortrait();
  write('shootCopy',active?'重新上传照片':'拍下现在的我');
- $('shoot').href=active?'beta/?v=26#replace':'beta/?v=26#capture';
+ $('shoot').href=active?'beta/?v=27#replace':'beta/?v=27#capture';
  visible('loginHint',!active);
  visible('returnPortrait',active);
  write('sample','先看示例');
@@ -62,7 +62,7 @@ if(!guest){
 if(privateSite){
  for(const id of ['daily','resultDaily']){
   const link=$(id);
-  link.href='https://felix160558.github.io/become-fit/daily/?v=22';
+  link.href='https://felix160558.github.io/become-fit/daily/?v=27';
   link.target='_blank';link.rel='noopener noreferrer';
  }
 }
@@ -180,7 +180,7 @@ const fallback=mobile?compact:lite;
 const preferred=(dataSaver||(mobile&&slowStart()))?fallback:mobile?phone:full;
 const publicSite=!privateSite&&location.pathname==='/become-fit/'&&
  (location.hostname==='felix160558.github.io'||sameDevice);
-const filmCache='become-fit:/become-fit/:26';
+const filmCache='become-fit:/become-fit/:27';
 const sizes=new Map([[phone,5502355],[compact,1614323]]);
 let worker,storage,cacheReady,queuedExtras=false;
 if(publicSite){
@@ -236,8 +236,8 @@ function prepareLogin(){
  const last=$('last');
  if(last.src)return;
  last.src=last.dataset.src;
- document.fonts?.load('400 28px Silk').catch(()=>{});
- document.fonts?.load('500 16px Cormorant').catch(()=>{});
+ document.fonts?.load('400 28px Song').catch(()=>{});
+ document.fonts?.load('500 16px Song').catch(()=>{});
 }
 function stopIntro(){
  $('screening').classList.remove('bloom');
@@ -773,9 +773,9 @@ async function makePrint(){
   if(logo.complete&&logo.naturalWidth){
    ctx.drawImage(logo,edge,cy-mark*.10,mark,mark*84/426);
   }else{
-   ctx.font='bold 24px sans-serif';ctx.fillStyle='#ffcd68';ctx.fillText('AYDEW',edge,cy+8,mark);
+   ctx.font='600 24px Song,"Songti SC",STSong,SimSun,serif';ctx.fillStyle='#ffcd68';ctx.fillText('AYDEW',edge,cy+8,mark);
   }
-  ctx.fillStyle='#e6c99d';ctx.font='31px Georgia,serif';ctx.textAlign='right';
+  ctx.fillStyle='#e6c99d';ctx.font='31px Song,"Songti SC",STSong,SimSun,serif';ctx.textAlign='right';
   ctx.fillText(printDay,canvas.width-edge,cy+10,w*.5);
   const file=await new Promise((ok,fail)=>canvas.toBlob(blob=>blob?ok(blob):fail(Error()),'image/jpeg',.95));
   if(seq!==state.instance)return;

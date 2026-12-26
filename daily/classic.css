@@ -1,0 +1,5 @@
+@font-face{font-family:"AYDEW Song";src:url("song.woff2?v=27") format("woff2");font-weight:400 650;font-display:swap}
+:root{--sans:"AYDEW Song","Songti SC",STSong,SimSun,"Noto Serif CJK SC",serif;--figures:var(--sans)}
+*,*::before,*::after,input::placeholder,textarea::placeholder{font-family:var(--sans)!important}
+.brand{font-size:14px;letter-spacing:.06em}.brand svg{width:16px;height:16px}
+.footlinks a{display:inline-flex;align-items:center;color:var(--gold);text-decoration:none}

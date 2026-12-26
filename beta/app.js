@@ -7,7 +7,7 @@ const wantsNew=args.has('replace');
 const fromLink=/^[a-f0-9]{64}$/.test(args.get('join')||'');
 let remembered=false,ideal=null,evaluation=null;
 let invite=args.get('join')||'';
-if(location.hash)history.replaceState(null,'',location.pathname+'?v=26');
+if(location.hash)history.replaceState(null,'',location.pathname+'?v=27');
 if(!/^[a-f0-9]{64}$/.test(invite))invite='';
 try{
  if(invite){sessionStorage.setItem('aydew-entry',invite);remembered=sessionStorage.getItem('aydew-entry')===invite}
@@ -67,7 +67,7 @@ function home(title,sub,cta,go,total=''){
  $('progress').hidden=!total;text('progress',total);
  button('info',task?.previous?'':task?'管理照片':'照片说明',privacy);
 }
-const publicHome=()=>location.replace('../?v=26#start');
+const publicHome=()=>location.replace('../?v=27#start');
 function start(){
  index=0;render();
 }
@@ -83,7 +83,7 @@ function invitation(){
  ask('内测邀请','已选照片还在手机上。请粘贴朋友发来的邀请链接。','使用邀请',null);
  input.hidden=false;input.focus();
  $('confirm').onclick=()=>{
-  const code=input.value.trim().match(/^(?:https:\/\/felix160558\.github\.io\/become-fit\/beta\/(?:\?v=(?:21|22|23|25|26))?#join=)?([a-f0-9]{64})$/i);
+  const code=input.value.trim().match(/^(?:https:\/\/felix160558\.github\.io\/become-fit\/beta\/(?:\?v=(?:21|22|23|25|26|27))?#join=)?([a-f0-9]{64})$/i);
   if(!code){text('sheetInfo','请粘贴完整的内测链接，再试一次。');return}
   invite=code[1].toLowerCase();input.value='';sheet.close();
   try{sessionStorage.setItem('aydew-entry',invite)}catch{}
@@ -294,7 +294,7 @@ function plan(){
   if(scored()&&!sameGoal()&&!window.AydewGoal?.set(evaluation.current,evaluation.ideal)){
    say('未能保存目标，请检查本机存储设置。');return;
   }
-  location.assign('../daily/?v=22');
+  location.assign('../daily/?v=27');
  };
  if(scored()&&window.AydewGoal?.read()&&!sameGoal())
   ask('更新计划目标？','按本次实拍和方案重新计算七日进度，以前的打卡记录会保留。','更新目标',apply);
@@ -727,7 +727,7 @@ window.addEventListener('pagehide',()=>{
   task=await vault.open();
   if(task?.confirmed&&wantsNew)retake();
   else if(task)await update();
-  else if(fromLink&&remembered)location.replace('../?v=26#first');
+  else if(fromLink&&remembered)location.replace('../?v=27#first');
   else start();
  }catch{home('需要本机存储','请用普通浏览窗口打开原邀请链接，允许保存取图凭证。','重试',()=>location.reload())}
 })();
