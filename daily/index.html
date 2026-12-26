@@ -15,9 +15,13 @@
 <link rel="icon" href="../assets/signet.svg">
 <link rel="apple-touch-icon" href="../assets/icon.png">
 <link rel="preload" as="image" href="../assets/horizon.webp">
-<link rel="stylesheet" href="day.css">
-<script defer src="store.js"></script>
-<script defer src="day.js"></script>
+<link rel="stylesheet" href="day.css?v=13">
+<link rel="stylesheet" href="plan.css?v=13">
+<script defer src="store.js?v=13"></script>
+<script defer src="plan.js?v=13"></script>
+<script defer src="summit.js?v=13"></script>
+<script defer src="glow.js?v=13"></script>
+<script defer src="day.js?v=13"></script>
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -32,6 +36,8 @@
  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
  <symbol id="tick" viewBox="0 0 24 24"><path d="m5.5 12 4.4 4.4L19 7.5"/></symbol>
+ <symbol id="again" viewBox="0 0 24 24"><path d="M20 10a8.2 8.2 0 0 0-14-4L3.8 8.3m0-5.4v5.4h5.4M4 14a8.2 8.2 0 0 0 14 4l2.2-2.3m0 5.4v-5.4h-5.4"/></symbol>
+ <symbol id="learn" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3.5v.2"/></symbol>
  <symbol id="bag" viewBox="0 0 24 24"><path d="M5 7.7h14l1.2 12.8H3.8L5 7.7ZM8.5 10V6.6a3.5 3.5 0 0 1 7 0V10"/></symbol>
  <symbol id="week" viewBox="0 0 24 24"><path d="M7.5 3v4m9-4v4M4 10h16"/><rect x="3.5" y="5" width="17" height="16" rx="2.8"/><path d="M8 14h.2m3.7 0h.2m3.7 0h.2M8 17.5h.2m3.7 0h.2"/></symbol>
 </svg>
@@ -60,6 +66,18 @@
   </header>
   <div class="product"><img id="art" alt=""></div>
   <h1 id="category" tabindex="-1"></h1>
+  <section id="guide" aria-labelledby="category" hidden>
+   <div id="guideMeta"></div>
+   <div id="planList"></div>
+   <div id="planFoot">
+    <p id="planHint"></p>
+    <div class="guide-actions">
+     <button id="swap" type="button" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#again"/></svg><span id="swapText"></span></button>
+     <button id="why" type="button" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#learn"/></svg><span id="whyText"></span></button>
+    </div>
+   </div>
+   <p id="planStatus" role="status" class="visually-hidden"></p>
+  </section>
   <form id="editor" autocomplete="off">
    <fieldset id="context"></fieldset>
    <div class="primary-field">
@@ -99,5 +117,17 @@
  <div id="sheetBody"></div>
 </dialog>
 <div id="toast" role="status" hidden></div>
+<canvas id="stardust" aria-hidden="true" hidden></canvas>
+<button id="finale" type="button" hidden aria-label="轻触返回清单">
+ <span class="light-scene" aria-hidden="true"></span>
+ <span class="light-flare" aria-hidden="true"></span>
+ <canvas id="glow" aria-hidden="true"></canvas>
+ <span class="reward">
+  <span id="awardTitle"></span>
+  <span id="awardScore"></span>
+  <span id="awardUnits"></span>
+ </span>
+ <span id="rewardEnd">轻触返回</span>
+</button>
 </body>
 </html>

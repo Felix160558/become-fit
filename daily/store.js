@@ -7,7 +7,7 @@
   'use strict';
   const prefix = 'become-fit:daybook:v1:';
   const ids = ['food', 'skin', 'hair', 'move'];
-  const memory = new Map(), pending = new Set();
+  const memory = new Map(), pending = new Map(), unread = new Set();
   let storage, available = true;
   try { storage = window.localStorage; available = !!storage; }
   catch { available = false; }
@@ -68,8 +68,8 @@
   function get(iso) {
     if (!validDate(iso)) fail('INVALID_DATE');
     if (storage && !pending.has(iso)) {
-      try { memory.set(iso, storage.getItem(prefix + iso)); }
-      catch { available = false; pending.add(iso); }
+      try { memory.set(iso, storage.getItem(prefix + iso)); unread.delete(iso); }
+      catch { unread.add(iso); }
     }
     const raw = memory.get(iso);
     if (raw == null) return {};
@@ -78,16 +78,24 @@
   }
   function save(iso, day) {
     const raw = Object.keys(day).length ? JSON.stringify(day) : null;
-    if (storage && !pending.has(iso)) {
+    if (storage) {
       try {
+        // A transient quota error may clear. Retry only if the durable
+        // version hasn't changed in another tab during the interruption.
+        if (pending.has(iso) || unread.has(iso)) {
+          const saved = pending.has(iso) ? pending.get(iso) : memory.get(iso) ?? null;
+          if (storage.getItem(prefix + iso) !== saved) fail('CONFLICT');
+        }
         if (raw === null) storage.removeItem(prefix + iso);
         else storage.setItem(prefix + iso, raw);
-      } catch {
+        pending.delete(iso);
+        unread.delete(iso);
+      } catch (err) {
+        if (err?.code === 'CONFLICT') throw err;
         // Preserve the last durable copy. Other dates remain readable.
-        available = false;
-        pending.add(iso);
+        if (!pending.has(iso)) pending.set(iso, memory.get(iso) ?? null);
       }
-    }
+    } else pending.set(iso, null);
     memory.set(iso, raw);
     return day;
   }
@@ -113,5 +121,15 @@
     window.addEventListener('storage', listener);
     return () => window.removeEventListener('storage', listener);
   }
-  window.Daybook = Object.freeze({today, shift, get, put, clear, persistent: () => available, onChange});
+  function resetPending(iso) {
+    if (!validDate(iso) || !storage || !pending.has(iso)) return;
+    try {
+      const raw=storage.getItem(prefix+iso);
+      if (raw!==null) dayOf(JSON.parse(raw));
+      memory.set(iso,raw);pending.delete(iso);unread.delete(iso);
+    } catch { /* Keep the current session's copy until recovery is possible. */ }
+  }
+  window.Daybook = Object.freeze({today, shift, get, put, clear,
+    persistent: () => available && !pending.size && !unread.size,
+    pending: iso=>pending.has(iso), resetPending, onChange});
 })(typeof window === 'undefined' ? globalThis : window);

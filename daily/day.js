@@ -3,6 +3,10 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const db = window.Daybook;
+const plans=window.DailyPlanner,glow=window.CheckGlow;
+let guidePlan=null;
+const groupDone=(data,id)=>plans.count(plans.parse(id,data[id]));
+const guideCount=data=>groupDone(data,'food')+groupDone(data,'move');
 const kinds = {
  food:{
   name:'饮食', context:'餐次', choices:['早餐','午餐','晚餐','加餐'],
@@ -55,6 +59,7 @@ function message(text){
  toastTimer=setTimeout(()=>{$('toast').hidden=true},2200);
 }
 function showSheet(title,content){
+ glow.dismiss();
  clearTimeout(toastTimer);$('toast').hidden=true;
  $('sheetTitle').textContent=title;body.replaceChildren(...content);
  if(!dialog.open)dialog.showModal();
@@ -73,7 +78,8 @@ function confirmChange(title,detail,yes,fn,no='取消'){
 function handleError(error){
  if(error.code==='CONFLICT'){
   confirmChange('记录有变化','另一个页面改过这条记录。重新载入会放弃本页还没保存的修改。','重新载入',()=>{
-   if(active)edit(active);else home();
+   db.resetPending(date);
+   if(active)edit(active,false,!guidePlan);else home();
   },'继续查看');
  }else if(error.code==='ACTIONS_FULL'||error.code==='BUYS_FULL'){
   closeSheet();
@@ -135,11 +141,12 @@ function check(id,field,label){
 }
 function renderHome(){
  const c=counts(day);
+ const amt=guideCount(day);
  $('daytitle').textContent=dayTitle();
  $('date').textContent=labelDate(date);
  $('datepick').setAttribute('aria-label',date+'，切换日期');
- $('progress').textContent=locked?'无法读取这天的记录，已保留原数据':c.tasks?
-  '已完成 '+c.done+' / '+c.tasks: Object.keys(day).length?'已记录 '+Object.keys(day).length+' 项':'选一项开始，每天最多三件事';
+ $('progress').textContent=locked?'无法读取这天的记录，已保留原数据':
+  [amt?'行动值 +'+plans.value(amt):'',c.tasks?'自定计划 '+c.done+' / '+c.tasks:''].filter(Boolean).join('　·　')||'三餐和运动已排好，做完打勾';
  $('chapters').replaceChildren();
  ids.forEach(id=>{
   const r=day[id],name=kinds[id].name,el=node('div','chapter'+(r?.done?' done':''));
@@ -149,7 +156,13 @@ function renderHome(){
   img.src='art/'+id+'.webp';img.alt='';img.decoding='async';visual.append(img);
   const copy=node('span','chapter-copy');
   copy.append(node('span','chapter-name',name));
-  if(r)copy.append(node('span','chapter-summary',statusText(r)));
+  if(plans.known(id)){
+   const n=groupDone(day,id);
+   const detail=id==='food'?'三餐':'居家训练';
+   const line=n===3?detail+'已完成':n?detail+'  '+n+' / 3':id==='food'?'查看三餐份量':'查看居家安排';
+   el.classList.toggle('full',n===3);
+   copy.append(node('span','chapter-summary',r?.action&&!n?statusText(r):line));
+  }else if(r)copy.append(node('span','chapter-summary',statusText(r)));
   else if(c.tasks>=3)copy.append(node('span','chapter-summary',c.buys>=3?'可记感受':'可记感受或采购'));
   open.append(visual,copy);open.disabled=locked;
   el.append(open);
@@ -162,7 +175,9 @@ function renderHome(){
  storageState();
 }
 function home(focus=false){
+ glow.cancel();guidePlan=null;
  if(active&&history.state?.dailyForm===active)history.back();
+ else if(!location.hash)history.replaceState(navigation(),'',location.pathname+location.search);
  closeSheet();active='';initial=null;
  $('entry').hidden=true;$('home').hidden=false;
  load();renderHome();
@@ -219,17 +234,18 @@ function resize(input){
 function read(){
  const action=$('action').value.trim(),buy=$('buy').value.trim();
  const fields={context,feeling,note:$('note').value.trim(),protein:$('protein')?.value.trim()||''};
+ if(initial?.fields?.[plans.planKey])fields[plans.planKey]=initial.fields[plans.planKey];
  for(const key of Object.keys(fields))if(!fields[key])delete fields[key];
  return {action,buy,fields,done:!!initial?.done&&action===initial.action&&context===(initial.fields.context||''),
   bought:!!initial?.bought&&buy===initial.buy};
 }
 function changed(){
- if(!active)return false;
+ if(!active||guidePlan)return false;
  const cur=read(),prev=initial||{action:'',buy:'',fields:{}};
  return cur.action!==prev.action||cur.buy!==prev.buy||['context','feeling','note','protein'].some(k=>cur.fields[k]!==prev.fields[k]);
 }
 function updateForm(){
- if(!active)return;
+ if(!active||guidePlan)return;
  const cur=read(),hasNote=!!(cur.fields.feeling||cur.fields.note||cur.fields.protein);
  $('example').hidden=!!cur.action||$('action').disabled;
  $('action').placeholder=$('action').disabled?'已排满，可单独记一笔':'例如，'+example();
@@ -241,12 +257,22 @@ function updateForm(){
  $('save').disabled=!(cur.action||cur.buy||hasNote);
  resize($('action'));resize($('note'));
 }
-function edit(id,fromHistory=false){
+function navigation(id='',manual=false){
+ return {dailyForm:id,localDay:date,follow:date===today,manual};
+}
+function restoreDay(){
+ const state=history.state;
+ if(!state?.localDay)return;
+ const iso=state.follow?today:state.localDay;
+ if(typeof iso!=='string'||iso<'1900-01-01'||iso>'2099-12-31')return;
+ try{if(db.shift(iso,0)===iso)date=iso}catch{}
+}
+function edit(id,fromHistory=false,manual=false){
+ glow.cancel();
  closeSheet();load();
- if(locked)return message('这天的记录无法读取，已保留原数据。');
- if(!active&&!fromHistory)history.pushState({dailyForm:id},'','#'+id);
- // A same-document deep link may create a hash entry with no state.
- if(fromHistory&&history.state?.dailyForm!==id)history.replaceState({dailyForm:id},'','#'+id);
+ if(locked){home(true);return message('这天的记录无法读取，已保留原数据。')}
+ if(!active&&!fromHistory)history.pushState(navigation(id,manual),'','#'+id);
+ else history.replaceState(navigation(id,manual),'','#'+id);
  suggested='';
  active=id;initial=day[id]||null;
  const kind=kinds[id],c=counts(day);
@@ -256,6 +282,15 @@ function edit(id,fromHistory=false){
  $('category').textContent=kind.name;
  $('entryDate').textContent=labelDate(date);
  $('art').src='art/'+id+'.webp';
+ const guided=plans.known(id)&&!manual;
+ $('entry').classList.toggle('guided',guided);
+ $('editor').hidden=guided;$('guide').hidden=!guided;
+ guidePlan=null;
+ if(guided){
+  startPlan();
+  window.scrollTo(0,0);$('category').focus({preventScroll:true});
+  return;
+ }
  $('context').replaceChildren();
  context=initial?.fields.context||'';feeling=initial?.fields.feeling||'';
  options($('context'),kind.context,kind.choices,context,v=>{
@@ -273,7 +308,7 @@ function edit(id,fromHistory=false){
  showText('buyLimit',buyFull?'购物清单已有三项。':'');
  $('record').open=full||!!(initial?.fields.note||initial?.fields.feeling||initial?.fields.protein);
  $('purchases').open=!!initial?.buy&&!initial.action;
- $('remove').hidden=!initial;
+ $('remove').hidden=!initial||!hasCustomData(initial);
  showText('editStatus','');
  updateForm();
  window.scrollTo(0,0);$('category').focus({preventScroll:true});
@@ -298,25 +333,30 @@ function back(){
 }
 on('back',back);
 window.addEventListener('popstate',()=>{
- const target=location.hash.slice(1);
+ const target=plans.accept(location.hash.slice(1));
+ if(active&&!$('finale').hidden){
+  history.pushState(navigation(active), '', '#'+active);glow.cancel();return;
+ }
  if(active&&dialog.open){
-  history.pushState({dailyForm:active},'','#'+active);closeSheet();return;
+  history.pushState(navigation(active,!guidePlan),'','#'+active);closeSheet();return;
  }
  if(active&&changed()){
-  history.pushState({dailyForm:active},'','#'+active);back();return;
+  history.pushState(navigation(active,true),'','#'+active);back();return;
  }
- if(ids.includes(target))edit(target,true);
+ restoreDay();
+ if(ids.includes(target))edit(target,true,history.state?.manual===true);
  else if(active)home(true);
+ else{load();renderHome()}
 });
 for(const id of ['purchases','record'])$(id).addEventListener('toggle',()=>{
- if(!active||!$(id).open)return;
+ if(!active||guidePlan||!$(id).open)return;
  resize($('note'));
  const rect=$(id).getBoundingClientRect();
  if(rect.bottom>innerHeight)$(id).scrollIntoView({block:'nearest'});
 });
 $('editor').addEventListener('submit',event=>{
  event.preventDefault();
- if(!active||$('save').disabled)return;
+ if(!active||guidePlan||$('save').disabled)return;
  const record=read(),g=record.fields.protein;
  if(g&&!/^\d{1,4}([.]\d{1,2})?$/.test(g)){
   $('record').open=true;$('protein').focus();
@@ -331,14 +371,164 @@ $('editor').addEventListener('submit',event=>{
 });
 on('remove',()=>{
  if(!initial)return;
- confirmChange('删除这条记录？',labelDate(date)+'的'+kinds[active].name+'计划、感受和采购会一起删除。','删除',()=>{
-  try{db.put(date,active,null,initial);home(true);message('已删除')}catch(err){handleError(err)}
+ const keep=initial.fields[plans.planKey];
+ confirmChange('删除这条记录？',labelDate(date)+'的'+kinds[active].name+'自定计划、感受和采购会一起删除。'+(keep?'推荐清单和打卡会保留。':''),'删除',()=>{
+  try{db.put(date,active,keep?{fields:{[plans.planKey]:keep}}:null,initial);home(true);message('已删除')}catch(err){handleError(err)}
  });
 });
 
 
+function hasCustomData(record){
+ return !!(record&&(record.action||record.buy||Object.keys(record.fields).some(k=>k!==plans.planKey)));
+}
+function startPlan(){
+ const broken=initial?.fields[plans.planKey]&&!plans.parse(active,initial);
+ if(broken){
+  home(true);message('清单暂时无法读取，原记录已保留。');return;
+ }
+ guidePlan=plans.build(date,active,initial);
+ $('planStatus').textContent='';
+ $('category').textContent=active==='food'?(date===today?'今日三餐':'三餐计划'):(date===today?'今日运动':'居家运动');
+ drawPlan();
+}
+function drawPlan(){
+ const food=active==='food';
+ $('planList').replaceChildren();
+ plans.rows(guidePlan).forEach((item,index)=>{
+  const row=button('',()=>toggleStep(index,row),'step');
+  row.dataset.step=String(index);row.disabled=date>today;
+  row.setAttribute('aria-pressed',String(guidePlan.checks[index]));
+  row.setAttribute('aria-label',item.title+'，'+item.lines.join('，'));
+  const copy=node('span','step-text'),title=node('span','step-title');
+  title.append(node('span','ink',item.title));
+  if(!food)title.append(node('span','ink step-amount',item.lines[0]));
+  copy.append(title);
+  for(const s of item.lines.slice(food?0:1))copy.append(node('span','ingredients ink',s));
+  const seal=node('span','seal');seal.append(svg('tick'));
+  row.append(copy,seal,node('span','gain','+0.05'));
+  $('planList').append(row);
+ });
+ drawProgress();
+}
+function drawProgress(){
+ const n=plans.count(guidePlan),food=active==='food',ended=n===3;
+ const activity={walk:'室内步行',strength:'居家力量',light:'轻松活动'};
+ const summary=food?'全天蛋白质约 '+plans.metrics(guidePlan)+' 克':activity[guidePlan.mode];
+ $('guideMeta').textContent=summary+'　·　'+(ended?'全部完成':'已完成 '+n+' / 3');
+ $('planHint').textContent=date>today?'预览计划，当天可打卡':n?
+  (date===today?'今日':dateName(date))+'行动值 +'+plans.value(guideCount(day))+'　·　再点可撤销':
+  food?'点一行打勾　·　米饭每碗约 250 克熟重':'点一行打勾　·　疼痛或不适时请停止';
+ $('whyText').textContent=food?'份量说明':'动作说明';
+ $('swapText').textContent=ended?'回看动效':food?'换一餐':'轻松一点';
+ $('swap').hidden=!ended&&!food&&plans.pack(plans.lighten(guidePlan))===plans.pack(guidePlan);
+ $('swap').setAttribute('aria-haspopup',ended?'false':'dialog');
+}
+function storePlan(next){
+ if(!guidePlan||next.kind!==active||locked)return false;
+ const fields={...initial?.fields};
+ const idle=!plans.count(next)&&!next.replaced;
+ const source=idle&&plans.build(date,active,null);
+ if(idle&&source.mode===next.mode&&next.ids.join(',')===source.ids.join(',')){
+  delete fields[plans.planKey];
+ }else fields[plans.planKey]=plans.pack(next);
+ try{
+  day=db.put(date,active,{...initial,fields},initial);
+  initial=day[active]||null;guidePlan=next;storageState();
+  return true;
+ }catch(err){handleError(err);return false}
+}
+function toggleStep(i,row){
+ if(!guidePlan||date>today||!$('finale').hidden)return;
+ if(db.today()!==today){checkDate();return}
+ const checked=!guidePlan.checks[i];
+ const pick={...guidePlan,checks:guidePlan.checks.slice()};
+ pick.checks[i]=checked;
+ if(!storePlan(pick))return;
+ row.setAttribute('aria-pressed',String(checked));
+ drawProgress();
+ const total=guideCount(day),n=plans.count(pick);
+ $('planStatus').textContent=plans.rows(pick)[i].title+(checked?'完成':'已撤销')+'，本组 '+n+' 项，行动值 '+plans.value(total);
+ if(n>=2)glow.prepare();
+ glow.mark(row,checked,n===3,active,total,date===today?'今日':dateName(date));
+}
+function explain(section,note){
+ const p=node('p','explain');
+ p.append(node('b','',section),document.createTextNode(note));return p;
+}
+function choice(title,notes,fn){
+ const el=button('',fn,'guideChoice'),copy=node('span','option-text');
+ copy.append(node('strong','',title));
+ for(const note of notes)copy.append(node('span','',note));
+ el.append(copy,svg('next'));return el;
+}
+function moreFood(i){
+ const selected=plans.rows(guidePlan)[i],items=[];
+ const pool=plans.alternatives(date,guidePlan,i);
+ items.push(node('p','quiet-note','只替换'+selected.title+'，其他餐和打卡不变。'));
+ let offset=0;
+ const show=()=>{
+  const options=pool.slice(offset,offset+3);
+  const list=options.map(r=>choice(r.lines[0],[r.lines[1]+'　·　约 '+r.protein+' 克蛋白质'],()=>{
+   if(!storePlan(plans.replace(guidePlan,i,r.id)))return;
+   closeSheet();drawPlan();message('已替换'+selected.title);
+  }));
+  const controls=node('div','mini-actions');
+  controls.append(button('重新选餐',swapPlan,'minor'));
+  if(pool.length>3)controls.append(button('再看几种',()=>{offset=offset+3>=pool.length?0:offset+3;show()},'minor'));
+  showSheet('换一份'+selected.title,[...items,...list,controls]);
+ };
+ show();
+}
+function swapPlan(){
+ if(!guidePlan)return;
+ const n=plans.count(guidePlan);
+ if(n===3){
+  glow.replay(active,guideCount(day),date===today?'今日':dateName(date));return;
+ }
+ if(active==='food'){
+  const rows=plans.rows(guidePlan).flatMap((m,i)=>guidePlan.checks[i]?[]:[choice(m.title,m.lines,()=>moreFood(i))]);
+  showSheet('想换哪一餐？',rows);
+ }else{
+  const easier=plans.lighten(guidePlan);
+  const items=plans.rows(easier).map((m,i)=>explain(m.title+(easier.checks[i]?' · 已完成':''),m.lines.join('，')));
+  items.push(button('换成这组',()=>{
+   if(!storePlan(easier))return;
+   closeSheet();drawPlan();message('已调轻，完成的动作已保留');
+  },'gold'));
+  showSheet('轻松一点',items);
+ }
+}
+function sourceLink(title,url){
+ const anchor=node('a','',title);
+ anchor.href=url;anchor.target='_blank';anchor.rel='noopener noreferrer';return anchor;
+}
+function showGuideInfo(){
+ if(!guidePlan)return;
+ const food=active==='food',settings=plans.profile(guidePlan.code),parts=[];
+ const reason=settings.push?'按居家力量训练、保留肌肉的方向搭配。':'';
+ const refs=node('p','quiet-note');
+ if(food){
+  parts.push(explain('饭和肉怎么看','1 碗饭按约 250 克熟饭估算。肉、鱼按熟的可食部分称，约一掌。蔬菜 2 拳约 200 克，燕麦按干重。'),
+   explain('为什么这样配',reason+'以每天约 '+settings.goal+' 克蛋白质为参考，分到三餐。份量是起点，饿了可以加主食或加餐。蛋白质为估算，包装食品看标签。'));
+  for(const m of plans.rows(guidePlan))parts.push(explain(m.title+' · 约 '+m.protein+' 克蛋白质',m.detail));
+  parts.push(node('p','quiet-note','有过敏或医嘱限食时请先核对食材，特殊饮食按医嘱。'));
+  refs.append(sourceLink('膳食搭配','https://dg.cnsoc.org/article/04/J4-AsD_DR3OLQMnHG0-jZA.html'),'　',sourceLink('食物蛋白质参考','https://www.healthlinkbc.ca/healthlinkbc-files/protein-and-your-health'));
+ }else{
+  for(const m of plans.rows(guidePlan))parts.push(explain(m.title+' · '+m.lines[0],m.detail));
+  parts.push(explain('今天按能力来',(settings.push?'保留俯卧撑，加入腿部和核心练习。':'')+'每周穿插力量和步行。中途累了就休息，结束后慢走放松。不适或疼痛立即停止，昨天漏掉的不用补。'));
+  refs.append(sourceLink('居家动作参考','https://www.nhs.uk/live-well/exercise/strength-exercises/'),'　',sourceLink('活动量参考','https://www.cdc.gov/physical-activity-basics/adding-adults/what-counts.html'));
+ }
+ parts.push(explain('行动值怎么算','每一餐或一个动作计 0.05 分，撤销会扣回。饮食与运动合计最多 0.30 分。分数只记录打卡，不能用来判断体脂或力量变化。'));
+ if(food)parts.push(node('p','quiet-note','餐单由 AI 预先编排，手机结合份量偏好和近 14 天的换餐选择，在本地搭配。没有实时读取健康数据。'));
+ parts.push(refs);
+ if(hasCustomData(initial))parts.push(button('查看原有记录',()=>edit(active,false,true),'minor'));
+ showSheet(food?'份量说明':'动作说明',parts);
+}
+on('swap',swapPlan);
+on('why',showGuideInfo);
+
 function openBuy(id){
- edit(id);
+ edit(id,false,true);
  if(active===id){
   $('purchases').open=true;
   if(!initial?.fields.note)$('record').open=false;
@@ -390,10 +580,11 @@ function week(start,asReview){
   let text='',quiet=false;
   try{
    const data=db.get(iso),c=counts(data),entries=Object.keys(data).length;
+   const num=guideCount(data);
    if(entries)recorded++;
-   tasks+=c.tasks;done+=c.done;
+   tasks+=c.tasks+(num?6:0);done+=c.done+num;
    quiet=entries===0;
-   text=c.tasks?'完成 '+c.done+' / '+c.tasks:entries?'有记录':iso>today?'未安排':'无记录';
+   text=num?'打卡 '+num+' / 6'+(c.tasks?' · 自定 '+c.done+'/'+c.tasks:''):c.tasks?'完成 '+c.done+' / '+c.tasks:entries?'有记录':iso>today?'未安排':'无记录';
   }catch{text='无法读取';b.disabled=true}
   b.append(l,node('span',quiet?'quiet':'',text),svg('next'));items.push(b);
  }
@@ -426,7 +617,7 @@ on('storageInfo',()=>{
   const target=date,prior=day;
   items.push(button('清除'+dateName(target)+'的记录',()=>{
    confirmChange('清除当日记录？',labelDate(target)+'的四项记录和购物清单都会删除。其他日期会保留。','确认清除',()=>{
-    try{db.clear(target,prior);home(true);message('已清除当日记录')}catch(err){handleError(err)}
+    try{db.clear(target,prior);home(true);message(db.pending(target)?'仅清除了本页记录':'已清除当日记录')}catch(err){handleError(err)}
    });
   },'remove'));
  }
@@ -434,6 +625,12 @@ on('storageInfo',()=>{
 });
 db.onChange(iso=>{
  if(iso!==date)return;
+ if(db.pending(iso)){message('本页有未存入浏览器的记录，暂未同步。');return}
+ if(guidePlan){
+  glow.cancel();closeSheet();load();
+  if(locked){home(true);return}
+  initial=day[active]||null;startPlan();message('这天的打卡已同步');return;
+ }
  if(active)return showText('editStatus','其他页面刚改过这天的记录，保存时会核对。');
  if(dialog.open)closeSheet();
  load();renderHome();
@@ -442,7 +639,11 @@ function checkDate(){
  const now=db.today();
  if(now!==today){
   const wasToday=date===today;today=now;
-  if(wasToday&&!active&&!dialog.open)date=today;
+  if(guidePlan){
+   glow.cancel();closeSheet();if(wasToday)date=today;
+   edit(active,true);
+   if(wasToday&&guidePlan)message('已切换到今天');
+  }else if(wasToday&&!active&&!dialog.open)date=today;
   if(!active){load();renderHome()}
   else updateForm();
  }
@@ -451,16 +652,27 @@ function checkDate(){
  midnightTimer=setTimeout(checkDate,+next-Date.now());
 }
 document.addEventListener('visibilitychange',()=>{
- if(!document.hidden){checkDate();if(!active&&!dialog.open){load();renderHome()}}
+ if(!document.hidden){
+  checkDate();
+  if(!active&&!dialog.open){load();renderHome()}
+  else if(guidePlan&&!dialog.open){
+   load();
+   if(locked)home(true);
+   else if(JSON.stringify(day[active]||null)!==JSON.stringify(initial)){
+    initial=day[active]||null;startPlan();
+   }
+  }
+ }
 });
-window.addEventListener('resize',()=>{if(active){resize($('action'));resize($('note'))}});
-// Deep links contain category names only. No dates, notes or tasks in URLs.
-const start=location.hash.slice(1);
+window.addEventListener('resize',()=>{if(active&&!guidePlan){resize($('action'));resize($('note'))}});
+// Strip the optional preset from the fragment immediately. No body measurements.
+const start=plans.accept(location.hash.slice(1));
+restoreDay();
 home();checkDate();
 if(ids.includes(start)){
- if(history.state?.dailyForm===start)edit(start,true);
+ if(history.state?.dailyForm===start)edit(start,true,history.state?.manual===true);
  else{
-  history.replaceState(null,'',location.pathname+location.search);
+  history.replaceState(navigation(),'',location.pathname+location.search);
   edit(start);
  }
 }

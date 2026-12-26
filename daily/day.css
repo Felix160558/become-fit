@@ -1,5 +1,5 @@
 @font-face{font-family:Roman;src:url(../assets/roman.woff2) format('woff2');font-weight:500;font-display:swap}
-@font-face{font-family:Lake;src:url(art/lake.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:Lake;src:url(art/lake.woff2?v=13) format('woff2');font-weight:400;font-display:swap}
 :root{
  --night:#030e1c;--paper:#fff4df;--type:#e8edf1;--pale:#aab9c9;--gold:#f4d6a7;
  --sep:#d1dded25;--serif:Lake,"Songti SC",STSong,"Noto Serif CJK SC",serif;
