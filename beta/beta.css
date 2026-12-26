@@ -149,3 +149,18 @@ body[data-view=pair] #sheet .primary{color:#fff9ed;background:#1c3548;box-shadow
 body[data-view=pair] #sheet .text{color:#785423}
 @media(max-height:660px){#wish .page{height:max(calc(552px + var(--top) + var(--bottom)),var(--h))}}
 @media(prefers-reduced-motion:reduce){#wish *,#wish *:after{transition:none!important;animation:none!important}}
+
+/* The shared mountain plate and home link stay in place while the photo is prepared. */
+body[data-view="processing"] #last{opacity:1}
+body[data-view="processing"] .nav{display:flex;padding-left:max(env(safe-area-inset-left,0px),clamp(19px,5.86vw,66px))}
+body[data-view="processing"] .nav .mark{animation:none}
+body[data-view="processing"] #login{display:none}
+body[data-view="processing"] .shade{background:linear-gradient(180deg,#03101a88,transparent 20%,transparent 44%,#06172955 56%,#051323bb 76%,#020b18e0)}
+#processing{display:flex;justify-content:center;align-items:flex-end;height:auto;padding:calc(var(--safe-t) + 72px) 0 max(calc(17 * var(--unit)),calc(var(--safe-b) + 28px))}
+.loading-meter{width:min(60vw,246px);color:#fff6e5;font:500 clamp(46px,min(16vw,calc(8 * var(--unit))),70px)/1 var(--latin);font-variant-numeric:lining-nums tabular-nums}
+.loading-unit{font-size:.45em;margin-left:.13em}
+#progressBar{margin:clamp(14px,2.6vh,24px) 0 clamp(16px,2.6vh,24px);height:1px;background:#ffe9c33d}
+#progressBar::before{content:"";display:block;height:100%;background:#f5d39e;transform-origin:left;transform:scaleX(var(--progress,0));transition:transform .45s ease-out}
+#progressLabel{color:#f2ece1;font:400 14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:.09em;text-indent:.09em}
+@media(prefers-reduced-motion:reduce){#progressBar::before{transition:none}}
+#progressBar[aria-valuenow="100"]::before{transition:none}

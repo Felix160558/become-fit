@@ -14,14 +14,14 @@
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link rel="icon" href="../assets/signet.svg?v=19">
 <link rel="manifest" href="../manifest.webmanifest?v=19">
-<link rel="stylesheet" href="../studio.css?v=25">
-<link rel="stylesheet" href="beta.css?v=25">
+<link rel="stylesheet" href="../studio.css?v=26">
+<link rel="stylesheet" href="beta.css?v=26">
 <script defer src="config.js?v=21"></script>
-<script defer src="transport.js?v=25"></script>
+<script defer src="transport.js?v=26"></script>
 <script defer src="../daily/store.js?v=14"></script>
 <script defer src="../daily/plan.js?v=14"></script>
 <script defer src="../daily/goal.js?v=22"></script>
-<script defer src="app.js?v=25"></script>
+<script defer src="app.js?v=26"></script>
 </head>
 <body data-view="opening">
 <main id="world">
@@ -29,7 +29,7 @@
  <div class="cinema" aria-hidden="true"><img id="last" class="plate" src="../assets/alpine.webp?v=4" alt=""></div>
  <div class="shade" aria-hidden="true"></div>
  <header class="nav">
-  <a href="../?v=25#start" class="mark" aria-label="返回 AYDEW 首页"><img src="../assets/wordmark.svg?v=22" width="76" height="15" alt="AYDEW"></a>
+  <a href="../?v=26#start" class="mark" aria-label="返回 AYDEW 首页"><img src="../assets/wordmark.svg?v=22" width="76" height="15" alt="AYDEW"></a>
  </header>
  <section id="login" class="scene" hidden>
   <div class="arrival">
@@ -41,6 +41,13 @@
     <a id="planLink" class="text" href="../daily/?v=22" hidden>今日计划</a>
     <button type="button" class="text" id="info">照片说明</button>
    </div>
+  </div>
+ </section>
+ <section id="processing" class="scene" aria-label="理想照进度" hidden>
+  <div class="loading-meter">
+   <p aria-hidden="true"><span id="progressValue">0</span><span class="loading-unit">%</span></p>
+   <div id="progressBar" role="progressbar" aria-label="理想照进度" aria-valuenow="0"></div>
+   <p id="progressLabel" role="status">已收到照片，等待处理</p>
   </div>
  </section>
  <section id="studio" class="subpage" hidden>

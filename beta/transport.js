@@ -135,7 +135,7 @@ async function prepare(photos,invite,previous=null){
  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode('aydew-v1:'+job+':input')},aes,packed);
  packed.fill(0);
  const payload=new Uint8Array(ct.byteLength+12);payload.set(iv);payload.set(new Uint8Array(ct),12);
- const task={job,owner,key:aes,began:Date.now()};
+ const task={job,owner,key:aes,began:Date.now(),unseen:true};
  const localIV=random(12);
  const box=await crypto.subtle.encrypt({name:'AES-GCM',iv:localIV,additionalData:frontAAD(task)},aes,files[0]);
  files.forEach(f=>f.fill(0));
@@ -153,6 +153,8 @@ async function prepare(photos,invite,previous=null){
  const check=await ticket();
  if(check?.job!==job||check.key?.type!=='secret'||check.key.extractable)fail('storage');
  try{localStorage.setItem(id,'active')}catch{}
+ // The flag may already be active. Tell other tabs to retire the old portrait now.
+ changed();
  return {task,data};
 }
 async function unseal(task,i){
@@ -207,6 +209,11 @@ async function report(task,i=7){
 }
 window.vault=Object.freeze({open,ticket,prepare,photo,report,front,clearFront,drop,confirmReceipt,
  restore,
+ async viewed(t){
+  if(!t.unseen)return;
+  await swap(t,current=>current.confirmed&&{...current,unseen:false});
+  t.unseen=false;
+ },
  async submit(data,t){
   if(t?.job!==data.p_job||t.confirmed||t.previous?.job!==data.p_previous)fail('stale');
   if(t.previous){

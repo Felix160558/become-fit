@@ -23,7 +23,7 @@ function hasPortrait(){
  try{return guest&&localStorage.getItem('aydew-beta-v1')==='active'}catch{return false}
 }
 if(hasPortrait()&&!location.hash&&navigator.onLine){
- location.replace('./beta/?v=25');return;
+ location.replace('./beta/?v=26');return;
 }
 function refreshPortrait(){
  if(!guest)return;
@@ -31,7 +31,7 @@ function refreshPortrait(){
  try{goal=!!localStorage.getItem('aydew:goal:v1')}catch{}
  const active=hasPortrait();
  write('shootCopy',active?'重新上传照片':'拍下现在的我');
- $('shoot').href=active?'beta/?v=25#replace':'beta/?v=25#capture';
+ $('shoot').href=active?'beta/?v=26#replace':'beta/?v=26#capture';
  visible('loginHint',!active);
  visible('returnPortrait',active);
  write('sample','先看示例');
@@ -180,7 +180,7 @@ const fallback=mobile?compact:lite;
 const preferred=(dataSaver||(mobile&&slowStart()))?fallback:mobile?phone:full;
 const publicSite=!privateSite&&location.pathname==='/become-fit/'&&
  (location.hostname==='felix160558.github.io'||sameDevice);
-const filmCache='become-fit:/become-fit/:25';
+const filmCache='become-fit:/become-fit/:26';
 const sizes=new Map([[phone,5502355],[compact,1614323]]);
 let worker,storage,cacheReady,queuedExtras=false;
 if(publicSite){

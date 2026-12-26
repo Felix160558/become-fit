@@ -7,13 +7,13 @@ const wantsNew=args.has('replace');
 const fromLink=/^[a-f0-9]{64}$/.test(args.get('join')||'');
 let remembered=false,ideal=null,evaluation=null;
 let invite=args.get('join')||'';
-if(location.hash)history.replaceState(null,'',location.pathname+'?v=25');
+if(location.hash)history.replaceState(null,'',location.pathname+'?v=26');
 if(!/^[a-f0-9]{64}$/.test(invite))invite='';
 try{
  if(invite){sessionStorage.setItem('aydew-entry',invite);remembered=sessionStorage.getItem('aydew-entry')===invite}
  else invite=sessionStorage.getItem('aydew-entry')||'';
 }catch{}
-const shots=['正脸近照','正面全身','侧身全身'],tips=['自然光下，露出完整头发','从头顶拍到鞋底','侧身站直，双臂自然下垂'];
+const shots=['正脸近照','正面全身','侧身全身'],tips=['单人正对镜头，露出五官和头发','从头顶拍到鞋底','侧身站直，双臂自然下垂'];
 const photos=[null,null,null],results=[null,null];
 const sheet=$('sheet');
 let sizing;
@@ -37,12 +37,28 @@ function ask(title,copy,label,go,back='取消'){
 function setMode(next){
  mode=next;
  const studio=next==='review';
- const reveal=next==='pair';
+ const reveal=next==='pair',waiting=next==='processing';
+ $('processing').hidden=!waiting;
+ document.querySelector('.nav .mark').setAttribute('aria-label',waiting?'AYDEW，查看任务选项':'返回 AYDEW 首页');
  $('login').hidden=next!=='home';$('studio').hidden=!studio;
  $('wish').hidden=!reveal;$('wish').replaceChildren();
- document.body.dataset.view=studio?'studio':reveal?next:'login';
+ document.body.dataset.view=studio?'studio':(reveal||waiting)?next:'login';
  window.scrollTo(0,0);
  $('notice').hidden=true;
+}
+// These are milestones. No timer or elapsed time estimates completion.
+function meter(value,label){
+ if(mode!=='processing')setMode('processing');
+ const bar=$('progressBar');
+ text('progressValue',String(value));
+ bar.style.setProperty('--progress',String(value/100));
+ bar.setAttribute('aria-valuenow',String(value));
+ if($('progressLabel').textContent!==label)text('progressLabel',label);
+}
+function checking(){
+ // No old percentage, photo or receipt may bleed into the next task.
+ if(mode==='pair')clear(results);
+ if(mode==='processing'||mode==='pair')home('正在打开','正在确认这组照片。');
 }
 function home(title,sub,cta,go,total=''){
  setMode('home');
@@ -51,7 +67,7 @@ function home(title,sub,cta,go,total=''){
  $('progress').hidden=!total;text('progress',total);
  button('info',task?.previous?'':task?'管理照片':'照片说明',privacy);
 }
-const publicHome=()=>location.replace('../?v=25#start');
+const publicHome=()=>location.replace('../?v=26#start');
 function start(){
  index=0;render();
 }
@@ -67,7 +83,7 @@ function invitation(){
  ask('内测邀请','已选照片还在手机上。请粘贴朋友发来的邀请链接。','使用邀请',null);
  input.hidden=false;input.focus();
  $('confirm').onclick=()=>{
-  const code=input.value.trim().match(/^(?:https:\/\/felix160558\.github\.io\/become-fit\/beta\/(?:\?v=(?:21|22|23|25))?#join=)?([a-f0-9]{64})$/i);
+  const code=input.value.trim().match(/^(?:https:\/\/felix160558\.github\.io\/become-fit\/beta\/(?:\?v=(?:21|22|23|25|26))?#join=)?([a-f0-9]{64})$/i);
   if(!code){text('sheetInfo','请粘贴完整的内测链接，再试一次。');return}
   invite=code[1].toLowerCase();input.value='';sheet.close();
   try{sessionStorage.setItem('aydew-entry',invite)}catch{}
@@ -102,6 +118,16 @@ function privacy(){
  if(task)$('cancel').onclick=()=>ask('删除本次任务？','未完成的处理将停止，这台设备将无法再取回本次结果。同步移除这组照片对应的计划分数。已保存的照片和打卡记录会保留。','确认删除',erase);
 }
 $('options').onclick=privacy;
+document.querySelector('.nav .mark').addEventListener('click',e=>{
+ if(mode!=='processing')return;
+ e.preventDefault();
+ if(busy||!task?.confirmed||task.previous)return say('正在提交，请稍候。');
+ ask('我的影像','可以稍后从同一个入口查看。','返回首页',publicHome,'管理照片');
+ $('cancel').onclick=privacy;
+ $('pairTools').hidden=false;
+ $('retake').hidden=$('returnHome').hidden=true;
+ $('closeTools').onclick=()=>sheet.close();
+});
 async function erase(){
  if(!task||busy)return;
  clearTimeout(timer);++seq;busy=true;
@@ -186,6 +212,7 @@ async function select(e){
   });
   const next=photos.findIndex(p=>!p);
   if(next>=0)index=next;
+  else if(prepared.length>1)index=0;
  }catch(e){
   for(const p of prepared)URL.revokeObjectURL(p.url);
   error=e.message;
@@ -274,6 +301,7 @@ function plan(){
  else apply();
 }
 function pairMenu(){
+ $('retake').hidden=$('returnHome').hidden=false;
  ask('我的影像',localTest?'关闭服务前请保存理想照。':'请在 '+relTime(deadline)+' 前保存理想照。\n删除任务会同时移除本机暂存的正脸照。','保存理想照',()=>save(ideal,'portrait'),'管理照片');
  $('cancel').onclick=privacy;
  $('pairTools').hidden=false;
@@ -287,14 +315,16 @@ function explain(title,copy){
 }
 function showPair(){
  setMode('pair');
- const page=$('frame').content.firstElementChild.cloneNode(true);
+ const page=document.importNode($('frame').content.firstElementChild,true);
  const el=s=>page.querySelector(s),hero=el('.portrait'),report=evaluation;
  const current=results[0],align=[];
  let goal=false,touch=null,swiped=0;
  // Use the eye midpoint and separation to keep framing stable, without reshaping the image.
  function place(selector,data,frame){
-  const box=el(selector),img=box.querySelector('img');
+  const box=el(selector);
   if(!data){box.hidden=true;return}
+  const placeholder=box.querySelector('img'),img=data.img;
+  img.alt=placeholder.alt;
   const layout=()=>{
    const W=box.clientWidth,H=box.clientHeight;
    if(!W||!H||!img.naturalWidth||!frame?.w)return;
@@ -306,7 +336,7 @@ function showPair(){
    img.classList.add('framed');
   };
   align.push(layout);
-  img.onload=()=>{
+  const paintPhoto=()=>{
    // Extend only the background colours, so a loose crop can't repeat the face behind itself.
    try{
     const sample=document.createElement('canvas');
@@ -314,13 +344,17 @@ function showPair(){
     const ctx=sample.getContext('2d');
     ctx.drawImage(img,0,0,12,10);
     const rgb=ctx.getImageData(0,0,12,10).data;
+    if(rgb[3]===0)throw Error('Empty sample');
     const edge=(x,y)=>'rgb('+[0,1,2].map(k=>Math.round([y,y+1].reduce((v,j)=>v+rgb[4*(j*12+x)+k],0)/2)).join(',')+')';
     box.style.backgroundImage='radial-gradient(ellipse at 5% 66%,'+edge(0,4)+',transparent 65%),radial-gradient(ellipse at 95% 66%,'+edge(11,4)+',transparent 65%),linear-gradient(100deg,'+edge(0,0)+','+edge(11,0)+')';
     sample.width=0;
    }catch{}
    layout();
   };
-  img.src=data.url;
+  // Keep the decoded image in the live document throughout. Moving a decoded
+  // image into inert template content can reset its bitmap in WebKit.
+  paintPhoto();
+  placeholder.replaceWith(img);
  }
  place('.today',current,report.frames?.current);
  place('.next',ideal,report.frames?.ideal);
@@ -409,7 +443,7 @@ async function upload(){
  if(navigator.onLine===false)return say('当前没有网络。照片仍在本机，请联网后再提交。');
  ++seq;clearTimeout(timer);
  busy=true;
- home('正在加密','取图凭证仅保存在这台设备上。');
+ meter(2,'正在加密照片');
  let error='';
  try{
   const row=await vault.prepare(photos.map(p=>p.blob),invite,replacing);
@@ -431,7 +465,7 @@ async function transmit(){
  if(!pending||busy||!task)return;
  clearTimeout(timer);++seq;
  const t=task;
- busy=true;home('正在提交','确认收到后，就可以关闭页面。');
+ busy=true;meter(5,'正在发送照片');
  let outcome='';
  try{await vault.submit(pending,t)}
  catch(error){outcome=error.message}
@@ -505,6 +539,7 @@ async function accepted(t){
  invite='';
 }
 async function reloadReceipt(){
+ checking();
  clearTimeout(timer);const ticket=++seq;
  const current=await vault.ticket().catch(()=>undefined);
  if(ticket!==seq)return;
@@ -517,6 +552,60 @@ function poll(delay){
  clearTimeout(timer);
  if(!document.hidden)timer=setTimeout(update,delay);
 }
+async function receive(t,ticket,status){
+ const live=()=>ticket===seq&&task===t;
+ const fresh=t.unseen===true||mode==='processing';
+ const slot=status.items===2?0:6;
+ let today=null,next=null;
+ if(fresh)meter(90,'正在接收你的理想照');
+ else home('正在打开','正在取回你的影像。');
+ try{
+  // Both outputs must authenticate against this receipt, including the report.
+  const [front,goal,report]=await Promise.all([
+   vault.front(t),vault.photo(t,slot),vault.report(t,slot+1)
+  ]);
+  if(!live())return;
+  if(fresh)meter(96,'正在打开你的理想照');
+  const prepare=blob=>{
+   if(!blob)return null;
+   const img=new Image(),url=URL.createObjectURL(blob);
+   img.src=url;
+   return {img,url};
+  };
+  today=prepare(front);next=prepare(goal);
+  const ready=async data=>{
+   await data.img.decode();
+   if(!data.img.naturalWidth||!data.img.naturalHeight)throw Error('invalid');
+  };
+  await Promise.all([next,today].filter(Boolean).map(ready));
+  const owns=async()=>{
+   if(!live())return false;
+   const current=await vault.ticket();
+   if(!live())return false;
+   if(!current?.confirmed||current.job!==t.job){
+    await reloadReceipt();return false;
+   }
+   if(document.hidden||Date.parse(status.expires)<=Date.now()){
+    checking();poll(1200);return false;
+   }
+   return true;
+  };
+  if(!await owns()||!live())return;
+  if(fresh){
+   meter(100,'理想照已送达');
+   await new Promise(resolve=>setTimeout(resolve,680));
+   if(!await owns()||!live())return;
+  }
+  if(sheet.open)sheet.close();
+  results[0]=today;ideal=results[1]=next;evaluation=report;
+  today=next=null;
+  showPair();poll(60000);
+  vault.viewed(t).catch(()=>{});
+ }finally{
+  // Superseded, interrupted or undecodable images never enter the result view.
+  for(const image of [today,next])if(image)URL.revokeObjectURL(image.url);
+ }
+}
 async function update(){
  if(!task||busy)return;
  clearTimeout(timer);
@@ -528,30 +617,23 @@ async function update(){
   if(ticket!==seq||task!==t)return;
   deadline=status.expires;
   if(status.status==='done'){
-   if(mode==='pair'&&ideal){poll(60000);return}
+   if(mode==='pair'&&ideal){$('wish').hidden=false;poll(60000);return}
    if(status.items===6)return home('旧版任务已完成','这次没有生成理想正面照。可以重新拍摄或从相册选择。','重新上传照片',retake);
    if(status.items!==2&&status.items!==8)throw Error('invalid');
-   home('正在取回影像','在这台设备上解密。');
-   // Previous jobs have the same two outputs in slots 6 and 7. Never request the draft slots.
-   const slot=status.items===2?0:6;
-   const [front,goal,report]=await Promise.all([
-    vault.front(t),vault.photo(t,slot),vault.report(t,slot+1)
-   ]);
-   if(ticket!==seq)return;
-   if((await vault.ticket())?.job!==t.job)return reloadReceipt();
-   if(ticket!==seq)return;
-   results[0]=front?{url:URL.createObjectURL(front)}:null;
-   ideal=results[1]={url:URL.createObjectURL(goal)};evaluation=report;
-   showPair();poll(60000);return;
+   await receive(t,ticket,status);return;
   }
   if(status.status==='failed'){
    await vault.clearFront(t).catch(()=>{});
    if(ticket!==seq)return;
-   return home('生成未完成','这次处理已结束，输入照片已从队列清除。','重新上传照片',retake);
+   return home('生成未完成','请确认第一张是清晰的单人正脸。\n本次原片已清除。','重新上传照片',retake);
   }
-  const running=status.status==='running';
-  home(running?(status.count===6?'正在整理正面照和评分':'正在设计你的造型'):'已进入队列',localTest?'可以关掉网页，请保留终端窗口。\n稍后用同一浏览器打开查看。':'可以关掉页面了。\n稍后用同一浏览器或 App 打开查看。','查看进度',update);
-  poll(running?6000:15000);
+  if(status.status==='queued'){
+   meter(10,'已收到照片，等待处理');poll(9000);return;
+  }
+  if(status.status!=='running'||!Number.isInteger(status.count)||status.count<0||status.count>6)throw Error('invalid');
+  const count=status.count;
+  meter(15+10*count,count===6?'正在生成理想照':count<2?'正在整理你的照片':'正在设计你的造型');
+  poll(5000);
  }catch(e){
   if(ticket!==seq)return;
   if(e.message==='expired'||e.message==='missing'){
@@ -604,15 +686,27 @@ async function resume(){
  const stored=await vault.ticket().catch(()=>undefined);
  if(busy||document.hidden||t!==(task||replacing))return;
  if(stored!==undefined&&(stored?.job!==t.job||stored.lastAttempt!==t.lastAttempt||stored.confirmed!==t.confirmed))return reloadReceipt();
+ if(mode==='pair'){
+  if(stored===undefined)return reloadReceipt();
+  $('wish').hidden=false;
+ }
  if(task)update();
 }
 window.addEventListener('storage',e=>{
- if(e.key==='aydew-receipt-change'||e.key==='aydew-beta-v1'||!e.key)resume();
+ if(e.key==='aydew-receipt-change'||e.key==='aydew-beta-v1'||!e.key){
+  if(mode==='pair')$('wish').hidden=true;
+  if(mode==='processing'&&$('progressValue').textContent==='100')checking();
+  resume();
+ }
 });
 window.addEventListener('online',resume);
 window.addEventListener('pageshow',e=>{if(e.persisted)resume()});
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){clearTimeout(timer);++seq}
+ if(document.hidden){
+  clearTimeout(timer);++seq;
+  if(mode==='pair')$('wish').hidden=true;
+  if(mode==='processing'&&!$('processing').hidden&&$('progressValue').textContent==='100')checking();
+ }
  else resume();
 });
 window.addEventListener('pagehide',()=>{
@@ -633,7 +727,7 @@ window.addEventListener('pagehide',()=>{
   task=await vault.open();
   if(task?.confirmed&&wantsNew)retake();
   else if(task)await update();
-  else if(fromLink&&remembered)location.replace('../?v=25#first');
+  else if(fromLink&&remembered)location.replace('../?v=26#first');
   else start();
  }catch{home('需要本机存储','请用普通浏览窗口打开原邀请链接，允许保存取图凭证。','重试',()=>location.reload())}
 })();
