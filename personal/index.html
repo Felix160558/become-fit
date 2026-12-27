@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'sha256-CAx6nQVPUizlvU0RdJdfULfAGO3HXX8N71gXK89NctI=' 'sha256-X4yzX/oCMvb6XoNse7ODjFitpXaemmTFRM4rvxxxal4=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-9LYriQNJhgl/kWYsj/nYeXWRNS8SpWQ7SFTAey2fnqU='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'sha256-CAx6nQVPUizlvU0RdJdfULfAGO3HXX8N71gXK89NctI=' 'sha256-X4yzX/oCMvb6XoNse7ODjFitpXaemmTFRM4rvxxxal4=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-/0vTmpXiMNOmCpWn0Wt98MmTyp2l6/AnW6GtyP10u+k='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src https://xfncmvxrpdswevqwxwqj.supabase.co/rest/v1/rpc/aydew_phone; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
 <meta name="theme-color" content="#e0ebf6">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="AYDEW 私人">
 <title>AYDEW · 私人日常</title>
-<meta name="aydew-private-release" content="3.3">
+<meta name="aydew-private-release" content="3.4">
 <script>'use strict';
 const pocketEntry=(()=>{
   let initial=location.hash;
@@ -53,11 +53,11 @@ const pocketEntry=(()=>{
   return {initial:()=>{const code=initial;initial='';return code},decode};
 })();
 </script>
-<link rel="preload" href="./song.woff2?edition=3.3" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./song.woff2?edition=3.4" as="font" type="font/woff2" crossorigin>
 <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="../assets/aydew-180.png">
-<style>@font-face{font-family:"AYDEW Song";src:url("./song.woff2?edition=3.3") format("woff2");font-weight:400 650;font-display:swap;font-style:normal}
+<style>@font-face{font-family:"AYDEW Song";src:url("./song.woff2?edition=3.4") format("woff2");font-weight:400 650;font-display:swap;font-style:normal}
 :root{--song:"AYDEW Song","Songti SC",STSong,"SimSun","Noto Serif CJK SC",serif;--paper:#fdfbf8;--ink:#142f43;--text:#273e4b;--muted:#546978;--gold:#97591d;--rule:#3149601b;--sun:#d3934f;--ridge:url("../assets/alpine.webp");--nature:url("../daily/art/morning.webp");--ease:cubic-bezier(.17,.74,.21,1);--pad:clamp(18px,6.4vw,34px);--safe:max(9px,env(safe-area-inset-top));--floor:max(17px,env(safe-area-inset-bottom));color:var(--text);font:450 16px/1.6 var(--song);background:#e9eff1;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%;color-scheme:light}
 *,*:before,*:after{box-sizing:border-box;font-family:var(--song);-webkit-tap-highlight-color:transparent}
 body,h1,h2,h3,p,figure,ul{margin:0}button,input,select,textarea,option{border:0;border-radius:0;outline-offset:3px;padding:0;margin:0;background:none;color:inherit;text-align:inherit;font:inherit;font-family:var(--song);appearance:none;-webkit-appearance:none}
@@ -274,6 +274,16 @@ body.daily #home a{color:var(--muted);text-decoration:none}
 @media(max-height:710px){.profile .lead{margin-bottom:6px}.facts{padding:5px 0 16px}#album{margin-bottom:10px}body.daily .welcome .grid{margin:11px 0}.profile .line{padding:9px 0}}
 @media(prefers-reduced-motion:reduce){.aconsole i{animation:none}}
 
+.receive .device{display:flex;align-items:baseline;justify-content:center;gap:5px;flex-wrap:wrap}
+.receive .device summary{font-size:13px;letter-spacing:.02em;color:var(--muted);list-style:none;margin:0;padding:12px 8px}
+.device summary::-webkit-details-marker{display:none}
+.receive .device details[open]{flex-basis:100%}
+.receive .device details[open] summary{padding-bottom:0}
+.receive .digits,.checkDevice .digits{font-size:29px;letter-spacing:.1em;color:var(--tone);font-variant-numeric:tabular-nums;word-spacing:.26em;text-align:center;line-height:1.4;margin-top:14px}
+.receive .quiet{margin:4px 0}
+.checkDevice{text-align:center}
+.checkDevice button.digits{display:block;margin:12px auto;min-height:56px;padding:0 18px;border-radius:22px;background:var(--rule)}
+.checkDevice .ghost{text-align:center}
 </style>
 </head>
 <body>
@@ -1272,11 +1282,231 @@ let packetSnapshot=null;
 function packetMount(el,g,snapshot,rows){
  packetSnapshot=snapshot;
  if(!isMac){
-  const bar=el.querySelector('.receive');
-  if(bar)bar.innerHTML=packetButtons();
-  return;
+  return phonePanel(el,g,snapshot,rows);
  }
  return loadLocalPair(el,g,snapshot,rows);
+}
+
+// Compiled into the personal phone shell only. The comparison number is a
+// fingerprint of the request and RSA key. It is not a retrieval credential.
+const phoneEndpoint='https://xfncmvxrpdswevqwxwqj.supabase.co/rest/v1/rpc/aydew_phone', phoneAPI='sb_publishable_g8irPfrJNmGX_f2d_jS1Wg_BJIOdl_e';
+const phoneText=x=>new TextEncoder().encode(x);
+const phoneHex=bytes=>Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+const phoneDigest=async text=>phoneHex(await crypto.subtle.digest('SHA-256',phoneText(text)));
+const phone64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+const phoneBytes=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+const phoneNum=code=>code.slice(0,4)+' '+code.slice(4);
+const phoneReady=()=>{
+ try{return !document.hidden&&canStore&&!!raw&&validPlan()&&s.p.adult==='yes'&&!backgroundShot&&localStorage.getItem(storage)===raw}
+ catch{return false}
+};
+let phoneDeferred=false,phoneBusy=false,phoneRun=null,phoneTimer,phoneRetries=0,phoneCycle=0;
+const phoneActive=()=>phoneReady()&&(!dialog.open||act==='profile');
+async function newPhone(){
+ const token=phoneHex(crypto.getRandomValues(new Uint8Array(32)));
+ const id=await phoneDigest(token);
+ const keys=await crypto.subtle.generateKey({name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},false,['encrypt','decrypt']);
+ const key=phone64(await crypto.subtle.exportKey('spki',keys.publicKey));
+ const code=String(parseInt((await phoneDigest('AYDEW phone 1.'+id+'.'+key)).slice(0,8),16)%100000000).padStart(8,'0');
+ return {token,id,key,privateKey:keys.privateKey,code,seq:0,until:Date.now()+900000};
+}
+async function phoneCall(op,link){
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),18000);
+ try{
+  const response=await fetch(phoneEndpoint,{method:'POST',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',mode:'cors',redirect:'error',
+   headers:{'Content-Type':'application/json',apikey:phoneAPI},signal:ctl.signal,
+   body:JSON.stringify({p_op:op,p_token:link.token,p_key:op==='request'?link.key:'',p_after:link.refresh?0:link.seq})});
+  if(!response.ok||Number(response.headers.get('Content-Length'))>5300000)throw Error('network');
+  const data=await response.json();
+  if(data?.ok!==true)throw Error(['paired','full'].includes(data?.error)?data.error:'network');
+  return data;
+ }finally{clearTimeout(timer)}
+}
+async function receiveSealed(link,{seq,box}){
+ if(!Number.isSafeInteger(seq)||seq<1||seq<link.seq||(!link.refresh&&seq===link.seq)||typeof box!=='string'||box.length>5200000)throw Error('invalid');
+ const pieces=box.split('.'),[format,wrapped,iv,cipher,sig]=pieces;
+ if(pieces.length!==5||format!=='AY34'||wrapped.length!==342||iv.length!==16||sig.length!==86||pieces.slice(1).some(p=>!/^[A-Za-z0-9_-]+$/.test(p)))throw Error('invalid');
+ const tag='AYDEW sync 1.'+link.id+'.'+seq+'.';
+ const pub=await crypto.subtle.importKey('spki',phoneBytes(pairPublic),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+ const signature=phoneBytes(sig);
+ if(phone64(signature)!==sig||!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},pub,signature,phoneText(tag+box.slice(0,box.lastIndexOf('.')))))throw Error('invalid');
+ const keyMaterial=await crypto.subtle.decrypt({name:'RSA-OAEP'},link.privateKey,phoneBytes(wrapped));
+ try{
+  if(keyMaterial.byteLength!==32)throw Error('invalid');
+  const key=await crypto.subtle.importKey('raw',keyMaterial,'AES-GCM',false,['decrypt']);
+  const packet=await crypto.subtle.decrypt({name:'AES-GCM',iv:phoneBytes(iv),additionalData:phoneText(tag)},key,phoneBytes(cipher));
+  return await checkPacket(new TextDecoder('utf-8',{fatal:true}).decode(packet));
+ }finally{new Uint8Array(keyMaterial).fill(0)}
+}
+function phoneNotice(text){
+ if(dialog.open&&act==='profile')msg(text);
+}
+function renderPhone(bar,p,hasPictures=false){
+ if(!bar)return;
+ if(!p){
+  bar.innerHTML='<div class="device">'+minor('linkPhone','连接我的 Mac')+
+   '<details><summary>其他方式</summary>'+packetButtons()+'</details></div>'+
+   (hasPictures?quiet('核对成功后，同步起点和理想照。'):'');
+ }else if(p.hold){
+  bar.innerHTML=minor('resumePhone','恢复同步')+minor('unlinkPhone','断开连接');
+ }else if(!p.seq){
+  bar.innerHTML='<div class="digits">'+esc(phoneNum(p.code))+'</div>'+quiet('在 Mac 上点选相同数字 · 15 分钟内有效')+minor('unlinkPhone','取消连接');
+ }else{
+  bar.innerHTML=minor('unlinkPhone','已连接 Mac　›');
+ }
+}
+async function phonePanel(el,g,snapshot,rows){
+ const db=await getAlbum(),{rev,phone}=await db.phoneState();
+ if(!pairView(g)||act!=='profile'||rev!==snapshot.rev)return true;
+ renderPhone(el.querySelector('.receive'),phone,!!(rows[0]||rows[2]));
+ if(phone&&!phone.hold)checkPhone();
+ return !!phone;
+}
+function schedulePhone(delay){
+ clearTimeout(phoneTimer);
+ phoneTimer=setTimeout(checkPhone,delay);
+}
+function pulsePhone(){
+ try{localStorage.setItem('aydew-phone-change',String(Math.random()))}catch{}
+}
+async function refreshPhone(cycle){
+ if(!phoneActive())return;
+ const db=await getAlbum();
+ let {phone,rev}=await db.phoneState();
+ const alive=()=>{if(!phoneActive()){phoneDeferred=true;return false}return cycle===phoneCycle};
+ if(!phone||phone.hold||!alive())return;
+ try{
+  if(!phone.privateKey||phone.privateKey.type!=='private'||phone.privateKey.extractable)throw Error('unsupported');
+  if(!phone.sent&&!phone.seq){
+   await phoneCall('request',phone);
+   if(!alive())return;
+   const original=phone.id;
+   await db.changePhone(rev,phone,{...phone,sent:true},alive);
+   ({phone,rev}=await db.phoneState());
+   if(!phone||phone.id!==original||phone.hold||!alive())return;
+  }
+  const result=await phoneCall('read',phone);
+  if(!alive())return;
+  phoneRetries=0;
+  if(result.status==='pending'&&!phone.seq){
+   schedulePhone(Date.now()>phone.until?12000:Date.now()>phone.until-780000?6000:2000);return;
+  }
+  if(result.status==='missing'){
+   await db.changePhone(rev,phone,null,alive);pulsePhone();
+   if(act==='profile'){open('profile',false);msg(phone.seq?'已断开，照片保留在手机。':'核对已过期，请重新连接。')}
+   return;
+  }
+  if(result.status==='same'&&result.seq===phone.seq)return;
+  if(result.status==='expired'){
+   if(!phone.seq||result.seq>phone.seq||phone.refresh)phoneNotice('等待 Mac 重新发送。');
+   return;
+  }
+  if(result.status!=='ready')throw Error('invalid');
+  const packet=await receiveSealed(phone,result);
+  if(!alive())return;
+  const updated={...phone,seq:result.seq,source:packet.source,refresh:false};
+  if(phone.source===packet.source&&!phone.refresh){
+   await db.changePhone(rev,phone,updated,alive);
+   return;
+  }
+  const rows=await Promise.all(['start','ideal'].map(k=>db.read(k)));
+  if(!alive())return;
+  if(rows.every(r=>r?.meta?.package===packet.source)){
+   await db.changePhone(rev,phone,updated,alive);pulsePhone();
+  }else{
+   const entries=packet.entries.filter((r,i)=>rows[i]?.meta?.package!==packet.source);
+   await db.put(entries,rev,alive,{prior:phone,next:updated});
+  }
+  // A new pair opens directly at the portraits. Don't interrupt another task.
+  if(alive()){stack=[];open('profile',false)}
+ }catch(e){
+  if(!alive())return;
+  if(['paired','full','unsupported'].includes(e.message)&&!phone.seq){
+   await db.changePhone(rev,phone,null,alive);pulsePhone();
+   if(act==='profile'){open('profile',false);msg(({paired:'请先在 Mac 断开旧手机。',full:'连接请求已满，稍后再试。',unsupported:'此浏览器无法保存设备凭证。'})[e.message])}
+   return;
+  }
+  if(e.message==='stale'){schedulePhone(700);return}
+  if(!phoneRetries)phoneNotice(e.name==='QuotaExceededError'?'手机存储空间不足，原照已保留。':e.message==='invalid'?'影像未通过核对，已保留原照。':'暂时连不上，稍后自动再试。');
+  ++phoneRetries;
+  if((!phone.seq&&Date.now()<phone.until)||phoneRetries<=3)schedulePhone(Math.min(20000,2500*phoneRetries));
+ }
+}
+function checkPhone(){
+ if(!phoneActive()){phoneDeferred=true;return}
+ if(phoneRun||phoneBusy)return;
+ phoneDeferred=false;
+ clearTimeout(phoneTimer);
+ phoneRun=refreshPhone(phoneCycle).catch(()=>{}).finally(()=>{phoneRun=null});
+}
+function forgetPhone(phone){
+ clearTimeout(phoneTimer);phoneCycle++;phoneRetries=0;pulsePhone();
+ if(phone)phoneCall('forget',phone).catch(()=>phoneNotice('本机已断开。可在 Mac 移除旧连接。'));
+}
+function startPhoneSync(){
+ const resume=()=>{if(!document.hidden){phoneRetries=0;checkPhone()}};
+ document.addEventListener('visibilitychange',resume);
+ addEventListener('online',resume);
+ addEventListener('pageshow',e=>{if(e.persisted)resume()});
+ addEventListener('storage',e=>{
+  if(e.key==='aydew-phone-change'){
+   phoneCycle++;clearTimeout(phoneTimer);
+   if(act==='profile'&&dialog.open)open('profile',false);
+  }
+ });
+ dialog.addEventListener('close',()=>{if(!dialog.open&&phoneDeferred){phoneDeferred=false;schedulePhone(450)}});
+ resume();
+}
+let changingLink=null;
+async function phoneAction(a,el){
+ const g=albumEpoch;
+ const confirming=['confirmUnlink','confirmResume'].includes(a);
+ const active=()=>pairView(g)&&phoneReady()&&act===(confirming?'phoneChange':'profile');
+ if(phoneBusy||!active())return;
+ phoneBusy=true;el.disabled=true;
+ let recheck=false;
+ try{
+  const db=await getAlbum(),{phone,rev}=await db.phoneState();
+  if(!active())return;
+  if(a==='linkPhone'){
+   if(phone)throw Error('stale');
+   cancelBridge?.();
+   localStorage.setItem(restoreKey,'off');
+   el.textContent='正在连接…';
+   const fresh=await newPhone();
+   if(!active())return;
+   await db.changePhone(rev,null,fresh,active);
+   phoneCycle++;phoneRetries=0;recheck=true;pulsePhone();
+   if(active())await open('profile',false);
+   return;
+  }
+  if(!phone)throw Error('stale');
+  if(!confirming){
+   changingLink=phone.mark;
+   stack.push('profile');act='phoneChange';
+   if(a==='resumePhone')show('恢复同步？',quiet('用 Mac 上最新的起点和理想照替换这两张。每日照片和打卡保留。')+primary('confirmResume','恢复同步')+minor('back','取消'));
+   else show(phone.seq?'自动同步':'取消连接？',quiet(phone.seq?'新照片会在打开时自动更新。断开后，手机里的照片仍会保留。':'取消后，这组数字就不能用来连接。')+minor('back',phone.seq?'保持连接':'继续核对')+button('confirmUnlink',phone.seq?'断开连接':'取消连接','ghost danger'));
+   return;
+  }
+  if(phone.mark!==changingLink)throw Error('stale');
+  if(a==='confirmUnlink'){
+   await db.changePhone(rev,phone,null,active);forgetPhone(phone);
+  }else{
+   await db.changePhone(rev,phone,{...phone,hold:false,refresh:true},active);
+   phoneCycle++;phoneRetries=0;recheck=true;pulsePhone();
+  }
+  if(active()){stack=[];await open('profile',false)}
+ }catch(e){
+  if(active()){stack=[];open('profile',false);msg(photoIssue(e))}
+ }finally{
+  if(el.isConnected)el.disabled=false;
+  phoneBusy=false;
+  if(recheck){if(phoneRun)phoneRun.finally(checkPhone);else checkPhone()}
+ }
+}
+function syncAction(a,v,el){
+ if(!['linkPhone','unlinkPhone','resumePhone','confirmResume','confirmUnlink'].includes(a))return false;
+ phoneAction(a,el);return true;
 }
 
 function today(){return s.p.wake&&s.p.bed?A.wakeDay(s.p):A.key(new Date())}
@@ -1677,7 +1907,8 @@ function refs(){
  reference('日常护发 · 美国皮肤科学会','https://www.aad.org/public/everyday-care/hair-scalp-care/hair/healthy-hair-tips');
 }
 function privacy(){
- return thin('只在本机保存',txt('这里的资料和记录不用于广告，也不做跨设备同步。能打开本机浏览器的人可能看到记录。'))+
+ return thin('本机记录',txt('身体资料和打卡保存在此浏览器，不用于广告。能打开此浏览器的人可能看到这些记录。'))+
+ (!isDaily?thin('影像同步',quiet('只在你核对设备后，由电脑向一部手机发送起点照和理想照。中转服务保存最新的加密包，每次发送后保留七天。断开连接会停止后续更新，已保存的照片由你删除。')):'')+
  thin(isDaily?'日常记录':'私人入口',txt(privacyHint)+(isDaily?'':quiet('专属码包含起始资料，请勿转发。')))+
  thin('我的影像',quiet('本页保存的照片和造型分在此浏览器加密留存，直到你删除或浏览器清理。日期可见。复拍分析在本机完成。内测原任务到期不会删除你另存的照片。'))+
  (isDaily&&window.AydewGoal?.read(s)?line('clearTarget','清除七日目标',''):'')+
@@ -1895,7 +2126,31 @@ window.openAydewAlbum=async function(scope){
   }
   return key;
  }
- async function put(entries,rev,beforeWrite){
+ // The cursor and the pair are committed together. Changing the link alone
+ // leaves the photo revision intact. Cross-tab writes compare both generations.
+ const phoneScope=scope==='aydew.pocket.v1';
+ const checkLink=(current,prior)=>{
+  if(!phoneScope||(current.phone?.mark??null)!==(prior?.mark??null))fail('stale');
+ };
+ async function phoneState(){
+  if(!phoneScope)fail('invalid');
+  return transaction('readonly',null,({rev,phone})=>()=>({rev,phone:phone||null}));
+ }
+ async function changePhone(rev,prior,next,alive){
+  await transaction('readwrite',rev,(current,state)=>{
+   checkLink(current,prior);
+   if(!alive())fail('stale');
+   const updated={...current};
+   if(next)updated.phone={...next,mark:random()};else delete updated.phone;
+   state.put(updated,'current');
+   return ()=>null;
+  });
+ }
+ function pauseLink(current){
+  if(!phoneScope||!current.phone)return current;
+  return {...current,phone:{...current.phone,hold:true,mark:random()}};
+ }
+ async function put(entries,rev,beforeWrite,transfer=null){
   if(typeof rev!=='string')fail('stale');
   if(!Array.isArray(entries)||!entries.length)fail('invalid');
   const inputs=entries.map(prepare);
@@ -1913,11 +2168,14 @@ window.openAydewAlbum=async function(scope){
    const iv=crypto.getRandomValues(new Uint8Array(12));
    rows.push({id,iv,box:await subtle.encrypt(parameters(id,iv),key,bytes)});
   }
-  return mutate(rev,(_,photos)=>{
+  return mutate(rev,(live,photos)=>{
    // Check again inside the final transaction, after the asynchronous encryption.
    if(beforeWrite&&!beforeWrite())fail('stale');
+   if(transfer)checkLink(live,transfer.prior);
    for(const {id,iv,box} of rows)photos.put({iv,box},id);
-   return {key};
+   if(transfer)return {...live,key,phone:{...transfer.next,mark:random()}};
+   const changed=entries.some(r=>['start','ideal'].includes(r.id)&&(!r.meta?.package||r.meta.package!==live.phone?.source));
+   return {...(changed?pauseLink(live):live),key};
   });
  }
  async function mutate(expected,update){
@@ -1931,13 +2189,13 @@ window.openAydewAlbum=async function(scope){
  async function remove(id,rev){
   checkId(id);
   if(typeof rev!=='string')fail('stale');
-  return mutate(rev,(current,photos)=>{photos.delete(id);return {...current,suppressRestore:true}});
+  return mutate(rev,(current,photos)=>{photos.delete(id);return {...(['start','ideal'].includes(id)?pauseLink(current):current),suppressRestore:true}});
  }
  function clear(){
   // Retain a fresh tombstone. No key, scores or photos survive a clear.
   return mutate(null,(_,photos)=>{photos.clear();return {suppressRestore:true}});
  }
- return {list,read,put,remove,clear,close};
+ return {list,read,put,remove,clear,close,...(phoneScope?{phoneState,changePhone}:{})};
 };
 })();
 
@@ -2026,7 +2284,10 @@ async function eraseAlbum(){
  endBackground();
  try{
   if(!window.indexedDB||!window.crypto?.subtle)return true;
-  await (await getAlbum()).clear();return true;
+  const db=await getAlbum(),previous=!isDaily&&!isMac?(await db.phoneState()).phone:null;
+  await db.clear();
+  if(previous)forgetPhone(previous);
+  return true;
  }catch(e){msg('未能清空照片，其他资料已保留。');return false}
 }
 const albumPanel=()=>s.p.adult!=='yes'?'':'<section id="album" aria-label="我的影像" aria-live="polite"><div class="albumwait">正在打开影像</div></section>';
@@ -2051,8 +2312,8 @@ async function mountAlbum(){
    (n?minor('roll','每日留影 · '+n):'')+'</div>'+
    (isDaily?'':'<div class="receive"></div>')+
    (!n?quiet('每天一张，正对镜头拍到腰部。'):'');
-  if(!isDaily)await packetMount(el,gen,snapshot,rows);
-  if(!isDaily&&!isMac&&albumLive(gen))await restoreOnOpen(el,gen,db,snapshot);
+  const linked=!isDaily&&await packetMount(el,gen,snapshot,rows);
+  if(!linked&&!isDaily&&!isMac&&albumLive(gen))await restoreOnOpen(el,gen,db,snapshot);
  }catch(e){if(albumLive(gen))el.innerHTML=quiet(photoIssue(e))}
 }
 function flowZone(){return $('photoInside')}
@@ -2386,6 +2647,7 @@ document.addEventListener('click',async event=>{
  if(stamp!==today()){refresh();return}
  if(isDaily&&publicAct(action))return;
  if(a==='clearYes'&&isDaily){if(!window.AydewGoal?.clear())return msg('未能清除');paint();return back()}
+ if(!isDaily&&syncAction(a,v,el))return;
  if(photoAction(a,v,el))return;
  if(a==='close')return close();
  if(a==='back')return back();
@@ -2443,6 +2705,8 @@ document.addEventListener('click',async event=>{
  open(action);
 });
 paint();
+if(!isDaily&&!isMac)startPhoneSync();
+if(isMac)await localDevicePage();
 })();
 
 </script>
