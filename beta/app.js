@@ -7,7 +7,10 @@ const {pilot,pilotId}=vault;
 const wantsNew=!pilot&&args.has('replace');
 const entryKey=pilot?'aydew-pilot-entry-'+pilotId:'aydew-entry';
 let permit=args.get('ticket')||'';
-const pilotPath=pilot&&/^[a-f0-9]{16}$/.test(pilotId)?'&pilot='+pilotId:'';
+const expiresAt=new URLSearchParams(location.search).get('until')||'';
+const pilotPath=pilot&&/^[a-f0-9]{16}$/.test(pilotId)?'&pilot='+pilotId+
+ (vault.batch?'&batch=1':'')+(/^[0-9]{10}$/.test(expiresAt)?'&until='+expiresAt:''):'';
+const pilotClosed=()=>pilot&&!!expiresAt&&(!/^[0-9]{10}$/.test(expiresAt)||Date.now()>=Number(expiresAt)*1000);
 const fromLink=/^[a-f0-9]{64}$/.test(args.get('join')||'');
 let remembered=false,ideal=null,evaluation=null;
 let invite=args.get('join')||'';
@@ -82,6 +85,7 @@ function home(title,sub,cta,go,total=''){
 }
 const publicHome=()=>location.replace('../?v=28#start');
 function start(){
+ if(pilotClosed())return home('本轮体验已结束','已生成的影像可从原浏览器查看。','返回首页',publicHome);
  if(pilot&&(!pilotPath||!/^[a-f0-9]{64}$/.test(permit)||
             !/^[a-f0-9]{64}$/.test(invite)))
   return home('本次体验已结束','请使用有效的单次内测邀请。','返回首页',publicHome);
@@ -126,7 +130,7 @@ const localTest=relay.endpoint.startsWith('http://127.0.0.1:');
 const privacyText=()=> pilot?
  (localTest?'本机离线接口测试。只使用测试素材，不发送给 OpenAI。':
  '请只选成年后的本人正脸照。照片经 Supabase 加密中转，AYDEW 在 Mac 上解密后交给 OpenAI 生成一张理想照，并给两张图评分。运营者可接触照片。OpenAI 可能按安全政策保留数据。')+
- '\n\n仅此一次。手机加密暂存原照，中转结果保留 24 小时。请用同一浏览器查看。评分仅供参考。':
+ '\n\n拍照确认或选好后即提交。手机加密暂存原照，中转结果保留 24 小时。请用同一浏览器查看。评分仅供参考。':
  (localTest?
  '照片只在本机浏览器和本地模型之间传递。请保留终端窗口，在同一浏览器查看，关闭服务前保存结果。':
  '只提交本人的成年照片。手机加密后经 Supabase（'+relay.region+'）中转，AYDEW 运营者的 Mac 会解密并处理，运营者可以接触照片。\n\n请在同一个浏览器或主屏幕 App 查看，清除网站数据会丢失取图凭证。任务超过 24 小时未完成会到期，完成后清除输入和草稿，结果保留 24 小时。')+'\n\n为方便对照，本机加密暂存第一张正脸照。删除任务时清除，过期后再次打开时清除。点影像左上角的 AYDEW 可保存或删除。AI 生成造型，并对两张正面照作六项参考评价。开启计划后分数和进度保存在本机。';
@@ -237,9 +241,9 @@ async function select(e){
  }catch(e){
   for(const p of prepared)URL.revokeObjectURL(p.url);
   error=e.message;
- }finally{
-  busy=false;render();if(error)say(error);if(replacing)resume();
- }
+ }finally{busy=false}
+ if(pilot&&!error&&photos[0]){render();return upload()}
+ render();if(error)say(error);if(replacing)resume();
 }
 $('camera').onchange=$('shots').onchange=$('one').onchange=select;
 function choose(i,camera=false){
@@ -265,7 +269,12 @@ function render(){
   $('options').setAttribute('aria-label','照片说明');
  }else text('count','0'+(index+1)+'   /   0'+list.length);
  text('photoTitle',names[index]);
- text('photoHint',tips[index]);
+ text('photoHint',pilot?(localTest?'仅限测试图 · 选好即模拟生成，不外传。':
+  '仅限成年本人。拍照或选图即同意由 AYDEW 解密并交给 OpenAI 评分、生成理想照。'):tips[index]);
+ if(pilot){
+  $('action').setAttribute('aria-describedby','photoHint');
+  $('other').setAttribute('aria-describedby','photoHint');
+ }
  $('left').disabled=index===0;$('right').disabled=index===list.length-1;
  area.replaceChildren();area.className='';
  area.onclick=()=>choose(index,!p);
@@ -292,11 +301,8 @@ function render(){
    });
   }else{
    if(pilot){
-    // Explicit consent in the review step. Picking a photo never submits it.
-    text('photoHint',localTest?'仅限测试图 · 模拟评分与生成，不外传。':
-      '仅限本人正脸照。AYDEW 解密后交给 OpenAI 生成理想照并评分。');
-    $('action').setAttribute('aria-describedby','photoHint');
-    button('action','我已成年，同意生成',upload);
+    // Only shown after a pre-submission error. Never replay on network recovery.
+    button('action','重新提交',upload);
    }else if(replacing){
     button('action','重新上传照片',()=>ask('替换原来的影像？',
      '提交成功后只保留新影像，原影像将删除，旧任务会停止。打卡记录保留，本次占用一个内测名额。\n\n'+
@@ -487,6 +493,7 @@ $('back').onclick=()=>{
 
 async function upload(){
  if(busy||task||(!invite&&!replacing)||!photos.every(Boolean))return;
+ if(pilotClosed()){clear(photos);return start()}
  if(navigator.onLine===false)return say('当前没有网络。照片仍在本机，请联网后再提交。');
  ++seq;clearTimeout(timer);
  busy=true;
@@ -520,6 +527,10 @@ async function transmit(){
  finally{busy=false}
  if(task!==t)return;
  if(outcome==='stale')return reloadReceipt();
+ if(vault.batch&&outcome==='busy'){
+  await vault.drop(t).catch(()=>{});task=pending=null;
+  render();say('当前暂不能接单。照片未进入队列，请稍后再试。');return;
+ }
  if(t.previous&&['expired','missing'].includes(outcome)){
   // The server refused admission. Distinguish an expired predecessor
   // from a collision or a replacement that has already succeeded.
@@ -531,7 +542,7 @@ async function transmit(){
  if(['denied','quota','invalid'].includes(outcome)){
   await vault.drop(task).catch(()=>{});task=pending=null;
   clear(photos);
-  return home(outcome==='quota'?'本轮名额已满':outcome==='denied'?'邀请已失效':'未能提交照片','照片没有进入队列。','返回首页',publicHome);
+  return home(outcome==='quota'?(pilot?'本轮体验已结束':'本轮名额已满'):outcome==='denied'?'邀请已失效':'未能提交照片','照片没有进入队列。','返回首页',publicHome);
  }
  if(!outcome){
   try{await accepted(task)}catch{return reloadReceipt()}

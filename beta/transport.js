@@ -8,6 +8,7 @@ const fail=message=>{throw Error(message)};
 const fragment=new URLSearchParams(location.hash.slice(1)),query=new URLSearchParams(location.search);
 const pilot=fragment.has('ticket')||query.has('pilot');
 const pilotId=query.get('pilot');
+const batch=pilot&&query.get('batch')==='1';
 const id=pilot?'aydew-pilot-v1-'+pilotId:'aydew-beta-v1',slot='ticket';
 let db;
 function b64(data){
@@ -18,7 +19,7 @@ function b64(data){
 }
 function bytes(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
 async function rpc(name,args){
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),['submit','replace'].includes(name)?90000:25000);
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),['submit','pilot_submit','replace'].includes(name)?90000:25000);
  try{
   const r=await fetch(endpoint+'/rest/v1/rpc/aydew_'+name,{
    method:'POST',redirect:'error',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',
@@ -232,7 +233,7 @@ async function report(task,i=7){
     !validPortraitSide(data,'current')||!validPortraitSide(data,'ideal'))fail('invalid');
  return data;
 }
-window.vault=Object.freeze({pilot,pilotId,open,ticket,prepare,photo,report,front,clearFront,drop,confirmReceipt,
+window.vault=Object.freeze({pilot,pilotId,batch,open,ticket,prepare,photo,report,front,clearFront,drop,confirmReceipt,
  restore,
  async viewed(t){
   if(!t.unseen)return;
@@ -253,7 +254,7 @@ window.vault=Object.freeze({pilot,pilotId,open,ticket,prepare,photo,report,front
    const row=await ticket();
    if(row?.job!==t.job||row.confirmed||row.previous)fail('stale');
   }
-  return rpc(t.previous?'replace':'submit',data);
+  return rpc(t.previous?'replace':batch?'pilot_submit':'submit',data);
  },
  status:t=>rpc('status',auth(t)),
  async forget(t){
