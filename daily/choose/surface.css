@@ -171,8 +171,12 @@ details p{text-align:center}
 /* The embedded frame cannot read the parent safe-area environment directly. */
 #app.embedded{--safe:max(14px,var(--week-top,0px));padding-bottom:max(18px,var(--week-floor,0px))}
 #app.embedded[data-page=home] #logo{grid-column:2;justify-self:center}
-.embedded .sticky{padding-bottom:max(9px,var(--week-floor,0px))}
-.embedded .sticky .text{font-size:14px;margin:0 auto;min-height:39px}
+.embedded .sticky{padding-bottom:max(9px,var(--week-floor,0px));background:none}
+.embedded .sticky::before{
+ content:"";position:absolute;inset:0 calc(0px - var(--edge)) -30px;z-index:-1;pointer-events:none;
+ background:linear-gradient(transparent,#fafaf8 18px,#fafaf8 calc(100% - 30px),transparent)
+}
+.embedded .sticky .text{font-size:14px;margin:0 auto;min-height:44px}
 .embedded .sticky .caption{letter-spacing:.02em;font-size:13px;margin-top:7px}
 .connecting{min-height:56px;display:grid;place-items:center;color:var(--sub);letter-spacing:.08em;font-size:15px}
 .embedded .cta{font-size:clamp(15px,4.35vw,18px);letter-spacing:.04em}

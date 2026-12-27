@@ -153,9 +153,14 @@ function draw(next,html,keep=false){
  page=next;app.dataset.page=page;
  if(id)app.dataset.id=id;else delete app.dataset.id;
  back.hidden=!beta&&page==='home';exit.hidden=false;
- exit.lang='zh-CN';
- exit.textContent=page==='home'?'重置':page==='ask'?'稍后':'四项';
- exit.setAttribute('aria-label',page==='home'?'重置本周安排':page==='ask'?'稍后再填':'全部项目');
+ exit.lang=page==='ask'?'en':'zh-CN';
+ exit.textContent=page==='home'?'重置':page==='ask'?'Later':'四项';
+ exit.setAttribute('aria-label',page==='home'?'重置本周安排':page==='ask'?'Later':'全部项目');
+ if(page==='review'&&beta&&host.more){
+  exit.textContent='⋯';
+  exit.setAttribute('aria-label','更多');
+  exit.setAttribute('aria-haspopup','dialog');
+ }else exit.removeAttribute('aria-haspopup');
  exit.hidden=page==='home'&&!Object.keys(answers).some(m=>Object.keys(answers[m]).length)&&adult===undefined||page==='clear';
  $('notice').hidden=true;
  const y=window.scrollY;
@@ -277,7 +282,7 @@ function phoneReview(info,rows,keep){
  approved='';
  const old=previous&&same(previous.facts,info.facts);
  const signature=JSON.stringify(info.facts);
- const local=()=>btn('local','使用本机计划'+arrow,'cta warm');
+ const local=()=>btn('local','本机安排'+arrow,'cta warm');
  const render=(label,caption,second='')=>{
   if(page!=='review'||seq!==reviewSeq||id!==m||JSON.stringify(active(m).facts)!==signature)return;
   const target=view.querySelector('.sticky');
@@ -288,19 +293,18 @@ function phoneReview(info,rows,keep){
  if(old&&previous.source==='live')return render(btn('continue','查看本次安排'+arrow,'cta'),'');
  if(completed.has(m))return render(btn('continue','查看已完成的安排'+arrow,'cta'),'今天已打勾，撤销完成后才能替换。');
  if(pending[m]&&same(pending[m].request.answers,info.facts))
-  return render(btn('recover','查看原进度'+arrow,'cta'),'只查上次结果，不会重复生成。',link('local','使用本机计划'));
+  return render(btn('recover','查看原进度'+arrow,'cta'),'只查上次结果，不会重复生成。',link('local','本机安排'));
  if(memoryOnly||!journal.available())return render(local(),'无法持久保存，暂时只在此页显示。');
  render('<div class="connecting" role="status">正在确认连接…</div>','');
  stream.available(m).then(ok=>{
   if(page!=='review'||seq!==reviewSeq||id!==m||JSON.stringify(active(m).facts)!==signature)return;
   if(!ok){
-   const localButton=old?btn('continue','查看本机计划'+arrow,'cta'):local();
+   const localButton=old?btn('continue','本机安排'+arrow,'cta'):local();
    return render(localButton,'暂时无法在线生成',link('review','重新检查连接'));
   }
   approved=signature;
-  render(btn('plan','同意并生成'+arrow,'cta warm'),
-   '仅发送本项选择给 OpenAI。'+(previous?'成功后替换本项安排。':''),
-   old?link('continue','沿用本机计划'):link('local','仅使用本机计划'));
+  render(btn('plan','OpenAI 生成'+arrow,'cta warm','aria-description="点按即同意将本项选择交给 OpenAI 生成七日计划，不含照片。"'),
+   previous?'成功后替换本项安排。':'',link(old?'continue':'local','本机安排'));
  });
 }
 function phoneMake(local){
@@ -323,11 +327,11 @@ const finalError=code=>endedAccess(code)||['locked','http-409','http-422','incom
 function phoneFailure(job,art,keep){
  const code=job.error,missing=finalError(code);
  const title=code==='paused'?'上次的安排还没取回':missing?'这次没能生成计划':'连接中断了';
- const text=plans[id]?'原计划和打卡都已保留。':missing?'已保留你的选择。':'选择还在，可以先用本机计划。';
+ const text=plans[id]?'原计划和打卡都已保留。':'已保留你的选择。';
  draw('result',art+'<section class="reading"><h2>'+title+'</h2><p class="copy">'+text+'</p></section>'+
  (!missing?btn('resume','查看原进度'+arrow,'cta'):'')+
  (plans[id]?btn('previous','回到原计划',missing?'cta':'text'):'')+
- btn('local','使用本机计划',missing&&!plans[id]?'cta':'text')+
+ btn('local','本机安排',missing&&!plans[id]?'cta':'text')+
  (missing?link('recheck','重新检查连接'):link('review','调整选择')),keep);
 }
 // Paint a tick only after the encrypted journal transaction completes.
@@ -530,7 +534,8 @@ function result(keep=false){
  const job=jobs[id],plan=job?null:plans[id];
  if(!plan&&!job)return resume();
  const facts=plan?.facts||job.context.facts;
- const art=sub(Q.goals[id]+'　·　七日计划',Q.questions[id][0].choices[facts.aim]);
+ const source=beta&&plan?.source==='live'?'OpenAI 生成':beta&&plan?.source==='local'?'本机安排':'七日计划';
+ const art=sub(Q.goals[id]+'　·　'+source,Q.questions[id][0].choices[facts.aim]);
  if(job?.error)return beta?phoneFailure(job,art,keep):failed(job,art,keep);
  const base=beta?new Date((plan?.date||stamp)+'T12:00:00'):start;
  const now=plan?index():0;
@@ -548,7 +553,7 @@ function result(keep=false){
  const dayKey=past?Object.keys(history).find(k=>session.age(plan.date,k)===day):null;
  const pastMark=past?(history[dayKey]?.done?.includes(id)?'已完成':'未记录'):'';
  const tag=job?(stream.demo?'离线演示　·　预览中':'计划预览'):
-  beta&&memoryOnly?'仅在本页显示，当前无法保存':beta&&plan.source==='local'?'本机计划':plan.source==='live'?'AI 定制':plan.source==='demo'?'离线演示　·　未调用 AI':stream.live?'当前展示本地规则示例':'本地规则示例　·　未调用 AI';
+  beta&&memoryOnly?'仅在本页显示，当前无法保存':plan.source==='live'?'AI 定制':plan.source==='demo'?'离线演示　·　未调用 AI':stream.live?'当前展示本地规则示例':'本地规则示例　·　未调用 AI';
  draw('result',art+'<div class="week" role="group" aria-label="选择日期">'+dates+'</div>'+bar+
   '<section class="reading" aria-live="polite">'+(past?'<small class="past-mark">'+pastMark+'</small>':'')+copy+'</section>'+action+
   (!job?link('review','调整选择'):'')+(!beta||memoryOnly?'<p class="caption">'+tag+'</p>':''),keep);
@@ -624,6 +629,7 @@ view.addEventListener('click',e=>{
 back.onclick=()=>{if(!busy)goBack()};
 exit.onclick=()=>{
  if(busy)return;
+ if(beta&&page==='review'&&host.more)return host.more();
  if(beta&&page==='ask'&&host.chapter?.()===id)return leavePhone();
  if(page!=='home')return home();
  draw('clear',sub('七日计划','重新开始？',beta?'清除定制计划和成长进度，保留原日记和照片。':'清除本次预览的选择和打勾，原有的资料不会变。')+

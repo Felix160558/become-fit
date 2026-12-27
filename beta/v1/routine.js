@@ -144,7 +144,7 @@ window.AydewRoutine=(()=>{
    addEventListener('online',failed,{once:true});
    w.onload=()=>done(true);
    w.onerror=failed;
-   w.src='../daily/choose/index.html?v=week42.1';
+   w.src='../daily/choose/index.html?v=week43';
    byId('shell').append(w);
   });
   pendingWeek=pending;
@@ -295,6 +295,10 @@ window.AydewRoutine=(()=>{
   measure:prev=>window.AydewAscent?.advance(prev,latest),
   project:(counts,done,s)=>window.AydewAscent?.map(window.AydewAscent.read(),counts,done,s),
   growth:()=>weekView()?.growth?.()||null,
+  more(){
+   if(active()&&weekly&&!weekly.hidden)actions.weekMenu?.();
+  },
+  home(){if(active()&&weekly&&!weekly.hidden)weekView()?.show(null)},
   context:weekContext,leave:()=>closeWeek(),chapter:()=>fromChapter,
   changed:updateHome,failed:()=>actions.weekSaveError(),
   rows:(date,offset)=>weekView()?.homeRows?.(date,offset)??null,

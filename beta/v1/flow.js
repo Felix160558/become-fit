@@ -420,6 +420,9 @@ for(const input of [$('todayCamera'),$('todayFile')]){
 }
 let savedNotice=false;
 routine.connect({hasTicket:()=>!!ticket,canStart:enabled,portrait:openPortrait,
+ weekMenu(){
+  if(stage==='plan'&&!busy)dialog('AYDEW','',b('weekHome','四项')+b('info','隐私与数据'));
+ },
  profileOpened(){if(savedNotice)dismissNotice()},
  weekSaveError(){notice('这次打卡未保存，请重试。')},
  weekError(){notice('暂时打不开计划，请联网后重试。')},
@@ -465,6 +468,7 @@ function privacy(){
  weekToDelete=null;
  dialog('隐私与数据',local?'仅使用测试素材，不发送给 OpenAI。':
  '「今日拍照」默认只在本机留影并检查光线和取景。另选「用今日照生成」并同意后才发送照片。身材照只在当前页预览。\n\n「生成理想照」仅限成年本人。确认授权并选定照片后，正脸照经 Supabase 加密中转，由 AYDEW 在 Mac 解密后发给 OpenAI 生成一张理想照，并对两张照片评分。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n处理完成后清除中转输入，结果在中转保留 24 小时。起点、理想照和评分会加密保存在当前浏览器的「我的资料」里，可分别删除。清除网站数据或设备回收存储会丢失本机记录。');
+ if(!local)$('sheetBody').querySelector('p').textContent+='\n\n七日计划：点「OpenAI 生成」后，仅将本项所需的选择加密中转给 AYDEW，再交给 OpenAI 生成计划，不附照片。「本机安排」在手机上完成，不向生成服务提交。';
  if(!validLink||!vault.weekTicket)return;
  const at=revision;
  vault.weekTicket().then(t=>{
@@ -937,6 +941,7 @@ function act(action){
  if(action==='initial')return startOver();
  if(action==='useToday')return useToday();
  if(action==='portraitHome')return openPortrait();
+ if(action==='weekHome'&&stage==='plan')return routine.week.home();
  if(action==='info')return privacy();
  if(action==='deleteWeek'&&weekToDelete)return dialog('删除文字计划资格？','删除后无法再用本次资格生成 AI 计划。已保存的计划、相册和打卡记录保留。',b('eraseWeek','确认删除'));
  if(action==='eraseWeek')return deleteWeek();
