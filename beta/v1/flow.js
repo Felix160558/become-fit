@@ -36,6 +36,15 @@ $('film').onclick=()=>{if(skipClick||stage!=='intro')return;movie.muted=false;mo
 $('film').onkeydown=e=>{if(['ArrowUp','Escape','Enter'].includes(e.key))finishFilm()};
 document.addEventListener('visibilitychange',()=>{if(stage==='intro'){if(document.hidden)clearTimeout(watchdog);else if(movie.paused)movie.play().catch(finishFilm)}});
 const still = new Image();
+let artReady=false;
+function warmArtwork(){
+ if(artReady||navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType||''))return;
+ artReady=true;
+ for(const url of ['../assets/alpine.webp','../daily/art/morning.webp']){
+  const image=new Image();
+  image.fetchPriority='low';image.src=url;
+ }
+}
 const water = new Image(),photoCleanup=[];
 let crossing;
 function endCrossing(){
@@ -60,7 +69,7 @@ bindEntry($('enter'),still,()=>{
 });
 function capture(){
  const c=guide[mode],face=mode==='face';
- const hint=face?(local?'仅限测试素材 · 选好即模拟生成':''):'仅在本机预览 · 不上传或评分';
+ const hint=face?(local?'仅限测试素材 · 选好即模拟生成':''):'仅在本机查看';
  const picks=`<button type="button" class="pill" data-do="camera" aria-label="拍照">${svg('take')}</button>
  <button type="button" class="pill" data-do="library" aria-label="相册">${svg('album')}</button>`;
  const alt=face?'正脸，目视镜头':'正面站立，从头到脚完整入镜';
@@ -165,7 +174,7 @@ function mountGlass(button, still) {
   glass.className = 'ay-inner';
   glass.setAttribute('aria-hidden','true');
   button.prepend(glass);
-  const duration = still === water ? 1000 : 1500;
+  const duration = 1000;
   glass.style.setProperty('--settle',duration+'ms');
   const dispose=prepareLens(button,glass,still,motion);
   function locate(event) {
@@ -220,7 +229,7 @@ function bindEntry(button, still, proceed) {
     if (timer !== undefined || button.hidden || button.closest('[hidden],[inert]')) return;
     if (motion.matches) return proceed();
     release(event);
-    timer=setTimeout(finish,duration);
+    timer=setTimeout(finish,Math.min(280,duration));
   });
   for (const name of ['pagehide','popstate']) window.addEventListener(name,cancel);
   motion.addEventListener?.('change',()=>{ if (motion.matches) finish(); });
@@ -333,6 +342,7 @@ function afterCover(){
  openCapture();
 }
 function dayCamera(){
+ warmArtwork();
  const day=launchDay,at=revision;
  ui.innerHTML='<div class="surface capture diary-camera">'+
    '<div class="frame"><img class="reference" alt="正脸拍摄示例"><span class="label">示例</span></div>'+
@@ -375,7 +385,7 @@ for(const input of [$('todayCamera'),$('todayFile')]){
    if(!live())return;
    const stored=await routine.put(photo.blob,request.day,live);
    if(live()&&routine.mark(request.day,true)){
-    directPlan();notice(stored?'今日照片已存到本机':'已保留今天的照片',{photoSaved:true});
+    directPlan();notice(stored?'已保存':'今日已留影',{photoSaved:true});
    }
   }catch(e){
    if(live())notice(!photo?'请换一张清晰的照片。':'未能存入本机，请重试或跳过。');
@@ -391,6 +401,8 @@ for(const input of [$('todayCamera'),$('todayFile')]){
 let savedNotice=false;
 routine.connect({hasTicket:()=>!!ticket,canStart:enabled,portrait:openPortrait,
  profileOpened(){if(savedNotice)dismissNotice()},
+ weekSaveError(){notice('这次打卡未保存，请重试。')},
+ weekError(){notice('暂时打不开计划，请联网后重试。')},
  offline:()=>{
   if(stage==='plan')issue('暂时打不开计划','请联网后再试。','重试',()=>{routine.retry();directPlan()});
  }
@@ -411,7 +423,7 @@ function resetOverlay(){
 }
 function dialog(title,message,actions=''){
  resetOverlay();
- $('sheetBody').innerHTML='<h2 id="sheetTitle" tabindex="-1" autofocus></h2><p class="sheetText"></p>'+actions+b('dismiss','关闭','dim');
+ $('sheetBody').innerHTML='<h2 id="sheetTitle" tabindex="-1" autofocus></h2><p class="sheetText"></p>'+actions+(actions.includes('data-do="dismiss"')?'':b('dismiss','关闭','dim'));
  $('sheetTitle').textContent=title;
  const copy=$('sheetBody').querySelector('p');copy.textContent=message;copy.hidden=!message;
  sheet.showModal();$('sheetTitle').focus({preventScroll:true});
@@ -457,8 +469,8 @@ function menu(){
   b('info','隐私与数据'),
   ticket&&!isActivity()&&b('delete','删除本次任务')
  ];
- const expiry=pair?(expires===Infinity?'起点与理想已保存在本机。':'本机尚未保存这组影像。中转至 '+new Date(expires).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+'。'):'';
- dialog('AYDEW · 内测 1.3',expiry,choices.filter(Boolean).join(''));
+ const expiry=pair&&expires!==Infinity?'尚未存入本机，可取回至 '+new Date(expires).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+'。':'';
+ dialog('AYDEW',expiry,choices.filter(Boolean).join(''));
 }
 function free(url){if(url)URL.revokeObjectURL(url)}
 function discard(){
@@ -485,7 +497,7 @@ function render(){
  if(stage==='capture')return capture();
  if(stage==='today')return dayCamera();
  if(stage==='body'){
-  ui.innerHTML='<div class="surface review"><div class="frame"><img alt="本次身材预览"></div><p class="note">仅本机查看 · 本轮只分析正脸</p><div class="bar choose">'+b('again','重选','pill')+b('face','返回颜值','pill')+'</div></div>';
+  ui.innerHTML='<div class="surface review"><div class="frame"><img alt="本次身材预览"></div><p class="note">仅在本机查看</p><div class="bar choose">'+b('again','重选','pill')+b('face','返回颜值','pill')+'</div></div>';
   ui.querySelector('img').src=bodyPreview;return;
  }
  if(stage==='pair')return drawPair();
@@ -506,8 +518,8 @@ function issue(title,copy,btn,action){
 }
 function openCapture(){
  if(ticket)return resume();
- if(!validLink||Date.now()>=until)return issue('本轮体验已结束','已生成的影像可在原浏览器中查看。','七日计划',openPlan);
- if(!proof(pass))return issue('请打开原内测链接','完整链接或原二维码都可以。','七日计划',openPlan);
+ if(!validLink||Date.now()>=until)return issue('暂时无法生成','已生成的影像可在原浏览器中查看。','七日计划',openPlan);
+ if(!proof(pass))return issue('请打开原链接','完整链接或原二维码都可以。','七日计划',openPlan);
  try{sessionStorage.setItem(entry+'-seen','1')}catch{}
  to('capture');
 }
@@ -553,6 +565,7 @@ function meter(n,title){
  if(stage!=='waiting'){
   portraitAgreed=false;resetOverlay();stage='waiting';render();
   ui.innerHTML='<div class="surface waiting"><div class="sculpture" aria-hidden="true"><canvas class="mist"></canvas><div class="soft-gem"></div><canvas class="jade"></canvas><canvas class="shine"></canvas></div><div class="meter"><span id="progressValue" hidden aria-hidden="true"></span><div id="progressBar" role="progressbar" aria-label="照片进度" aria-valuemin="0" aria-valuemax="100"><i></i></div><p class="note" role="status" aria-atomic="true"></p></div></div>';
+  warmArtwork();
   const stageNode=ui.querySelector('.waiting');
   try{sculpture=window.AydewJade.mount(stageNode,reduced.matches)}
   catch{stageNode.classList.add('no-gl')}
@@ -570,7 +583,7 @@ function choose(which,agreed=false){
  if(mode==='face'&&!local&&!portraitAgreed){
   if(!agreed){
    const camera=which==='camera';
-   dialog('生成理想照','仅限成年本人。选定的照片将发送给 OpenAI 评分和出图。',
+   dialog('生成理想照','仅限成年本人。照片会发给 OpenAI 评分和出图。',
     b(camera?'allowCamera':'allowLibrary',camera?'同意并拍照':'同意并选图','face-permit'));
    sheet.querySelector('.dim').textContent='取消';
    return;
@@ -605,7 +618,7 @@ for(const input of [$('camera'),$('library')]){
    if(!image){notice(e.message||'这张照片暂时无法打开，请重新选择。');return}
    const existing=await vault.ticket().catch(()=>null);
    if(existing){ticket=existing;return schedule(10)}
-   issue('未能保存回执','没有上传照片。请检查浏览器可用空间。','返回拍照',openCapture);return;
+   issue('未能保存照片','没有上传照片。请检查浏览器可用空间。','返回拍照',openCapture);return;
   }finally{busy=false}
   if(pending)await send();
  };
@@ -628,8 +641,8 @@ async function send(){
   if(t!==ticket)return;
   if(['denied','invalid','quota','busy'].includes(error)){
    await vault.drop(t);ticket=pending=null;
-   if(error==='busy')issue('暂时无法接单','照片没有进入队列，请稍后再试。','返回拍照',openCapture);
-   else issue(error==='quota'?'本轮体验已结束':'未能提交照片','照片没有进入队列。请使用最新的完整链接。','七日计划',openPlan);
+   if(error==='busy')issue('暂时无法生成','照片未提交，请稍后重试。','返回拍照',openCapture);
+   else issue(error==='quota'?'暂时无法生成':'未能提交照片','照片未提交，请打开最新链接。','七日计划',openPlan);
    return;
   }
   if(!error)await confirm(t);
@@ -772,7 +785,7 @@ async function resume(){
   }
   if(report&&Date.now()<expires){ui.hidden=false;schedule(15000);return}
   discard();
-  issue('连接暂时中断','已保留本机回执，联网后可以继续查看。','重新检查',resume);
+  issue('连接暂时中断','已保留进度，联网后继续。','重新检查',resume);
   schedule(9500);
  }
 }
@@ -786,21 +799,21 @@ function drawPair(changed=false){
  b('enlarge','<img alt="'+tag+'" draggable="false">','portrait')+
  '<div class="summary"><h1>'+tag+'</h1>'+
  b('score',fmt(report[view])+'<small> / 10</small>','total')+'</div>'+
- '<div class="lines" role="group" aria-label="AI 影像参考分 · 轻点分项查看建议"></div>'+
+ '<div class="lines" role="group" aria-label="六项评分"></div>'+
  '<div class="nexts">'+(front?b('compare',compareMark+(goal?'对照原照':'查看理想照'),'minor'):b('save','保存理想照','minor'))+
- b('plan','解锁理想的你'+svg('arrow'),'pill')+'</div></div>';
+ b('plan','解锁七日计划'+svg('arrow'),'pill')+'</div></div>';
  const image=ui.querySelector('.portrait img');
  image.alt=goal?'AI 生成的理想照':'本人原照';
  image.src=goal?ideal:front;
  ui.querySelector('.portrait').setAttribute('aria-label','放大'+image.alt);
- ui.querySelector('[data-do="plan"]').setAttribute('aria-label','解锁理想的你，开启七日计划');
+ ui.querySelector('[data-do="plan"]').setAttribute('aria-label','解锁七日计划');
  ui.querySelector('.total').setAttribute('aria-label','查看评分依据，'+fmt(report[view])+' 分');
  const lines=ui.querySelector('.lines');
  for(const [i,row] of report.rows.entries()){
   const line=document.createElement('button');line.className='line';line.dataset.do='row'+i;
   const name=document.createElement('span'),value=document.createElement('em');
   name.textContent=row.name;value.textContent=fmt(row[view]);
-  line.setAttribute('aria-label',row.name+' '+value.textContent+' 分，查看建议');
+  line.setAttribute('aria-label',row.name+' '+value.textContent+' 分');
   line.setAttribute('aria-haspopup','dialog');
   line.append(name,value);lines.append(line);
  }
@@ -814,7 +827,7 @@ function openPlan(confirmed=false){
  if(stage==='today')return skipDay();
  if(stage==='capture'||stage==='body')routine.mark();
  if(stage==='pair'&&report&&expires===Infinity&&!sameGoal()&&window.AydewGoal){
-  if(!confirmed&&AydewGoal.read())return dialog('更新计划目标？','使用本次两张照片的参考分，原有打卡记录保留。',b('switchGoal','更新目标')+b('keepGoal','保留原目标'));
+  if(!confirmed&&AydewGoal.read())return dialog('更新计划目标？','改用这组照片的评分，保留原有打卡。',b('switchGoal','更新目标')+b('keepGoal','保留原目标'));
   if(!AydewGoal.set(report.current,report.ideal,'portrait36'))return notice('无法保存目标，请检查本机存储。');
  }
  planScreen();
@@ -859,7 +872,7 @@ function act(action){
  if(action==='keepGoal')return planScreen();
  if(action==='archive')return offerArchive();
  if(action==='replacePair')return replaceArchive();
- if(action==='delete'&&ticket)return dialog('删除本次任务？','清除中转记录、本机回执和本次计划目标。「我的资料」内的照片、评分和打卡记录保留，照片可在那里单独删除。',b('erase','确认删除'));
+ if(action==='delete'&&ticket)return dialog('删除本次任务？','将清除中转记录、本次生成资格和计划目标。保留资料里的照片、评分与打卡。',b('erase','确认删除'));
  if(action==='erase')return erase();
  if(!report)return;
  if(action==='compare'&&front) {view=view==='ideal'?'current':'ideal';return drawPair(true)}
@@ -870,7 +883,7 @@ function act(action){
  if(action==='save'){
   const a=document.createElement('a');a.href=ideal;a.download='AYDEW.jpg';document.body.appendChild(a);a.click();a.remove();return;
  }
- if(action==='score')return dialog('评分依据','理想照由 AI 生成，仅作造型参考。\n'+report.method+'\n\n实拍 '+fmt(report.current)+'　→　理想 '+fmt(report.ideal));
+ if(action==='score')return dialog('评分依据','理想照由 AI 生成。\n'+report.method+'\n\n实拍 '+fmt(report.current)+'　→　理想 '+fmt(report.ideal));
  if(/^row[0-5]$/.test(action)){
   const row=report.rows[+action.slice(-1)];
   dialog(row.name,'实拍 '+fmt(row.current)+'　→　理想 '+fmt(row.ideal)+'\n\n'+row.tip);
@@ -948,11 +961,11 @@ window.addEventListener('storage',e=>{
  try{earlier=sessionStorage.getItem(entry+'-seen')==='1'}catch{}
  if(!validLink){
   if(routine.installed||warm){routine.remember();return showDay()}
-  return issue('请使用完整内测链接','从朋友发来的链接或二维码打开。','七日计划',openPlan);
+  return issue('请打开完整链接','从朋友发来的链接或二维码打开。','七日计划',openPlan);
  }
  try{ticket=await vault.open()}catch{
   if(warm||routine.installed)return showDay();
-  return issue('需要本机存储','请用普通浏览窗口打开原内测链接。','重试',()=>location.reload());
+  return issue('需要本机存储','请用Safari 打开原链接。','重试',()=>location.reload());
  }
  if(ticket){
   routine.remember();

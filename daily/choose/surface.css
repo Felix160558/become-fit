@@ -176,3 +176,15 @@ details p{text-align:center}
 .embedded .sticky .caption{letter-spacing:.02em;font-size:13px;margin-top:7px}
 .connecting{min-height:56px;display:grid;place-items:center;color:var(--sub);letter-spacing:.08em;font-size:15px}
 .embedded .cta{font-size:clamp(15px,4.35vw,18px);letter-spacing:.04em}
+
+.past-mark{display:block;text-align:right;float:right;color:#416759;font-size:14px;font-weight:500;letter-spacing:.06em}
+.embedded .topic h1,.embedded .answer,.embedded .caption{text-wrap:pretty}
+.embedded .cover h1{letter-spacing:.09em}
+.embedded .entry b{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){.embedded #view.in{animation-duration:.28s}}
+
+/* Keep all four chapter titles aligned, even when only one has a status. */
+.embedded .tile:not(:has(small)) b{margin-bottom:1.05em}
+.embedded .tiles:not(:has(small)) .tile b{margin-bottom:.5em}
+.embedded .tile:has(small) b{margin-bottom:.06em}
+.embedded .sticky:has(button.cta) {padding-bottom:max(5px,var(--week-floor,0px))}

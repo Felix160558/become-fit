@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const goals={food:'饮食',skin:'护肤',hair:'发型',move:'运动'};
-const kinds={food:'从下一餐开始',skin:'找到舒服的日常',hair:'把理想照带进生活',move:'找到自己的节奏'};
+const kinds={food:'从下一餐开始',skin:'找到舒服的日常',hair:'蓬松与线条',move:'找到自己的节奏'};
 const q=(key,title,choices,impact,section=1,when=null,help='')=>({key,title,choices,impact,section,when,help});
 const age=q('adult','你已满 18 岁吗？',{yes:'已满 18 岁',no:'还没有',unknown:'先不回答'},
  '饮食和运动共用这一次确认。信息不明时不提供成人安排。',0,null,'只确认一次，饮食和运动共用。');
@@ -37,7 +37,7 @@ skin:[
  q('timing','哪段时间最从容？',{am:'早上',pm:'晚上',short:'都忙，只留一步'},'调整提醒时机，忙碌时只安排一项。',2)
 ],
 hair:[
- q('aim','理想照里，最喜欢哪一点？',{lift:'头顶的蓬松感',part:'分缝和露额',side:'两侧的利落感',curl:'发丝的自然弧度'},'由本人指定想带进生活的细节，不默认同一种分缝。',0),
+ q('aim','想调整发型的哪里？',{lift:'头顶的蓬松感',part:'分缝和露额',side:'两侧的利落感',curl:'发丝的自然弧度'},'由本人指定想带进生活的细节，不默认同一种分缝。',0),
  q('lift','哪里最容易塌？',{front:'额前',top:'头顶',back:'后脑勺'},'把打理动作定位到选中的发根。',0,['aim','lift']),
  q('part','你喜欢露出多少额头？',{little:'只露一点',half:'露出一半左右',full:'尽量露出来'},'决定分缝位置与额前保留的发束。',0,['aim','part']),
  q('side','两侧最困扰你的是？',{ear:'耳朵附近外翘',glass:'戴眼镜会压乱',wide:'太阳穴两侧太蓬'},'针对耳边、镜腿或两侧蓬度给动作。',0,['aim','side']),

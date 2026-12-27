@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'self' 'sha256-lHcfZw/PabEAXyb1+8GLdEqEXtO+R/kRJR83wbbxOvI=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-pCeZs9G5H8C73dpnfhSioLkcMAFQpG33tXe6As95PYI='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'self' 'sha256-lHcfZw/PabEAXyb1+8GLdEqEXtO+R/kRJR83wbbxOvI=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-ejBBz0w2uK3BDq3SKbHOO/KpxWXcWhaYNBi6vx+cK8Q='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
 <meta name="theme-color" content="#e0ebf6">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
@@ -1220,7 +1220,7 @@ let canStore=true,raw=null,broken=false,notice=0,offset=0,act='',token=0,busy=fa
 
 // Public diaries start empty. The classic calendar keeps its own records.
 const storage='aydew.daily.v27',forgetTransfer=()=>{},bootFail=false;
-const privacyHint='本页的资料和打勾只存在当前浏览器。清除本页记录不会删除原版日历、计划目标或内测原任务。清理浏览器数据可能让这些记录和取图凭证一起丢失。';
+const privacyHint='清除记录会移除本机资料和打卡。历史日历、计划目标和已提交的影像任务单独保留。';
 const blank=()=>A.clearRecord(A.key(new Date()));
 const publicMap=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
 function read(){
@@ -1444,12 +1444,21 @@ const glyph=(a,id,name,cl='')=>button(a,svg(id)+'<span class="sr">'+name+'</span
 const tabs={food:'饮食',skin:'护肤',hair:'发型',move:'运动'};
 // Only the embedded beta uses a no-question starter. The standalone diary
 // and previously configured profiles keep their existing plans and safeguards.
-const beta=window.frameElement?.id==='planner'&&['?v=34&view=beta','?v=38&view=beta'].includes(location.search)&&
+const beta=window.frameElement?.id==='planner'&&['?v=34&view=beta','?v=38&view=beta','?v=41&view=beta'].includes(location.search)&&
  typeof parent.AydewWeek==='function'?parent.AydewWeek({A,svg,img,esc,button,tabs}):null;
 const basic=()=>!!beta&&!broken&&s.empty===true;
+// Only the current host can supply the checked, day-specific rows.
+const deck=beta&&parent.AydewRoutine?.week?.rows?parent.AydewRoutine.week:null;
+const selectedDay=()=>deck&&!broken?deck.rows(stamp,offset):null;
+let lastView='';
+const signature=()=>JSON.stringify([stamp,offset,selectedDay()]);
 const localPhotos=()=>s.p.adult==='yes'||basic();
 if(beta)window.aydewDiary=Object.freeze({
  entries:pairEntries,
+ showWeek(){
+  if(!deck)return;
+  if(lastView!==signature())paint();
+ },
  refreshed(){if(dialog.open&&act==='profile'){disposeAlbum();mountAlbum()}},
  canSave:()=>!broken&&localPhotos()
 });
@@ -1488,7 +1497,8 @@ function paint(){
  const ok=validPlan(),r=day(),all=ok?list():[],done=A.doneCount(s,view()),finished=!offset&&all.length&&done===all.length;
  const app=$('app'),home=$('home');
  app.querySelector('.right').hidden=!ok;app.classList.toggle('compact',all.length>=3);app.classList.toggle('locked',!ok);
- if(basic()){
+ if(deck)lastView=signature();
+ if(basic()||ok&&selectedDay()){
   app.querySelector('.right').hidden=false;app.classList.remove('locked');app.classList.add('compact');
   home.innerHTML=beta.home(s,stamp,offset,canStore);publicAfter();return;
  }
@@ -1748,7 +1758,7 @@ function dailyRibbon(){
 }
 function progressLine(){
  const g=window.AydewGoal?.read(s);
- return g?section('七日计划',leaf('已完成',Math.round(g.progress*100)+'%')+leaf(g.rubric==='portrait36'?'形象参考 · 起点与理想':'造型参考 · 起点与理想',g.start.toFixed(1)+' → '+g.target.toFixed(1))+quiet('饮食、运动、护肤和发型各占四分之一。打卡只改变进度，照片评分单独保留。')):'';
+ return g?section('七日计划',leaf('已完成',Math.round(g.progress*100)+'%')+leaf(g.rubric==='portrait36'?'起点与理想':'起点与理想',g.start.toFixed(1)+' → '+g.target.toFixed(1))+quiet('饮食、运动、护肤和发型各占四分之一。打卡只改变进度，照片评分单独保留。')):'';
 }
 function week(){
  const days=A.history(s,stamp).reverse(),n=days.filter(d=>A.doneCount(s,d.date)>0).length;
@@ -1778,9 +1788,9 @@ function refs(){
  reference('日常护发 · 美国皮肤科学会','https://www.aad.org/public/everyday-care/hair-scalp-care/hair/healthy-hair-tips');
 }
 function privacy(){
- return thin('本机记录',txt('原始记录保存在此浏览器。能打开此浏览器的人可能看到这些记录。'))+
+ return thin('本机记录',txt('能打开此应用的人也可以查看本机记录。'))+
  thin('日常记录',txt(privacyHint))+
- thin('我的影像',quiet('照片和另存的报告会加密留在当前浏览器，日期可见。每日留影只在本机检查拍摄条件。删除或清理浏览器数据会移除本机副本。内测任务单独管理。'))+
+ thin('我的影像',quiet('照片和报告在本机加密保存，日期可见。每日留影仅在本机检查拍摄条件。清理网站数据会移除本机副本和取图凭证。'))+
  (isDaily&&window.AydewGoal?.read(s)?line('clearTarget','清除七日目标',''):'')+
  line('refs','参考资料','')+button('reset','清除本机记录','ghost danger');
 }
@@ -1826,7 +1836,7 @@ function open(where,push=true){
   case 'future':return show('一周安排',future());
   case 'why':return show('安排依据',why());
   case 'privacy':return show('隐私与数据',privacy());
-  case 'reset':return show('清除本机记录',txt('将删除此入口的资料、打勾、照片和报告，无法撤销。'+(isDaily?'保留原版日历、七日目标和内测原任务。':'专属码仍有起始资料。'))+button('erase','确认清除','primary danger')+button('back','保留','ghost'));
+  case 'reset':return show('清除本机记录',txt('将删除此入口的资料、打勾、照片和报告，无法撤销。'+(isDaily?'保留原版日历、七日目标和已提交的影像任务。':'专属码仍有起始资料。'))+button('erase','确认清除','primary danger')+button('back','保留','ghost'));
   case 'refs':return show('参考资料',refs());
   case 'replay':close();return celebrate();
   case 'smart':case 'menu':if(manualAI())return show('本机推荐',smart(id==='menu'));return;
@@ -2113,8 +2123,8 @@ function rating36(r,ideal){
   (r.why?.[i]?'<small>'+esc(r.why[i])+'</small>':'')+'</div>').join('');
  return '<section class="rating36" aria-label="六项形象评分"><div class="scoreLine36"><span>'+(ideal?'理想造型':'形象印象')+'</span>'+
   '<b class="total36">'+total36(r.values)+'</b><small> / 10</small></div>'+
-  '<p class="tip36">'+esc(r.tip)+'</p><details class="rubric36"><summary>查看六项</summary>'+entries+
-  '<p>前五项各占 14%　最后一项占 30%</p><p>'+'内测模型'+' · 只评这张照片的呈现'+(ideal?'，理想造型为参考效果。':'，供个人参考。')+'</p></details></section>';
+  '<details class="rubric36"'+(beta?' open':'')+'><summary>六项评分</summary>'+entries+
+  '<details><summary>评分方法</summary><p>前五项各占 14%，最后一项占 30%。仅评照片呈现。'+(ideal?'理想照由 AI 生成。':'')+'</p></details></details></section>';
 }
 
 const backgroundShot=null;
@@ -2158,7 +2168,7 @@ function original36(m){
  if(!m.source&&(!complete||m.version!==1))return '';
  const rows=m.rows.slice(0,5).map((n,i)=>realScore(n)?leaf(photoDims[i],photoFmt(n)):'').join('');
  if(!rows)return '';
- const tag=m.source?'原内测报告 · 多视角造型':'旧版记录 · 单图造型';
+ const tag=m.source?'历史报告 · 多视角造型':'旧版记录 · 单图造型';
  const overall=complete?leaf('造型综合',photoFmt(m.total)):'';
  return '<details class="archive36"><summary>'+tag+'</summary>'+overall+rows+quiet('旧版比较的是造型与描述的匹配程度，不作为颜值分。')+'</details>';
 }
@@ -2170,19 +2180,19 @@ function report36(c){
  if(m?.rubric!=='portrait36'||!m.source||!realScore(m.total)||!Array.isArray(m.rows)||m.rows.length!==6||!m.rows.every(realScore))return null;
  const values=m.rows.map(n=>Math.round(n*10));
  if(values.some((v,i)=>v/10!==m.rows[i])||Number(total36(values))!==m.total)return null;
- return {values,tip:'内测参考 · 仅反映这张照片的呈现',why:m.tips};
+ return {values,tip:'',why:m.tips};
 }
 function label36(id,m){
  const r=report36({item:{meta:m}});
  if(r)return total36(r.values)+' 分';
  if(m?.rows?.length===5&&m.rows.every(realScore)&&realScore(m.total)&&(m.source||m.version===1))return '旧版 '+photoFmt(m.total);
  if(validObservation36(m?.frame36))return '已分析';
- if(m?.source)return '来自内测';
+ if(m?.source)return '已保存';
  return id==='ideal'?'造型参考':id==='start'?'原片':'已留存';
 }
 function photoMethod(){
  return show('拍摄与参考',thin('在本机分析',quiet('拍到头顶和双肩。只检查角度、光线和取景，方便下次对照。'))+
-  thin('内测报告',quiet('新报告的前五项各占 14%，个人辨识度与气质占 30%。缺少依据时不显示总分。'))+button('back','知道了','ghost'));
+  thin('评分方法',quiet('新报告的前五项各占 14%，个人辨识度与气质占 30%。缺少依据时不显示总分。'))+button('back','知道了','ghost'));
 }
 function modelNote(){return quiet('照片先存到本机。分析只检查角度、光线和取景。')}
 function detailPhoto(){render36()}
@@ -2195,14 +2205,14 @@ function render36(){
  if(item&&c.preview?.blob!==item.blob)c.preview={blob:item.blob,url:photoURL(item.blob)};
  const photo=item?'<img class="onePhoto" src="'+c.preview.url+'" alt="'+esc(name)+'">':'';
  const report=report36(c),score=report?rating36(report,id==='ideal'):'',hasFrame=validObservation36(m?.frame36);
- const action=!item||c.checking?'':c.issue?primary('analyzeSaved','再试一次'):hasFrame?minor('analyzeSaved','重新分析'):report?minor('analyzeSaved','检查拍摄条件'):primary('analyzeSaved','分析这张照片');
+ const action=!item||c.checking?'':c.issue?primary('analyzeSaved','再试一次'):hasFrame?minor('analyzeSaved','重新检查'):report?minor('analyzeSaved','检查拍摄条件'):primary('analyzeSaved','检查拍摄条件');
  const conditions=hasFrame&&report&&!c.issue&&!c.checking?'<details class="camera36"><summary>拍摄条件</summary>'+readout36(c)+'</details>':readout36(c);
  flowZone().innerHTML='<div class="photobox lens36'+(report?' rated36':'')+'">'+photo+score+(item?conditions:quiet(caption))+
-  (item&&!c.checking&&!hasFrame&&!c.issue&&!report?quiet('仅在本机查看角度、光线和取景。'):'')+
+
   (action?'<div class="analysis36">'+action+'</div>':'')+
   (!c.checking?(tools?'<div class="pactions">'+tools+'</div>':'')+
-    (!item&&id!==stamp?minor('pull','取回内测影像'):'')+original36(m)+
-    (item?button('portraitErase:'+id,'删除这张照片','ghost danger'):''):'')+'</div>';
+    (!item&&id!==stamp?minor('pull','取回影像'):'')+original36(m)+
+    (item?button('portraitErase:'+id,'删除照片',beta?'photo-delete-link':'ghost danger'):''):'')+'</div>';
 }
 function pairEntries(pair){
  const report=pair.report;
@@ -2333,7 +2343,7 @@ function disposeAlbum(){
 const albumLive=g=>g===albumEpoch&&dialog.open&&(validPlan()||basic());
 function photoURL(blob){const url=URL.createObjectURL(blob);albumLinks.push(url);return url}
 function photoIssue(e){
- return ({stale:'另一页更新了照片，请重新打开。',invalid:'请选清晰的单张照片。',face:'请在自然光下单人正对镜头，露出完整头部。',expired:'原任务已过期，可以从相册补入。',pending:'内测影像还在生成，稍后再取。',missing:'这个入口没有有效的取图凭证。可在原来的浏览器取回，或从相册补入。',network:'暂时连不上内测服务，稍后重试。',offline:'分析暂时不可用。可先保存，联网后再测。',cancel:'已取消。'})[e?.message]||
+ return ({stale:'另一页更新了照片，请重新打开。',invalid:'请选清晰的单张照片。',face:'请在自然光下单人正对镜头，露出完整头部。',expired:'原任务已过期，可以从相册补入。',pending:'影像还在生成，稍后再取。',missing:'这个入口没有有效的取图凭证。可在原来的浏览器取回，或从相册补入。',network:'暂时连不上服务，稍后重试。',offline:'分析暂时不可用。可先保存，联网后再测。',cancel:'已取消。'})[e?.message]||
   (e?.name==='QuotaExceededError'?'本机空间不足，请整理后再试。':'当前浏览器暂时无法安全保存。请在普通浏览窗口重试。');
 }
 async function eraseAlbum(){
@@ -2381,7 +2391,7 @@ async function mountAlbum(){
    return;
   }
   el.innerHTML='<div class="triptych">'+keys.map((k,i)=>photoTile(k,rows[i])).join('')+'</div>'+
-   '<div class="alink">'+(pull?minor('pull',rows[2]?'更新内测影像':'取回内测影像'):'')+
+   '<div class="alink">'+(pull?minor('pull',rows[2]?'更新影像':'取回影像'):'')+
    (n?minor('roll','每日留影 · '+n):'')+'</div>'+
    (isDaily?'':'<div class="receive"></div>')+
    (!n?quiet(isDaily?'每天一张，拍到头顶和双肩。':'每天一张，拍到头顶和双肩。'):'');
@@ -2393,7 +2403,7 @@ function flowZone(){return $('photoInside')}
 function photoScene(id,key){
  if(!localPhotos()||(id==='pull'&&(isMac||basic())))return back();
  if(id==='method')return isDaily?photoMethod():back();
- const title={roll:'每日留影',portrait:photoLabel(key),portraitErase:'删除这张照片',pull:'取回内测影像'}[id];
+ const title={roll:'每日留影',portrait:photoLabel(key),portraitErase:'删除这张照片',pull:'取回影像'}[id];
  show(esc(title),'<section id="photoInside"><div class="albumwait">正在打开</div></section>');
  const g=albumEpoch;
  (async()=>{
@@ -2410,7 +2420,7 @@ function photoScene(id,key){
   if(!albumLive(g))return;
   card={id:key,rev,ids,item};
   if(id==='portraitErase'){
-   flowZone().innerHTML=quiet('只删除本机「'+photoLabel(key)+'」的照片和分数。其他日期与内测原任务保留。')+button('photoDelete','确认删除','primary danger')+button('back','保留','ghost');
+   flowZone().innerHTML=quiet('只删除本机「'+photoLabel(key)+'」的照片和分数。其他日期与已提交的影像任务保留。')+button('photoDelete','确认删除','primary danger')+button('back','保留','ghost');
   }else detailPhoto();
  })().catch(e=>{if(albumLive(g))flowZone().innerHTML=quiet(photoIssue(e))});
 }
@@ -2490,7 +2500,7 @@ function showProgress(text){
 function pullPair(g){
  return new Promise((resolve,reject)=>{
   const frame=document.createElement('iframe'),nonce=crypto.randomUUID(),origin=location.origin;
-  frame.title='取回内测影像';frame.hidden=true;
+  frame.title='取回影像';frame.hidden=true;
   const finish=(e,d)=>{
    clearTimeout(timeout);window.removeEventListener('message',receive);
    frame.remove();cancelBridge=null;
@@ -2522,7 +2532,7 @@ async function beginPull(){
   chosen=entries;
   const replaceStart=pair.front&&card.ids.includes('start');
   flowZone().innerHTML='<div class="previewpair">'+entries.map(e=>'<figure><img src="'+photoURL(e.blob)+'" alt="'+photoLabel(e.id)+'"><figcaption>'+photoLabel(e.id)+'</figcaption></figure>').join('')+'</div>'+
-  quiet((pair.front?'':'原正脸暂存已失效，本次只取回理想照。')+'确认是你本人再另存。同名照片会被替换，复拍记录保留。内测任务到期后，本机副本仍保留至手动删除或浏览器清理。')+
+  quiet((pair.front?'':'原正脸暂存已失效，本次只取回理想照。')+'确认是你本人再另存。同名照片会被替换，复拍记录保留。任务到期后，本机副本仍保留至手动删除或浏览器清理。')+
   primary('savePair','存入我的资料')+(replaceStart?minor('idealOnly','保留起点，只存理想照'):'');
  }catch(e){
   if(!albumLive(g))return;
@@ -2575,12 +2585,14 @@ const motion=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
 function end(){
  clearTimeout(endTimer);cancelAnimationFrame(finishFrame);fountain?.destroy();fountain=null;$('finale').hidden=true;
 }
-function celebrate(){
+function celebrate(custom=false){
  if(!motion()){msg('今天的计划已完成');return}
  end();const guard=stamp;
  endTimer=setTimeout(()=>{
-  const count=basic()?3:list().length;
-  if(guard!==today()||offset||dialog.open||!count||(basic()?beta.mask(s,stamp)!==7:count!==A.doneCount(s,view())))return;
+  const tasks=selectedDay();
+  const count=custom?tasks?.length:basic()?3:list().length;
+  if(guard!==today()||offset||dialog.open||!count)return;
+  if(custom?!tasks.every(x=>x.done):tasks||(basic()?beta.mask(s,stamp)!==7:count!==A.doneCount(s,view())))return;
   $('award').innerHTML='<b>日日生花</b><small>今天的 '+count+' 件事，都做到了。</small>';
   $('finale').hidden=false;
   const t0=performance.now();try{fountain=window.SummitLight($('blossom'),47,true)}catch{}
@@ -2617,6 +2629,23 @@ document.addEventListener('click',async event=>{
  const el=event.target.closest('[data-action]');if(!el||el.disabled)return;
  const action=el.dataset.action,[a,v]=action.split(':'),k=view();
  if(stamp!==today()){refresh();return}
+ if(deck&&a==='habit'&&Object.hasOwn(tabs,v)){
+  end();return deck.open(v,el,offset);
+ }
+ if(deck&&a==='markWeek'&&!offset&&Object.hasOwn(tabs,v)){
+  end();
+  const date=stamp;
+  const ok=await deck.toggle(v,date);
+  if(!ok||offset||stamp!==date||today()!==date||dialog.open)return paint();
+  const tasks=selectedDay();
+  paint();
+  const row=$('home').querySelector('[data-module="'+v+'"]');
+  if(row?.classList.contains('done')){
+   row.classList.add('fresh');sparkle(row.querySelector('.seal'));
+   if(tasks?.length&&tasks.every(x=>x.done))celebrate(true);
+  }
+  return;
+ }
  if(isDaily&&publicAct(action))return;
  if(a==='clearYes'&&isDaily){if(!window.AydewGoal?.clear())return msg('未能清除');paint();return back()}
  if(!isDaily&&syncAction(a,v,el))return;

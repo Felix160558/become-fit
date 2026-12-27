@@ -74,62 +74,126 @@ window.AydewRoutine=(()=>{
   return {stamp,prefill,limited};
  }
  function weekInsets(){
-  const root=weekly?.contentDocument?.documentElement;
+  if(!weekView())return;
+  const root=weekly.contentDocument.documentElement;
   if(!root)return;
   const padding=getComputedStyle(byId('safeInsets'));
   root.style.setProperty('--week-top',padding.paddingTop);
   root.style.setProperty('--week-floor',padding.paddingBottom);
  }
- function closeWeek(dispose=false){
-  ++attempt;
-  if(!weekly)return;
-  weekly.hidden=true;
-  frame?.removeAttribute('inert');byId('header').removeAttribute('inert');
-  if(dispose){weekly.remove();weekly=null}
-  if(active())frame?.contentDocument?.querySelector('[data-week-open]')?.focus({preventScroll:true});
+ // A single embedded journal owns the four plans. The diary reads only
+ // the selected task titles, date and completion flags, never a second copy.
+ let pendingWeek=null,cancelLoad=null,beganLoad=0,unblock=()=>{},fromChapter=null,returnTo=null,scheduled=0;
+ function weekView(){
+  try{return weekly?.contentDocument?.defaultView?.AydewWeekView||null}catch{return null}
  }
- function openWeek(button){
-  if(!active()||button.disabled)return;
-  const seq=++attempt;
-  const fail=()=>{
-   if(seq!==attempt)return;
-   closeWeek(true);
-   button.disabled=false;button.textContent='加载未完成，点此重试';
-  };
-  const show=()=>{
-   if(seq!==attempt||!active()||!weekly)return;
-   if(!weekly.contentWindow?.AydewWeekView)return fail();
-   frame.setAttribute('inert','');byId('header').setAttribute('inert','');
-   weekly.hidden=false;weekInsets();
-   weekly.contentWindow.AydewWeekView.show();
-   weekly.focus({preventScroll:true});
-  };
-  if(weekly?.contentWindow?.AydewWeekView)return show();
-  if(weekly)weekly.remove();
+ function diary(){
+  try{return frame?.contentDocument?.defaultView?.aydewDiary||null}catch{return null}
+ }
+ function updateHome(){
+  if(!active()||scheduled)return;
+  scheduled=requestAnimationFrame(()=>{
+   scheduled=0;
+   if(!active())return;
+   diary()?.showWeek?.();
+   syncHeader();
+  });
+ }
+ function closeWeek(dispose=false){
+  ++attempt;unblock();fromChapter=null;
+  frame?.removeAttribute('inert');byId('header').removeAttribute('inert');
+  if(weekly)weekly.hidden=true;
+  if(dispose){
+   const prev=weekly;cancelLoad?.();weekly=null;pendingWeek=null;
+   prev?.remove();
+  }
+  if(active()&&frame?.contentDocument){
+   const back=returnTo?.isConnected?returnTo:frame.contentDocument.querySelector('[data-week-open]');
+   back?.focus({preventScroll:true});
+   updateHome();
+  }
+  returnTo=null;
+ }
+ // Treat failed or cross-origin browser error pages exactly like a failed
+ // request. Drop the broken frame so the very next tap starts a fresh load.
+ function ensureWeek(){
+  if(pendingWeek)return pendingWeek;
+  if(weekView())return Promise.resolve(weekView());
+  weekly?.remove();
   const w=weekly=document.createElement('iframe');
-  w.id='weekPlanner';w.title='定制七日计划';w.referrerPolicy='no-referrer';w.hidden=true;
+  w.id='weekPlanner';w.title='七日计划';w.referrerPolicy='no-referrer';w.hidden=true;
   w.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:none;z-index:8;background:#f7f7f4';
-  const old=button.textContent;
-  button.disabled=true;button.textContent='正在打开…';
-  const timer=setTimeout(fail,12000);
-  w.onload=()=>{
-   clearTimeout(timer);button.disabled=false;button.textContent=old;
-   if(seq===attempt)show();
-  };
-  w.onerror=()=>{clearTimeout(timer);fail()};
-  w.src='../daily/choose/index.html?v=week2';
-  byId('shell').append(w);
+  beganLoad=performance.now();
+  const pending=new Promise(resolve=>{
+   let settled=false;
+   const done=ok=>{
+    if(settled)return;
+    settled=true;clearTimeout(timer);
+    removeEventListener('offline',failed);
+    removeEventListener('online',failed);
+    if(cancelLoad===failed){cancelLoad=null;pendingWeek=null}
+    w.onload=w.onerror=null;
+    const target=ok&&weekly===w&&weekView();
+    if(!target&&weekly===w){weekly=null;w.remove()}
+    resolve(target||null);
+   };
+   const failed=()=>done(false);
+   const timer=setTimeout(failed,9000);
+   cancelLoad=failed;
+   addEventListener('offline',failed,{once:true});
+   addEventListener('online',failed,{once:true});
+   w.onload=()=>done(true);
+   w.onerror=failed;
+   w.src='../daily/choose/index.html?v=week41';
+   byId('shell').append(w);
+  });
+  pendingWeek=pending;
+  pending.then(()=>{if(pendingWeek===pending)pendingWeek=null});
+  return pending;
+ }
+ async function openWeek(button,module=null,offset=0){
+  if(!active()||button?.disabled||!button||weekly&&!weekly.hidden)return;
+  const seq=++attempt;
+  // WebKit may never fire load/error for a dropped subframe navigation.
+  if(pendingWeek&&performance.now()-beganLoad>850&&returnTo===button)cancelLoad?.();
+  unblock();returnTo=button;
+  const doc=button.ownerDocument;
+  button.setAttribute('aria-busy','true');
+  const release=()=>button.removeAttribute('aria-busy');
+  unblock=release;
+  const api=weekView()||await ensureWeek();
+  release();
+  if(seq!==attempt||!active()||frame?.contentDocument!==doc||doc.querySelector('dialog[open]'))return;
+  if(!api||!weekly){actions.weekError();return}
+  fromChapter=module;
+  frame.setAttribute('inert','');byId('header').setAttribute('inert','');
+  weekly.hidden=false;weekInsets();
+  api.show(module,offset);
+  weekly.focus({preventScroll:true});
  }
  function attachWeek(doc){
   const home=doc.querySelector('#home');
-  if(!home||home.querySelector('[data-week-open]'))return;
+  if(!home)return;
   const top=home.querySelector('.overview:not(.welcome)');
   if(!top)return;
-  const b=doc.createElement('button');
+  let b=home.querySelector('[data-week-open]');
+  const text=weekView()?.hasPlan?.()?'本周安排':'定制计划';
+  if(b){if(b.textContent!==text&&!b.hasAttribute('data-retry-clear'))b.textContent=text;return}
+  b=doc.createElement('button');
   b.type='button';b.dataset.weekOpen='';b.className='week-launch';
-  b.textContent='定制七日计划';b.onclick=()=>openWeek(b);
+  b.textContent=text;b.onclick=()=>openWeek(b);
   top.after(b);
  }
+ function primeWeek(){
+  // Local journal only. A cached personalized plan can be opened directly
+  // from the home screen. This never queries a model or sends an answer.
+  const el=frame;
+  ensureWeek().then(api=>{
+   if(!api||frame!==el||!active())return;
+   api.sync();updateHome();
+  });
+ }
+
  function clearWeek(){
   closeWeek(true);
   if(!bookLoading)bookLoading=new Promise((resolve,reject)=>{
@@ -140,7 +204,7 @@ window.AydewRoutine=(()=>{
   bookLoading.then(()=>window.AydewWeekBook.erase()).catch(()=>{
    bookLoading=null;
    const b=frame?.contentDocument?.querySelector('[data-week-open]');
-   if(b){b.textContent='定制记录未清除，重试清除';b.onclick=()=>{b.onclick=()=>openWeek(b);b.textContent='定制七日计划';clearWeek()}}
+   if(b){b.dataset.retryClear='';b.textContent='重新清除记录';b.onclick=()=>{delete b.dataset.retryClear;b.onclick=()=>openWeek(b);b.textContent='定制计划';clearWeek()}}
   });
  }
  // The host gets a storage event for the original diary iframe's successful
@@ -150,9 +214,14 @@ window.AydewRoutine=(()=>{
   if(event.key===null||event.newValue===null)return clearWeek();
   let r;try{r=JSON.parse(event.newValue)}catch{return}
   if(r.empty===true&&r.rev&&!r.basics&&!Object.keys(r.d||{}).length)return clearWeek();
-  if(weekly&&!weekly.hidden)weekly.contentWindow?.AydewWeekView?.sync();
+  weekView()?.sync();
  });
- const week=Object.freeze({context:weekContext,leave:()=>closeWeek()});
+ const week=Object.freeze({context:weekContext,leave:()=>closeWeek(),chapter:()=>fromChapter,
+  changed:updateHome,failed:()=>actions.weekSaveError(),
+  rows:(date,offset)=>weekView()?.homeRows?.(date,offset)??null,
+  toggle:(m,date)=>weekView()?.tick?.(m,date)??false,
+  open:(m,el,offset)=>openWeek(el,m,offset)
+ });
  function syncHeader(){
   const doc=frame?.contentDocument,header=byId('header');
   if(!active()||!doc)return;
@@ -187,12 +256,27 @@ window.AydewRoutine=(()=>{
   .starter .days{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;padding:14px 0;border-bottom:1px solid #5670771f}
   .starter .days button{display:grid;place-items:center;align-content:center;gap:3px;min-width:0;min-height:57px;font-size:16px;letter-spacing:0;border-radius:24px;color:#415c6b}
   .starter .days small{font-size:12px;font-weight:400}
-  .starter .days button[aria-pressed=true]{background:linear-gradient(155deg,#27516a,#376077);color:#fff}
+  .starter .days button[aria-pressed=true]{
+    background:var(--dew-sky,linear-gradient(155deg,#ffffffcd,#d3edf488));color:#153348;
+    box-shadow:var(--dew-shadow,inset 0 0 0 1px #b7d5de);font-weight:600
+  }
+  #home .overview .date{min-height:44px;border-radius:24px}
+  @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+    .starter .days button[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1px currentColor}
+  }
   .starter .taskbody{width:100%;gap:11px;display:flex;align-items:center}
   .starter .item{flex:1 1 auto}.starter .when{flex:0 0 36px;color:#69818d;font-size:14px}
   .starter .ink{font-size:clamp(14px,4vw,17px);font-weight:520;line-height:1.7}
   .starter .taskbody .seal{margin-left:auto}
   .starter .task:last-child{border-bottom:none}
+  .starter .week-task .taskbody{gap:7px;line-height:1.45}
+  .week-task .desc{display:block;margin-top:4px}
+  .week-task .when{letter-spacing:.04em}
+  .week-task.done .ink:after{display:none}
+  .week-task.done .ink{text-decoration:line-through;text-decoration-color:#be863e;text-decoration-thickness:1px}
+  .starter .rest-day{padding:28px 0;text-align:center}
+  #home [aria-busy=true]{opacity:.55;transition:opacity .18s .15s}
+  @media(min-height:740px){.starter:has(.week-task) .week-task{min-height:93px}}
   @media(max-height:700px){.starter .days{padding:8px 0}.starter .days button{min-height:48px}.compact .starter .task{min-height:61px}}
   .hero .sky{background:linear-gradient(#d1e2f5e6,#f4f2ef20 39%,#fff3dd33 55%,#fdfbf8ee 91%,var(--paper)),var(--ridge) 53% 28%/cover}
   body.daily .hero{min-height:calc(155px + var(--safe))}
@@ -213,7 +297,7 @@ window.AydewRoutine=(()=>{
    if(source.sheet)adopt();else source.addEventListener('load',adopt,{once:true});
   }
   if(hasDew||!doc.querySelector('meta[name="aydew-daily-release"]'))return;
-  const script=doc.createElement('script');script.src=new URL('v1/glass.js?v=32',location.href);
+  const script=doc.createElement('script');script.src=new URL('v1/glass.js?v=41',location.href);
   doc.head.appendChild(script);
  }
  function safeInsets(){
@@ -233,7 +317,7 @@ window.AydewRoutine=(()=>{
    frame.onload=()=>{
     album?.close();album=null;
     observer?.disconnect();
-    const doc=frame.contentDocument,win=frame.contentWindow;
+    const doc=frame.contentDocument,win=doc?.defaultView;
     if(!doc?.getElementById('app')||!win.aydewDiary){resolve(null);return}
     placeStyle(doc);safeInsets();
     observer=new MutationObserver(syncHeader);
@@ -241,14 +325,18 @@ window.AydewRoutine=(()=>{
     syncHeader();frame.style.visibility='visible';resolve(win);
    };
   });
-  frame.src='../daily/?v=38&view=beta';
+  frame.src='../daily/?v=41&view=beta';
   byId('shell').append(frame);
   return ready;
  }
  function show(){
   const pending=mount();
   frame.hidden=false;syncHeader();
-  pending.then(win=>{if(pending===ready&&active()&&!win)actions.offline()});
+  pending.then(win=>{
+   if(pending!==ready||!active())return;
+   if(!win)return actions.offline();
+   primeWeek();
+  });
  }
  function hide(){
   closeWeek();

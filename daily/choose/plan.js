@@ -62,7 +62,7 @@ function skin(a,d){
  }else if(a.aim==='less'){
    title=less[a.crowd];why='原有医嘱和必要的防晒照常保留。';
  }else{
-   title=calm[a.trigger];why='先从一件容易回想的事开始，不推断泛红的病因。';
+   title=calm[a.trigger];why='留意今天什么时候感觉最舒服。';
  }
  const stable=a.feel==='react'?'偶尔敏感，先不换新产品。':'先维持舒服的步骤。';
  const available={both:'沿用熟悉的洁面和保湿。',cream:'只沿用耐受的保湿。',wash:'沿用耐受的洁面。',none:'不要求购买新品。'}[a.shelf];

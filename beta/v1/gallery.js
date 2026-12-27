@@ -11,7 +11,7 @@ window.AydewGallery=(root,{keys,rows,tiles,slot,focus,pick,open,history,personal
  const opts=doc.createElement('div');
  opts.className='gallery-options';opts.hidden=true;opts.id='galleryOptions';
  opts.innerHTML=(history?action('roll','每日留影'):'')+(personal?action('edit','编辑资料'):'')+
-  (legacy?action('pull','取回内测影像'):'')+action('privacy','隐私与数据');
+  (legacy?action('pull','取回影像'):'')+action('privacy','隐私与数据');
  cap.append(opts);
  more.setAttribute('aria-controls',opts.id);
  function options(show){opts.hidden=!show;more.setAttribute('aria-expanded',String(show))}

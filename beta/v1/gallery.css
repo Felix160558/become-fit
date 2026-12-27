@@ -115,3 +115,7 @@
  .profile .photo-steps button[aria-pressed=true]::after{animation:focused .33s ease both}
  @keyframes focused{from{opacity:0;transform:scaleX(.1)}to{opacity:1;transform:scaleX(1)}}
 }
+
+#pane .photo-delete-link{display:flex;justify-content:center;margin:12px auto 0;min-height:44px;padding:0 18px;color:#93453b;font-size:14px;background:none;box-shadow:none}
+#pane .rating36 details details{font-size:13px;color:var(--muted);margin-top:1em}
+#pane .rating36 details details summary{display:inline-flex;align-items:center;min-height:44px}
