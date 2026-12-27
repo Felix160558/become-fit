@@ -4,7 +4,11 @@ const {apikey,endpoint,spki}=window.relay;
 const enc=new TextEncoder(),hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
 const random=n=>crypto.getRandomValues(new Uint8Array(n));
 const fail=message=>{throw Error(message)};
-const id='aydew-beta-v1',slot='ticket';
+// The opt-in pilot gets an isolated receipt. Never replace a legacy portrait.
+const fragment=new URLSearchParams(location.hash.slice(1)),query=new URLSearchParams(location.search);
+const pilot=fragment.has('ticket')||query.has('pilot');
+const pilotId=query.get('pilot');
+const id=pilot?'aydew-pilot-v1-'+pilotId:'aydew-beta-v1',slot='ticket';
 let db;
 function b64(data){
  const bytes=new Uint8Array(data);
@@ -118,8 +122,13 @@ function checkJPEG(raw,limit){
  if(raw.length<6||raw.length>limit||raw[0]!==255||raw[1]!==216||raw[2]!==255||
     raw.at(-2)!==255||raw.at(-1)!==217)fail('invalid');
 }
-async function prepare(photos,invite,previous=null){
- if(!Array.isArray(photos)||photos.length!==3)fail('invalid');
+async function prepare(photos,invite,previous=null,approval=null){
+ if(!Array.isArray(photos)||photos.length!==(pilot?1:3))fail('invalid');
+ if(pilot){
+  if(previous||approval?.consent!=='aydew-openai-portrait-1'||
+     !/^[a-f0-9]{64}$/.test(approval.ticket)||!/^[a-f0-9]{16}$/.test(pilotId)||
+     !/^[a-f0-9]{64}$/.test(invite))fail('invalid');
+ }else if(approval!==null)fail('invalid');
  const files=await Promise.all(Array.from(photos,async f=>{
   if(!(f instanceof Blob)||f.type!=='image/jpeg'||!f.size||f.size>frontLimit)fail('invalid');
   const raw=new Uint8Array(await f.arrayBuffer());
@@ -131,7 +140,8 @@ async function prepare(photos,invite,previous=null){
  const wrapped=await crypto.subtle.encrypt({name:'RSA-OAEP'},key,raw);
  const aes=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
  raw.fill(0);
- const packed=enc.encode(JSON.stringify({v:2,photos:files.map(f=>b64(f.buffer))}));
+ const payloadType=pilot?{v:3,ticket:approval.ticket,consent:approval.consent}:{v:2};
+ const packed=enc.encode(JSON.stringify({...payloadType,photos:files.map(f=>b64(f.buffer))}));
  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode('aydew-v1:'+job+':input')},aes,packed);
  packed.fill(0);
  const payload=new Uint8Array(ct.byteLength+12);payload.set(iv);payload.set(new Uint8Array(ct),12);
@@ -222,7 +232,7 @@ async function report(task,i=7){
     !validPortraitSide(data,'current')||!validPortraitSide(data,'ideal'))fail('invalid');
  return data;
 }
-window.vault=Object.freeze({open,ticket,prepare,photo,report,front,clearFront,drop,confirmReceipt,
+window.vault=Object.freeze({pilot,pilotId,open,ticket,prepare,photo,report,front,clearFront,drop,confirmReceipt,
  restore,
  async viewed(t){
   if(!t.unseen)return;

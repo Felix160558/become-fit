@@ -3,18 +3,31 @@
 const $=id=>document.getElementById(id);
 const {vault,relay}=window;
 const args=new URLSearchParams(location.hash.slice(1));
-const wantsNew=args.has('replace');
+const {pilot,pilotId}=vault;
+const wantsNew=!pilot&&args.has('replace');
+const entryKey=pilot?'aydew-pilot-entry-'+pilotId:'aydew-entry';
+let permit=args.get('ticket')||'';
+const pilotPath=pilot&&/^[a-f0-9]{16}$/.test(pilotId)?'&pilot='+pilotId:'';
 const fromLink=/^[a-f0-9]{64}$/.test(args.get('join')||'');
 let remembered=false,ideal=null,evaluation=null;
 let invite=args.get('join')||'';
-if(location.hash)history.replaceState(null,'',location.pathname+'?v=28');
+if(location.hash)history.replaceState(null,'',location.pathname+(pilot?'?v=31':'?v=28')+pilotPath);
 if(!/^[a-f0-9]{64}$/.test(invite))invite='';
 try{
- if(invite){sessionStorage.setItem('aydew-entry',invite);remembered=sessionStorage.getItem('aydew-entry')===invite}
- else invite=sessionStorage.getItem('aydew-entry')||'';
+ if(pilot){
+  if(args.has('ticket')){
+   if(invite&&pilotPath&&/^[a-f0-9]{64}$/.test(permit))
+    sessionStorage.setItem(entryKey,JSON.stringify({invite,permit}));
+  }else{
+   const cached=JSON.parse(sessionStorage.getItem(entryKey)||'{}');
+   invite=cached.invite||'';permit=cached.permit||'';
+  }
+ }else if(invite){sessionStorage.setItem(entryKey,invite);remembered=sessionStorage.getItem(entryKey)===invite}
+ else invite=sessionStorage.getItem(entryKey)||'';
 }catch{}
 const shots=['正脸近照','正面全身','侧身全身'],tips=['单人正对镜头，露出五官和头发','从头顶拍到鞋底','侧身站直，双臂自然下垂'];
-const photos=[null,null,null],results=[null,null];
+if(pilot){shots.length=tips.length=1;$('shots').multiple=false}
+const photos=shots.map(()=>null),results=[null,null];
 const sheet=$('sheet');
 let sizing;
 let task=null,replacing=null,pending=null,deadline=0,mode='',busy=false,index=0,target=0,timer,toast,seq=0;
@@ -69,10 +82,13 @@ function home(title,sub,cta,go,total=''){
 }
 const publicHome=()=>location.replace('../?v=28#start');
 function start(){
+ if(pilot&&(!pilotPath||!/^[a-f0-9]{64}$/.test(permit)||
+            !/^[a-f0-9]{64}$/.test(invite)))
+  return home('本次体验已结束','请使用有效的单次内测邀请。','返回首页',publicHome);
  index=0;render();
 }
 function retake(){
- if(busy||!task?.confirmed||task.previous)return;
+ if(pilot||busy||!task?.confirmed||task.previous)return;
  clearTimeout(timer);++seq;
  replacing=task;task=pending=null;
  clear(results);clear(photos);
@@ -107,7 +123,11 @@ function relTime(iso){
  return (d.getMonth()+1)+' 月 '+d.getDate()+' 日 '+pad(d.getHours())+':'+pad(d.getMinutes());
 }
 const localTest=relay.endpoint.startsWith('http://127.0.0.1:');
-const privacyText=()=> (localTest?
+const privacyText=()=> pilot?
+ (localTest?'本机离线接口测试。只使用测试素材，不发送给 OpenAI。':
+ '仅限本人已成年正脸照。照片加密中转至 AYDEW 处理端，解密后交给 OpenAI 生成一张理想照并对两张图评分。运营者可接触照片。OpenAI 可能按安全政策保留数据。')+
+ '\n\n仅此一次。手机加密暂存原照，中转结果保留 24 小时。请用同一浏览器查看。评分仅供参考。':
+ (localTest?
  '照片只在本机浏览器和本地模型之间传递。请保留终端窗口，在同一浏览器查看，关闭服务前保存结果。':
  '只提交本人的成年照片。手机加密后经 Supabase（'+relay.region+'）中转，AYDEW 运营者的 Mac 会解密并处理，运营者可以接触照片。\n\n请在同一个浏览器或主屏幕 App 查看，清除网站数据会丢失取图凭证。任务超过 24 小时未完成会到期，完成后清除输入和草稿，结果保留 24 小时。')+'\n\n为方便对照，本机加密暂存第一张正脸照。删除任务时清除，过期后再次打开时清除。点影像左上角的 AYDEW 可保存或删除。AI 生成造型，并对两张正面照作六项参考评价。开启计划后分数和进度保存在本机。';
 function privacy(){
@@ -136,6 +156,7 @@ async function erase(){
   await vault.forget(task);
   if(sameGoal())window.AydewGoal.clear();
   task=pending=null;clear(results);clear(photos);
+  if(pilot){permit=invite='';try{sessionStorage.removeItem(entryKey)}catch{}}
   start();say('已删除本次任务。');
  }catch{home('暂未确认删除','请联网后重试。','重新删除',erase)}
  finally{busy=false}
@@ -195,7 +216,7 @@ async function select(e){
  if(task||busy||!files.length)return;
  const open=photos.map((p,i)=>p?null:i).filter(n=>n!==null);
  const slots=e.target===$('shots')?open:[target];
- if(files.length>slots.length)return say('最多再选 '+slots.length+' 张，请按正脸、全身、侧身的顺序选择。');
+ if(files.length>slots.length)return say(pilot?'只需一张正脸照。':'最多再选 '+slots.length+' 张，请按正脸、全身、侧身的顺序选择。');
  const prepared=[];
  busy=true;
  button('action','正在读取照片');
@@ -238,7 +259,9 @@ function render(){
  const list=photos,names=shots;
  if(mode!=='review')setMode('review');
  const p=list[index],area=$('subject'),nav=$('navigator');
- text('count','0'+(index+1)+'   /   0'+list.length);
+ if(pilot){
+  for(const key of ['count','left','right','navigator','photoTitle'])$(key).hidden=true;
+ }else text('count','0'+(index+1)+'   /   0'+list.length);
  text('photoTitle',names[index]);
  text('photoHint',tips[index]);
  $('left').disabled=index===0;$('right').disabled=index===list.length-1;
@@ -251,7 +274,7 @@ function render(){
  }
  button('replace',p?'更换':'',()=>choose(index));
  nav.replaceChildren();
- names.forEach((name,n)=>{
+ if(!pilot)names.forEach((name,n)=>{
   const b=document.createElement('button');
   b.setAttribute('aria-current',String(n===index));b.setAttribute('aria-label',name);
   b.textContent=['正脸','全身','侧身'][n]+(list[n]?' ✓':'');
@@ -309,7 +332,7 @@ function plan(){
  else apply();
 }
 function pairMenu(){
- $('retake').hidden=$('returnHome').hidden=false;
+ $('retake').hidden=pilot;$('returnHome').hidden=false;
  ask('我的影像',localTest?'关闭服务前请保存理想照。':'请在 '+relTime(deadline)+' 前保存理想照。\n删除任务会同时移除本机暂存的正脸照。','保存理想照',()=>save(ideal,'portrait'),'管理照片');
  $('cancel').onclick=privacy;
  $('pairTools').hidden=false;
@@ -461,7 +484,8 @@ async function upload(){
  meter(2,'正在加密照片');
  let error='';
  try{
-  const row=await vault.prepare(photos.map(p=>p.blob),invite,replacing);
+  const approval=pilot?{ticket:permit,consent:'aydew-openai-portrait-1'}:null;
+  const row=await vault.prepare(photos.map(p=>p.blob),invite,replacing,approval);
   task=row.task;pending=row.data;replacing=null;
  }catch{
   try{
@@ -550,7 +574,8 @@ async function accepted(t){
  if(!t.confirmed)await vault.confirmReceipt(t);
  if(task!==t)return;
  pending=null;clear(photos);
- try{sessionStorage.removeItem('aydew-entry')}catch{}
+ try{sessionStorage.removeItem(entryKey)}catch{}
+ permit='';
  invite='';
 }
 async function reloadReceipt(){
@@ -640,6 +665,7 @@ async function update(){
   if(status.status==='failed'){
    await vault.clearFront(t).catch(()=>{});
    if(ticket!==seq)return;
+   if(pilot)return home('本次未完成','没有收到完整的理想照与评分。为避免重复消耗，不会自动重试。','返回首页',publicHome);
    return home('生成未完成','请确认第一张是清晰的单人正脸。\n本次原片已清除。','重新上传照片',retake);
   }
   if(status.status==='queued'){
@@ -647,7 +673,8 @@ async function update(){
   }
   if(status.status!=='running'||!Number.isInteger(status.count)||status.count<0||status.count>6)throw Error('invalid');
   const count=status.count;
-  meter(15+10*count,count===6?'正在生成理想照':count<2?'正在整理你的照片':'正在设计你的造型');
+  if(pilot)meter(15+10*count,count===6?'正在传回结果':count>=4?'正在对照两张照片':count>=2?'正在生成理想照':'正在读取正脸照');
+  else meter(15+10*count,count===6?'正在生成理想照':count<2?'正在整理你的照片':'正在设计你的造型');
   poll(5000);
  }catch(e){
   if(ticket!==seq)return;
@@ -739,10 +766,11 @@ window.addEventListener('pagehide',()=>{
   }).catch(()=>{});
  }
  try{
+  if(pilot&&!pilotPath)return start();
   task=await vault.open();
   if(task?.confirmed&&wantsNew)retake();
   else if(task)await update();
-  else if(fromLink&&remembered)location.replace('../?v=28#first');
+  else if(!pilot&&fromLink&&remembered)location.replace('../?v=28#first');
   else start();
  }catch{home('需要本机存储','请用普通浏览窗口打开原邀请链接，允许保存取图凭证。','重试',()=>location.reload())}
 })();
