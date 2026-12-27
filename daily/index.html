@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'self' 'sha256-X4yzX/oCMvb6XoNse7ODjFitpXaemmTFRM4rvxxxal4=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-JJIbpE9vyb3/0RG+5+Hpkg6mfiL0TUkBB2H/gIxdwws='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'self' 'sha256-lHcfZw/PabEAXyb1+8GLdEqEXtO+R/kRJR83wbbxOvI=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-WWW9w1FhYKkz60LxtE1ObitOkU5Cg6KbgqxQjKkMwAE='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
 <meta name="theme-color" content="#e0ebf6">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
@@ -12,15 +12,15 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="AYDEW">
 <title>四项日常 · AYDEW</title>
-<meta name="aydew-release" content="27">
-<link rel="preload" href="./song.woff2?v=27" as="font" type="font/woff2" crossorigin>
+<meta name="aydew-daily-release" content="28">
+<link rel="preload" href="./song.woff2?v=28" as="font" type="font/woff2" crossorigin>
 <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest?v=19">
 <script src="store.js?v=14"></script>
 <script src="plan.js?v=14"></script>
-<script src="goal.js?v=27"></script>
+<script src="goal.js?v=28"></script>
 <link rel="icon" href="../apple-touch-icon.png">
-<style>@font-face{font-family:"AYDEW Song";src:url("./song.woff2?v=27") format("woff2");font-weight:400 650;font-display:swap;font-style:normal}
+<style>@font-face{font-family:"AYDEW Song";src:url("./song.woff2?v=28") format("woff2");font-weight:400 650;font-display:swap;font-style:normal}
 :root{--song:"AYDEW Song","Songti SC",STSong,"SimSun","Noto Serif CJK SC",serif;--paper:#fdfbf8;--ink:#142f43;--text:#273e4b;--muted:#546978;--gold:#97591d;--rule:#3149601b;--sun:#d3934f;--ridge:url("../assets/alpine.webp");--nature:url("../daily/art/morning.webp");--ease:cubic-bezier(.17,.74,.21,1);--pad:clamp(18px,6.4vw,34px);--safe:max(9px,env(safe-area-inset-top));--floor:max(17px,env(safe-area-inset-bottom));color:var(--text);font:450 16px/1.6 var(--song);background:#e9eff1;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%;color-scheme:light}
 *,*:before,*:after{box-sizing:border-box;font-family:var(--song);-webkit-tap-highlight-color:transparent}
 body,h1,h2,h3,p,figure,ul{margin:0}button,input,select,textarea,option{border:0;border-radius:0;outline-offset:3px;padding:0;margin:0;background:none;color:inherit;text-align:inherit;font:inherit;font-family:var(--song);appearance:none;-webkit-appearance:none}
@@ -73,6 +73,7 @@ h1{font-size:clamp(27px,7.6vw,34px);line-height:1.6;letter-spacing:.105em;text-i
 .chapter{position:relative;gap:1px;flex-direction:column;font-size:14px;font-weight:530;letter-spacing:.12em;min-width:0}
 .still{display:block;flex:none;pointer-events:none;aspect-ratio:1.5;background:var(--nature) var(--x,.08%) var(--y,.08%)/200.6% 200.6% no-repeat}
 .still.skin,.still.move{--x:99.9%}.still.hair,.still.move{--y:99.9%}
+.chapter .todayHint{font-size:11px;line-height:1.45;letter-spacing:.035em;color:var(--muted);margin-top:2px}
 .chapter .still{width:117%;-webkit-mask-image:radial-gradient(ellipse 50% 48%,black 49%,transparent 98%);mask-image:radial-gradient(ellipse 50% 48%,black 49%,transparent 98%)}
 .kept span:last-child:after{content:'';width:4px;height:4px;border-radius:50%;background:var(--sun);position:absolute;margin:3px 0 0 3px}
 footer,.actions{justify-content:center;gap:18px}
@@ -198,11 +199,16 @@ input::-webkit-date-and-time-value{text-align:left}input::-webkit-datetime-edit{
 .apic,.previewpair img{width:100%;aspect-ratio:3/4;border-radius:60px 60px 16px 16px;overflow:hidden;display:grid;place-items:center;background:linear-gradient(152deg,#e0eaf0,#f0f0eb 66%,#fbeddb);box-shadow:inset 0 0 0 1px #3254720b}
 .apic svg{width:23px;height:23px;stroke-width:1.3;color:#547181}
 .apic img,.previewpair img{width:100%;height:100%;object-fit:cover;object-position:center 30%}
+.apic{position:relative}.apic img{display:block;position:absolute;inset:0}
+.apic img.pairStart,#pendingPair figure:first-child img{object-position:50% 84%}
 .triptych .center .apic{background:linear-gradient(152deg,#fcf2de,#f9e3c6 68%,#f3d9b5);outline:1px solid #dbb17a;outline-offset:3px}
 .center .apic svg{width:29px;height:29px;color:#8c531d}.atile b{margin-top:10px}.atile small{font-size:12px;letter-spacing:.035em;color:var(--muted)}
 .alink,.pactions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 19px}
 .alink .subtle,.photobox .subtle{font-size:14px;color:var(--tone);min-height:44px;letter-spacing:.04em}
-.alink:empty{display:none}
+.alink:empty,.receive:empty{display:none}
+.receive{text-align:center}
+.receive .subtle{color:var(--tone);letter-spacing:.05em;min-height:44px;font-size:14px;padding:0 10px}
+.album-note{display:inline-flex;align-items:center;min-height:44px;color:var(--tone);font-size:14px;letter-spacing:.04em}
 #album .quiet,.photobox .quiet{margin:5px auto 0;font-size:13px;line-height:1.65;text-align:center}
 .albumhistory{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:18px}.albumhistory .atile{letter-spacing:.01em;font-size:12px}
 .albumhistory .apic,.previewpair img{border-radius:17px}.previewpair{display:flex;align-items:flex-start;justify-content:center;text-align:center}
@@ -232,6 +238,59 @@ body.daily #home a{color:var(--muted);text-decoration:none}
 @media(max-height:710px){.profile .lead{margin-bottom:6px}.facts{padding:5px 0 16px}#album{margin-bottom:10px}body.daily .welcome .grid{margin:11px 0}.profile .line{padding:9px 0}}
 @media(prefers-reduced-motion:reduce){.aconsole i{animation:none}}
 
+.receive .device{display:flex;align-items:baseline;justify-content:center;gap:5px;flex-wrap:wrap}
+.receive .device summary{font-size:13px;letter-spacing:.02em;color:var(--muted);list-style:none;margin:0;padding:12px 8px}
+.device summary::-webkit-details-marker{display:none}
+.receive .device details[open]{flex-basis:100%}
+.receive .device details[open] summary{padding-bottom:0}
+.receive .digits,.checkDevice .digits{font-size:29px;letter-spacing:.1em;color:var(--tone);font-variant-numeric:tabular-nums;word-spacing:.26em;text-align:center;line-height:1.4;margin-top:14px}
+.receive .quiet{margin:4px 0}
+.checkDevice{text-align:center}
+.checkDevice button.digits{display:block;margin:12px auto;min-height:56px;padding:0 18px;border-radius:22px;background:var(--rule)}
+.checkDevice .ghost{text-align:center}
+
+/* Portrait checks in the private edition stay inline with the image. */
+.lens36{display:flex;flex-direction:column;align-items:stretch;text-align:center}
+.lens36 .onePhoto{object-fit:contain;max-height:min(42svh,420px);margin:3px auto 13px;box-shadow:0 5px 20px #1b385210}
+.lens36 .analysis36 .primary{margin-top:17px}
+.lens36 .pactions{margin-top:3px}
+.lens36 .danger{color:var(--muted);font-size:13px;min-height:44px}
+.lens36 .readout36{width:100%;margin:5px 0}
+.lens36 .glow36{height:2px;width:64px;margin:10px auto 15px;border-radius:4px;background:linear-gradient(90deg,transparent,#ba823c,transparent);animation:glimmer 1s ease-in-out infinite alternate}
+.lens36 .facts36{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px 0 10px}
+.lens36 .facts36 div+div{border-left:1px solid var(--rule)}
+.lens36 .facts36 small,.lens36 .facts36 b{display:block;line-height:1.55}
+.lens36 .facts36 b{font-weight:550;color:var(--ink);letter-spacing:.04em;font-size:clamp(14px,4svw,17px)}
+.lens36 .facts36 small{font-size:12px;color:var(--muted);letter-spacing:.10em;margin-bottom:3px}
+.lens36 .archive36{font-size:13px;color:var(--muted);margin:2px 0 6px}
+.lens36 .archive36 summary{padding:13px 0}
+.lens36 .archive36 .pair{display:flex;justify-content:space-between;align-items:center;padding:7px 4px;border-bottom:1px solid var(--rule);font-size:14px}
+@media(prefers-reduced-motion:reduce){.lens36 .glow36{animation:none}}
+
+
+/* One portrait, one number, details on demand. */
+.lens36.rated36 .onePhoto{max-height:min(35svh,350px);margin-bottom:10px}
+.rating36{font-weight:400;color:var(--ink);text-align:center;padding:0 1px}
+.scoreLine36{display:flex;align-items:baseline;justify-content:center;gap:6px}
+.scoreLine36 span{font-size:14px;letter-spacing:.12em;margin-right:4px}
+.scoreLine36 .total36{font-weight:500;font-size:36px;line-height:1.25;font-variant-numeric:tabular-nums}
+.scoreLine36 small,.rating36 p,.criterion36 small,.camera36{color:var(--muted);font-size:13px;line-height:1.65}
+.rating36 p{margin:7px 0}
+.rating36 .tip36{font-size:15px;line-height:1.65;letter-spacing:.025em;max-width:24em;margin:6px auto;color:var(--ink)}
+.rubric36 summary,.camera36 summary{display:block;list-style:none;padding:13px;cursor:pointer;min-height:44px}
+.rubric36 summary{color:#65502e;font-size:16px;letter-spacing:.11em}
+.rubric36 summary::-webkit-details-marker,.camera36 summary::-webkit-details-marker{display:none}
+.rubric36 summary:after,.camera36 summary:after{content:"";display:inline-block;width:6px;height:6px;vertical-align:3px;margin-left:10px;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg)}
+.rubric36[open] summary:after,.camera36[open] summary:after{transform:rotate(225deg);vertical-align:0}
+.criterion36{border-top:1px solid var(--rule);text-align:left;padding:9px 2px;line-height:1.5;font-size:15px}
+.criterion36 div{display:flex;align-items:baseline;justify-content:space-between}
+.criterion36 b{font-variant-numeric:tabular-nums;font-weight:550;font-size:17px}
+.criterion36 small{display:block;margin-top:2px}
+.criterion36:last-of-type{border-bottom:1px solid var(--rule);margin-bottom:11px}
+.lens36.rated36 .pactions{border-top:1px solid var(--rule);margin-top:8px;padding-top:5px}
+.lens36 .portraitWait36{font-size:14px;line-height:1.7;color:var(--muted);margin:9px 0}
+.lens36 .portraitWait36 button{margin-top:0}
+
 </style>
 </head>
 <body class="daily">
@@ -260,7 +319,7 @@ body.daily #home a{color:var(--muted);text-decoration:none}
  </header>
  <section id="home" aria-label="今日计划"><div class="waiting" aria-label="正在打开日常"></div></section>
  <noscript>请用开启 JavaScript 的浏览器打开日常。</noscript>
-<div class="links"><a href="../?v=27">AYDEW 首页</a><button type="button" id="invite">邀请朋友</button></div></main><script src="../invite.js?v=20"></script>
+<div class="links"><a href="../?v=28">AYDEW 首页</a><button type="button" id="invite">邀请朋友</button></div></main><script src="../invite.js?v=20"></script>
 <dialog id="sheet" aria-labelledby="sheetTitle"><div id="pane"></div></dialog>
 <canvas id="stardust" hidden></canvas>
 <button id="finale" aria-label="关闭完成动画" hidden><canvas id="blossom"></canvas><span id="award"></span></button>
@@ -388,6 +447,245 @@ function movement(s,k){
  return choices;
 }
 
+// The coach calendar is independent of the first diary entry. Legacy profiles keep movement().
+function strength35(s,k){
+ if(!s.coachAnchor)return null;
+ const p=s.p,d=getDay(s,k),budget=Number(p.minutes);
+ if(d.done?.push||!Number.isFinite(budget))return [];
+ // Reuse the established safety gates and recovery options on a non-strength phase.
+ const walks=movement({...s,anchor:shift(k,-1)},k);
+ if(!walks.length||p.goal==='routine'||budget<10||d.short||d.energy==='tired'||d.sleepFeel==='poor')return walks;
+ const scheduled=date=>{
+  const phase=diff(date,s.coachAnchor),override=getDay(s,date).strengthDay;
+  return phase>=0&&(override==='strength'||(!override&&[0,2,4].includes(phase%7)));
+ };
+ const yesterday=getDay(s,shift(k,-1));
+ const trained=r=>r.done?.exercise&&r.records?.exercise?.strength;
+ const recovery=note=>walks.map(x=>({...x,why:note}));
+ if(!scheduled(k))return recovery('今天轻松活动，漏掉的训练不用补。');
+ // A recorded push-only day allows the legs and a supine movement. Every other
+ // strength plan here includes the legs. Unknown completed workouts are conservative.
+ if(yesterday.done?.exercise&&yesterday.records?.exercise?.strength!==false)
+  return recovery('昨天练过了，今天让肌肉休息，轻松走走就好。');
+ const lower=!!yesterday.done?.push;
+ const minutes=[25,20,15,10].find(n=>n<=budget),rounds=minutes>=20?2:1;
+ const typical=p.sets>0?Math.floor(p.habit/p.sets):0;
+ const wall=!(typical>=5),ample=typical>=20&&Number(p.reserve)>=5;
+ const start=wall?5:ample?20:Math.min(16,Math.max(3,typical-3));
+ const base=['body35',minutes,rounds,wall,ample,start].join('/');
+ const moves={
+  legs:[ample?'徒手深蹲':'椅子坐站',ample?10:6,ample?12:8,ample?'脚掌踩稳，向后坐到舒适深度，膝盖朝向脚尖，再站起。':'把稳固的椅子靠墙放好，缓慢坐下，再踩稳站起。'],
+  bridge:['臀桥',ample?10:6,ample?12:8,'仰卧屈膝，双脚踩实，抬髋至躯干和大腿成直线，慢慢放下。'],
+  core:['仰卧交替抬脚',4,6,'仰卧屈膝，双脚踩地，腰背保持稳定，左右脚轮流轻抬再放下，自然呼吸。']
+ };
+ if(!lower){
+  moves.push=[wall?'靠墙俯卧撑':'俯卧撑',start,wall?8:Math.min(start+4,24),wall?'面对稳固墙面，双手撑墙，屈肘靠近再推回。':'双手略宽于肩，身体保持直线，缓慢屈肘下降，再推起。'];
+  moves.back=['站姿 W 夹背',8,10,'屈肘成 W 形，放松肩膀，肩胛轻轻向后靠，停 1 秒再放松。'];
+ }
+ // Only two recent completed prescriptions can justify a change. Missing a
+ // scheduled session breaks the streak even if older easy entries still exist.
+ const sessions=[];
+ let missed=false;
+ for(let i=1;i<=6&&sessions.length<2;i++){
+  const r=getDay(s,shift(k,-i));
+  if(trained(r))sessions.push(r);
+  else if(r.done?.push||scheduled(shift(k,-i)))missed=true;
+ }
+ const [last,before]=sessions;
+ // Keep a previously reduced dose through gaps or a legs-only day. Older
+ // prescriptions can lower the starting point but cannot trigger progression.
+ const prior=Object.keys(s.d).filter(date=>date<k&&trained(s.d[date])).sort().reverse();
+ const load={base,rounds,mode:lower?'lower':'full'};
+ const hard=last?.rating==='hard'||(lower&&yesterday.rating==='hard');
+ const increased=[];
+ for(const [id,[name,initial,limit]] of Object.entries(moves)){
+  const cap=minutes===10?initial:minutes===20?Math.min(limit,initial+1):limit;
+  const read=r=>{
+   const a=r?.records?.exercise?.load;
+   return a?.base===base&&a.rounds===rounds&&Number.isInteger(a[id])&&a[id]>=2&&a[id]<=cap?a[id]:null;
+  };
+  const previous=read(last);
+  let n=previous;
+  if(n===null){
+   for(const date of prior){
+    const r=s.d[date],a=r.records.exercise.load;
+    if(read(r)!==null){n=Math.min(initial,read(r));break}
+    // Earlier plans stored only push reps and a slash-separated baseline.
+    if(id==='push'&&typeof a?.base==='string'&&a.base.startsWith([minutes,rounds,wall].join('/')+'/')&&Number.isInteger(a.push)&&a.push>=2){
+     n=Math.min(initial,a.push);break;
+    }
+   }
+   n??=initial;
+  }
+  if(hard)n=Math.max(2,Math.floor(n*.8));
+  else if(!missed&&previous!==null&&n<cap&&last.rating==='easy'&&before?.rating==='easy'&&read(before)===n){
+   n++;increased.push(name);
+  }
+  load[id]=n;
+ }
+ const reason=hard?'上次偏吃力，这次减少每组次数。':increased.length?
+  '连续两次练完都觉得轻松。'+increased.map(x=>x+(x===moves.core[0]?'每侧':'')).join('、')+'每组加 1 次。':
+  '按今天的状态做，次数是上限，少做的不用补。';
+ const why=(lower?'昨天做过俯卧撑，今天练腿、臀和核心。':'')+reason;
+ const time=d.trainTime||p.exercise,at=mark(p,time);
+ const warm=minutes===10?2:3;
+ const make=(id,order)=>{
+  const line=key=>moves[key][0]+(key==='core'?' 每侧 ':' ')+load[key]+' 次';
+  const title=(lower?'下肢与核心':'全身力量')+' · '+rounds+' 轮';
+  const label=title+' · '+minutes+' 分钟 · 先做'+moves[order[0]][0];
+  const blocks=[['热身','原地慢走 '+warm+' 分钟，活动髋部'],
+   ...order.map((key,i)=>[i?'':'每轮',line(key)]),
+   ['间歇','动作和轮次之间休息 45 秒，必要时多休息'],
+   ['收尾','慢走 1 分钟。留有余力，有不适就停']];
+  const guide=['按顺序做 '+rounds+' 轮，每个动作共 '+rounds+' 组。动作放慢，每组留 2～3 次余力，时间到就结束。',...order.map(key=>line(key)+'。'+moves[key][3])];
+  return {id,label,title,kind:'move',slot:'exercise',at,time,minutes,strength:true,
+   desc:line(order[0])+' · 每个动作 '+rounds+' 组',why,guide,blocks,load:{...load}};
+ };
+ return lower?[make('lower',['legs','bridge','core']),make('lowerCore',['core','bridge','legs'])]:
+  [make('full',['push','legs','back','bridge','core']),make('fullLegs',['legs','push','bridge','back','core'])];
+}
+
+// One deterministic, offline-capable rule set for both endpoints. The model may select
+// a candidate but cannot write instructions, amounts, or change any of these gates.
+function makeCoach35(A){
+ const date=k=>typeof k==='string'&&/^\d{4}-\d\d-\d\d$/.test(k)&&Number.isFinite(Date.parse(k))&&A.shift(k,0)===k;
+ const enumOf=(v,allowed,empty='')=>allowed.includes(v)?v:empty;
+ const num=(v,hi,lo=0)=>v!==''&&v!=null&&Number.isFinite(+v)&&+v>=lo&&+v<=hi?+v:null;
+ const meals=['first','second','third'];
+ const menuNames=new Set(A.foodNames);
+ const allowedTitle=x=>menuNames.has(x)?x:'';
+ const types={goal:['strong','shape','routine'],proteinPref:['meat','plant','both'],cook:['home','out','any'],pattern:['unknown','high','mixed'],equipment:['bell','none'],skinType:['mixed','normal','oily','dry'],sensitive:['yes','no'],dairy:['yes','no']};
+ function profile(p){
+  const out={};
+  for(const f of ['adult','safe','foodSafe','moveSafe'])out[f]=p[f]==='yes'?'yes':'no';
+  for(const [k,values] of Object.entries(types))out[k]=enumOf(p[k],values);
+  for(const k of ['wake','bed','first','second','third','exercise'])out[k]=/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(p[k])?p[k]:'';
+  return {...out,block:p.block?.trim()?'!':'',injury:p.injury?.trim()?'!':'',minutes:enumOf(+p.minutes,[5,10,15,20,25,30],5),
+   height:num(p.height,250,80),habit:num(p.habit,999)||0,sets:num(p.sets,99)||0,reserve:num(p.reserve,100),
+   mealCount:+p.mealCount===3?3:2,sourceTrain:p.sourceTrain===true,skinEdited:p.skinEdited===true};
+ }
+ function summarize(d){
+  const x={done:{},records:{}};
+  for(const k of [...meals,'exercise','push','enough'])if(d.done?.[k]){
+   const r=d.records?.[k]||{};
+   x.done[k]=true;
+   if(meals.includes(k))x.records[k]={title:allowedTitle(r.title)};
+   if(k==='exercise'){
+    const a=r.load||{},load={base:/^(?:body35\/)?[0-9a-z/]{2,74}$/.test(a.base)?a.base:''};
+    for(const f of ['rounds','legs','push','back','core','bridge'])if(Number.isInteger(a[f])&&a[f]>0&&a[f]<=50)load[f]=a[f];
+    x.records.exercise={strength:r.strength===false?false:r.strength===true?true:null,load};
+   }
+  }
+  x.mealCount=+d.mealCount===3?3:2;
+  if(d.prefer)x.prefer=Object.fromEntries(meals.filter(k=>allowedTitle(d.prefer[k])).map(k=>[k,d.prefer[k]]));
+  for(const k of ['reported','stop','short'])if(d[k]===true)x[k]=true;
+  for(const kind of ['skin','hair']){
+   const c=d[kind];
+   if(c?.status==='done')x[kind]={status:'done',choice:enumOf(c.choice,careIds)};
+  }
+  for(const [field,allowed] of Object.entries({
+   rating:['easy','fine','hard','pain'],hunger:['hungry','full','fine'],energy:['pain','rest','tired','ready'],
+   strengthDay:['strength','recover'],skinFeel:['dry','ok','sting'],hairFeel:['flat','frizz','ok'],sleepFeel:['poor','fine']
+  }))if(allowed.includes(d[field]))x[field]=d[field];
+  if(d.actual?.balance)x.actual={balance:enumOf(d.actual.balance,['all','veg','grain','both'])};
+  return x;
+ }
+ function snapshot(s,day){
+  if(!date(day)||!s?.p||!s.d)throw Error('date');
+  const p=profile(s.p);
+  if(!p.goal||p.adult!=='yes'||A.problems(p).length)throw Error('profile');
+  const d={};
+  for(let i=-13;i<=6;i++){
+   const k=A.shift(day,i);
+   if(s.d[k])d[k]=summarize(s.d[k]);
+  }
+  const weight=num(A.latest({...s,measure:s.measure||{}},day,'weight')?.value,350,25);
+  return {v:35,day,p,d,trainingPaused:!!s.trainingPaused,weight};
+ }
+ function effective(s,plan){
+  if(!plan||!date(plan.anchor))return s;
+  const p={...s.p},t=plan.defaults||{};
+  // Only fill missing values in older signed defaults. User edits always win.
+  if(p.sourceTrain&&!Number.isFinite(p.reserve)&&p.reserve==null&&+p.habit===t.habit&&+p.sets===t.sets){
+   if(Number.isFinite(t.reserve))p.reserve=t.reserve;
+   if([5,10,15,20,25,30].includes(t.minutes))p.minutes=t.minutes;
+  }
+  if(!p.skinEdited&&!p.skinType&&t.skinType){p.skinType=t.skinType;p.sensitive=t.sensitive}
+  return {...s,p,coachAnchor:plan.anchor};
+ }
+ function previous(s,k,field){
+  for(let i=0;i<=2;i++){const d=A.getDay(s,A.shift(k,-i));if(d[field])return d[field]}
+  return '';
+ }
+ const skin={
+  soft:{title:'温和洁面与保湿',at:'睡前',label:'护理好了',steps:['温水轻洗一次，指腹带过，轻按吸干。','皮肤微湿时，薄涂一层惯用的无香保湿乳。']},
+  patch:{title:'干处保湿',at:'睡前',label:'护理好了',steps:['温和清洁后，在两颊干处薄涂一层惯用保湿乳。','容易出油的地方按需少涂，不揉搓。']},
+  calm:{title:'今晚简化护理',at:'睡前',label:'护理好了',steps:['温和清洁一次，不用磨砂。','轻按吸干，薄涂一层平时耐受的无香保湿乳。']},
+  pause:{title:'暂停刺激性护理',at:'现在',label:'已暂停',steps:['停用引起刺痛的产品，今天不试新品。','若不适持续或加重，请咨询皮肤科医生。']}
+ };
+ const hair={
+  part:{title:'自然三七分',at:'出门前',label:'整理好了',steps:['头发微湿时，用手指顺着发旋分出三七线。','轻抬发根，向后理顺，约 1 分钟。']},
+  lift:{title:'让发根蓬松一点',at:'出门前',label:'整理好了',steps:['分好三七线，指腹托起容易塌的一侧。','用冷风顺着发根轻吹，约 30 秒。']},
+  shape:{title:'收拢两侧轮廓',at:'出门前',label:'整理好了',steps:['指尖蘸少量水，顺着三七分的弧度向后带。','双手轻拢鬓角，不拉扯，约 30 秒。']},
+  smooth:{title:'顺着发流整理',at:'出门前',label:'整理好了',steps:['指腹顺着发丝轻轻整理，两侧各一次。','微湿时自然晾干，今天不用热风。']}
+ };
+ const careIds=[...Object.keys(skin),...Object.keys(hair)];
+ function careChoices(s,k,kind){
+  const face=kind==='skin',feel=previous(s,k,kind+'Feel'),last=A.getDay(s,A.shift(k,-1))[kind];
+  let ids=face?(feel==='sting'?['pause']:feel==='dry'?['patch','soft']:s.p.skinType==='mixed'?['patch','soft','calm']:['soft','calm']):
+   feel==='flat'?['lift','part']:feel==='frizz'?['smooth','shape']:['part','lift','shape','smooth'];
+  if(last?.status==='done'&&ids.length>2)ids=ids.filter(i=>i!==last.choice);
+  return ids.map(id=>({id,...(face?skin:hair)[id]}));
+ }
+ function care(s,k,kind,dayPlan){
+  const opts=careChoices(s,k,kind),done=A.getDay(s,k)[kind];
+  if(done?.status==='done'&&done.choice){
+   const saved=(kind==='skin'?skin:hair)[done.choice];
+   if(saved?.steps)return {...saved,id:done.choice};
+  }
+  return opts.find(q=>q.id===dayPlan?.[kind])||opts[0];
+ }
+ function foods(s,k,prior=[]){
+  const today=A.getDay(s,k),items=A.mealPlan(s,k);
+  if(!items.length||today.prefer||today.swap||meals.some(x=>today.done?.[x]))return [];
+  const y=A.getDay(s,A.shift(k,-1));
+  const used=new Set([...prior,...meals.map(key=>y.done?.[key]?y.records?.[key]?.title:y.prefer?.[key])].filter(allowedTitle));
+  const choices=[];
+  for(let n=0;n<6;n++){
+   const prefer={};
+   for(const {slot,options} of items){
+    if(!options.length)continue;
+    const rotated=options.slice(n%options.length).concat(options.slice(0,n%options.length));
+    const list=rotated.filter(x=>!Object.values(prefer).includes(x[0]));
+    const x=list.find(x=>!used.has(x[0]))||list[0];
+    if(x)prefer[slot]=x[0];
+   }
+   const titles=Object.values(prefer),label=titles.join('、');
+   if(titles.length===items.length&&!choices.some(t=>t.label===label))choices.push({id:'plate'+n,label,prefer});
+  }
+  return choices;
+ }
+ function apply(s,k,plan){
+  const state=effective(s,plan),d=A.getDay(state,k);
+  if(!state.coachAnchor||d.reported)return null;
+  const rule=plan.days?.[k],next={...d};
+  const slots=A.mealPlan(state,k);
+  if(!d.prefer&&!d.swap&&!meals.some(x=>d.done?.[x])&&slots.length){
+   const menu=rule?.food;
+   if(menu&&slots.every(row=>row.options.some(o=>o[0]===menu[row.slot]))&&new Set(slots.map(m=>menu[m.slot])).size===slots.length){
+    next.prefer=Object.fromEntries(slots.map(m=>[m.slot,menu[m.slot]]));next.menuFrom=next.prefer;
+   }else next.prefer=foods(state,k)[0]?.prefer;
+  }
+  const opts=A.movement(state,k);
+  if(!d.pick&&!d.done?.exercise&&opts.some(o=>o.id===rule?.move)){
+   next.model={id:rule.move,stamp:JSON.stringify(A.selector(state,k,opts))};
+  }else delete next.model;
+  return {...state,d:{...state.d,[k]:next}};
+ }
+ return {date,snapshot,profile,effective,apply,care,careChoices,foods,previous};
+}
+
+function smartMovement35(s,k){return strength35(s,k)??movement(s,k)}
 function dishes(p,k,keys,slot){
  const morning=keys.length===3&&slot==='first';
  const opts=(morning?breakfast:mains).filter(a=>p.proteinPref==='both'||a[4]===p.proteinPref);
@@ -441,11 +739,11 @@ function meals(s,k){
   const time=useSaved?r.mealTimes[slot]:p[slot];
   const appetite=prev.hunger==='hungry'?'昨天容易饿，今天可以再添半碗主食。':prev.hunger==='full'?'昨天吃得太撑，今天先少盛一点，饿了再添。':'按平时的饭量盛，没吃饱可以再添。';
   const historyNote=({both:'昨天主食和蔬菜都少，今天两样都留一份。',grain:'昨天主食少，今天记得配上主食。',veg:'昨天菜少，今天先盛一份蔬菜。'})[prev.actual?.balance];
-  const guide=[x[1]+'。',x[2]+'。',x[3]+'。',appetite];
+  const grain=s.coachAnchor&&prev.hunger==='hungry'?x[1]+'（饿时可再添半碗）':x[1]; const guide=[grain+'。',x[2]+'。',x[3]+'。',appetite];
   if(historyNote)guide.push(historyNote);
   if(p.cook==='out')guide.push('点餐时看看有没有配菜，少了可以单点。');
   if(slot===keys.at(-1))guide.push('睡前又饿了，可以吃点水果'+(p.dairy==='yes'&&p.proteinPref!=='plant'?'或喝杯牛奶':'')+'。');
-  const desc=[x[1].replace(/^熟/,'').replace('土豆和米饭合计','主食'),x[2].replace('去骨熟','').replace(/^熟/,'').replace('约',''),'菜 '+x[3].slice(-3)].join(' · ');
+  const desc=[(grain===x[1]?grain:x[1]+'起').replace(/^熟/,'').replace('土豆和米饭合计','主食'),x[2].replace('去骨熟','').replace(/^熟/,'').replace('约',''),'菜 '+x[3].slice(-3)].join(' · ');
   return {slot,kind:'food',time,at:mark(p,time),title:x[0],byMenu:r.menuFrom?.[slot]===x[0],desc,guide,why:(p.pattern==='high'?'你平时偏重蛋白质食物，这餐也配了主食和蔬菜。':'这餐有主食、蛋白质食物和蔬菜。')+'份量仅供参考，不能据此判断全天是否吃够。',options:options.length};
  });
 }
@@ -474,7 +772,7 @@ function rows(s,k){
   return out;
  }
  if(!s.p.goal||problems(s.p).length)return out;
- let list=meals(s,k),opts=movement(s,k);
+ let list=meals(s,k),opts=smartMovement35(s,k);
  if(opts.length){
   const model=r.model,valid=model&&model.stamp===JSON.stringify(selector(s,k,opts));
   let picked=opts.find(x=>x.id===(valid?model.id:r.pick))||opts[0];
@@ -516,7 +814,8 @@ function swapMeal(s,k,slot){
  if(d.menuFrom)delete d.menuFrom[slot];
  return true;
 }
-const api={slots,menus,swapMeal,clock,fmt,key,shift,diff,dateName,wakeDay,nextChange,mark,goal,mode,level,entered,clearRecord,getDay,dayEdit,history,recent,lastStrength,movement,meals,selector,rows,flip,doneCount,markMeasure,latest,problems,canEat,canMove,path};
+const api={slots,menus,swapMeal,clock,fmt,key,shift,diff,dateName,wakeDay,nextChange,mark,goal,mode,level,entered,clearRecord,getDay,dayEdit,history,recent,lastStrength,movement:smartMovement35,meals,mealPlan,foodNames:[...breakfast,...mains].map(x=>x[0]),selector,rows,flip,doneCount,markMeasure,latest,problems,canEat,canMove,path};
+api.coach=makeCoach35(api);
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.AY=api;
 })(globalThis);
 
@@ -688,7 +987,8 @@ async function detect(rgba, width, height) {
       const x=i%cls.w, y=Math.floor(i/cls.w);
       const w=Math.exp(box.d[i*4+2])*stride, h=Math.exp(box.d[i*4+3])*stride;
       const cx=(x+box.d[i*4])*stride, cy=(y+box.d[i*4+1])*stride;
-      const points=Array.from(key.d.subarray(i*10,i*10+5),(v,j)=>((j%2?y:x)+v)*stride);
+      // Eyes and nose, including the vertical coordinate needed by the portrait view.
+      const points=Array.from(key.d.subarray(i*10,i*10+6),(v,j)=>((j%2?y:x)+v)*stride);
       boxes.push({score,x:cx-w/2,y:cy-h/2,w,h,points});
     }
   }
@@ -703,89 +1003,53 @@ async function detect(rgba, width, height) {
     const [a,b,c,d]=rect(other);
     const area=Math.max(0,Math.min(x+w,a+c)-Math.max(x,a))*
                Math.max(0,Math.min(y+h,b+d)-Math.max(y,b));
-    if(area/(w*h+c*d-area)<=.3) fail();
+    if(area/(w*h+c*d-area)<=.3) throw Error('group');
   }
   return best;
 }
 
-// Pillow's separable bicubic filter with scaled support, edge replication
-// outside the source image and intermediate 8-bit rounding.
-function taps(extent) {
-  const scale=extent/224, radius=Math.max(1,scale);
-  return Array.from({length:224},(_,i)=>{
-    const center=(i+.5)*scale;
-    const start=Math.max(0,Math.floor(center-2*radius+.5));
-    const end=Math.min(extent,Math.floor(center+2*radius+.5));
-    const w=[];
-    let sum=0;
-    for(let j=start;j<end;j++) {
-      const a=Math.abs(j+.5-center)/radius;
-      const v=a<1?1+a*a*(1.5*a-2.5):a<2?2+a*(-4+a*(2.5-.5*a)):0;
-      sum+=v;
-      w.push(v);
-    }
-    return {start,w:w.map(v=>Math.round(v/sum*4194304))};
-  });
-}
-function crop({data,width,height},{x,y,w,h},head) {
-  const extent=round(h*(head?1.85:4.65));
-  if((!head && height-y<3.65*h) || width<.72*extent) return null;
-  const top=Math.max(0,round(y-h*(head?.58:.46)));
-  const left=round(x+w/2-extent/2);
-  const filter=taps(extent), mid=new Uint8Array(extent*224*3), rgb=new Uint8Array(224*224*3);
-  function sample(dst,p,src,start,step,coeff) {
-    let r=2097152,g=r,b=r;
-    for(let i=0;i<coeff.length;i++) {
-      const j=start+i*step, v=coeff[i];
-      r+=src[j]*v; g+=src[j+1]*v; b+=src[j+2]*v;
-    }
-    dst[p]=Math.min(255,Math.max(0,r>>22));
-    dst[p+1]=Math.min(255,Math.max(0,g>>22));
-    dst[p+2]=Math.min(255,Math.max(0,b>>22));
+// Runs inside the shipped YuNet closure, with the same detector and rejection
+// of multiple faces. A face can be usable even when no waist-up crop fits.
+window.aydewPortrait36=async canvas=>{
+ const ow=canvas.width,oh=canvas.height;
+ if(!ow||!oh||Math.min(ow,oh)<96)fail();
+ let face,image;
+ for(const bound of [384,640]){
+  const scale=Math.min(1,bound/Math.max(ow,oh)),thumb=document.createElement('canvas');
+  thumb.width=Math.round(ow*scale);thumb.height=Math.round(oh*scale);
+  const ctx=thumb.getContext('2d',{alpha:false,willReadFrequently:true});
+  ctx.imageSmoothingQuality='high';ctx.drawImage(canvas,0,0,thumb.width,thumb.height);
+  image=ctx.getImageData(0,0,thumb.width,thumb.height);
+  thumb.width=thumb.height=1;
+  try{face=await detect(image.data,image.width,image.height);break}
+  catch(error){if(error.message!=='face'||scale===1||bound===640)throw error}
+ }
+ const {x,y,w,h,points:[lx,ly,rx,ry,nx,ny]}=face;
+ const {data,width,height}=image;
+ if(![x,y,w,h,lx,ly,rx,ry,nx,ny].every(Number.isFinite)||Math.min(w,h)<27||
+    ![lx,rx,nx].every(v=>v>0&&v<width)||![ly,ry,ny].every(v=>v>0&&v<height)||
+    rx-lx<.27*w||ny<=(ly+ry)/2||Math.abs(nx-(lx+rx)/2)>.25*w)fail();
+ // Only coarse photography cues leave this function. Never keep landmarks,
+ // infer skin health or turn exposure into an appearance rating.
+ const center=(lx+rx)/2/width,angle=Math.abs(Math.atan2(ry-ly,rx-lx));
+ const tilted=angle>.112,turned=Math.abs(nx-(lx+rx)/2)>.15*w;
+ const near=w/width>.66||h/height>.63||y<.10*h||y+h>height||x<0||x+w>width;
+ const far=w/width<.225||h/height<.17;
+ const off=Math.abs(center-.5)>.12;
+ let n=0,black=0,white=0,a=0,b=0,na=0,nb=0;
+ for(let j=Math.max(0,Math.ceil(y+.26*h));j<Math.min(height,y+.76*h);j++)
+  for(let i=Math.max(0,Math.ceil(x+.18*w));i<Math.min(width,x+.82*w);i++){
+   const k=(j*width+i)*4,L=(54*data[k]+183*data[k+1]+19*data[k+2])/256;
+   if(L<22)black++;if(L>246)white++;n++;
+   if(i<x+w*.5){a+=L;na++}else{b+=L;nb++}
   }
-  const line=new Uint8Array(extent*3);
-  for(let row=0;row<extent;row++) {
-    const base=Math.min(height-1,top+row)*width;
-    for(let i=0;i<extent;i++) {
-      const j=(base+Math.max(0,Math.min(width-1,left+i)))*4;
-      line[i*3]=data[j];line[i*3+1]=data[j+1];line[i*3+2]=data[j+2];
-    }
-    for(let i=0;i<224;i++) sample(mid,(row*224+i)*3,line,filter[i].start*3,3,filter[i].w);
-  }
-  for(let i=0;i<224;i++) for(let j=0;j<224;j++)
-    sample(rgb,(i*224+j)*3,mid,(filter[i].start*224+j)*3,224*3,filter[i].w);
-  return rgb;
-}
-
-window.aydewFace=async canvas=>{
-  const {width:ow,height:oh}=canvas;
-  if(Math.min(ow,oh)<96 || ow*oh>32000000) fail();
-  if(Math.max(ow,oh)>1024) {
-    const thumb=document.createElement('canvas');
-    const scale=1024/Math.max(ow,oh);
-    thumb.width=Math.round(ow*scale);
-    thumb.height=Math.round(oh*scale);
-    const ctx=thumb.getContext('2d');
-    ctx.imageSmoothingQuality='high';
-    ctx.drawImage(canvas,0,0,thumb.width,thumb.height);
-    canvas=thumb;
-  }
-  const {width,height}=canvas;
-  const image=canvas.getContext('2d').getImageData(0,0,width,height);
-  const face=await detect(image.data,width,height);
-  const {x,y,w,h,points:[lx,ly,rx,ry,nx]}=face;
-  if(!(Math.min(w,h)>=32 && y>=0 && y+h<=height &&
-       rx-lx>=.29*w && Math.abs(nx-(lx+rx)/2)<=.22*w)) fail();
-  let frame=null;
-  const span=Math.hypot((rx-lx)/width,(ry-ly)/height*oh/ow);
-  if(lx>=0 && rx<=width && ly>=0 && ly<=height && ry>=0 && ry<=height && span>0 && span<=1)
-    frame={x:(lx+rx)/(2*width),y:(ly+ry)/(2*height),w:span};
-  const head=crop(image,face,true), body=crop(image,face,false);
-  if(!head && !body) fail();
-  return {head,body,frame};
+ if(!n||!na||!nb)fail();
+ const light=white/n>.22?'bright':black/n>.3?'dim':Math.abs(a/na-b/nb)>49?'side':'soft';
+ return {v:36,state:'ready',light,tilt:turned?'turned':tilted?'tilted':'level',
+  distance:near?'near':far?'far':'good',position:off?'off':'center'};
 };
-})();
-</script>
+
+})();</script>
 <script>// Summit light. Absolute time, no timers, listeners or external resources.
 window.SummitLight = function (canvas, seed = 1, all = false) {
   const c = canvas.getContext('2d');
@@ -974,7 +1238,7 @@ function read(){
  broken=true;return blank();
 }
 let s=read();
-const classicURL='classic.html?v=27';
+const classicURL='classic.html?v=28';
 function legacySummary(){
  return '<a class="line" href="'+classicURL+'"><span><b>原版日历</b><small>查看过往记录、自定计划和购物清单</small></span><em>打开'+svg('next')+'</em></a>';
 }
@@ -1055,6 +1319,38 @@ function publicAfter(){
  addEventListener('pageshow',e=>{if(e.persisted)refreshLegacy()});
 }
 
+
+function dailyReady35(t=s){
+ return !t.empty&&t.p.adult==='yes'&&t.p.safe==='yes'&&!A.problems(t.p).length&&A.coach.date(t.anchor);
+}
+function coachProfile35(t=s){
+ // Existing dumbbell rows have their own loads and progression.
+ return dailyReady35(t)&&t.p.equipment!=='bell'?A.coach.effective(t,{anchor:t.anchor}):t;
+}
+function care35(id,k=view(),t=s){
+ const saved=A.getDay(t,k)[id];
+ if(!dailyReady35(t)||saved?.status==='done'&&!saved.choice)return practices[id];
+ return A.coach.care(t,k,id);
+}
+function feedback35(d){
+ if(!dailyReady35()||offset)return '';
+ return thin('皮肤',chipList('skinFeel',{ok:'舒服',dry:'干紧',sting:'刺痛'},d.skinFeel))+
+  thin('头发',chipList('hairFeel',{ok:'合适',flat:'容易塌',frizz:'毛躁'},d.hairFeel));
+}
+function chapter35(id,k){
+ if(!dailyReady35())return '';
+ if(id==='food'||id==='move'){
+  const rows=schedule(k).filter(x=>x.kind===id);
+  const d=A.getDay(s,k),x=rows[0];
+  const label=!x?'已暂停':rows.every(t=>d.done?.[t.slot])?'已完成':id==='food'?(rows.length===3?'三餐':'两餐'):x.strength?'力量日':'轻活动';
+  return '<small class="todayHint">'+esc(label)+'</small>';
+ }
+ const q=care35(id,k),d=A.getDay(s,k)[id];
+ const label=d?.status==='done'?'已完成':d?.step&&d.step!==q.title?'自定安排':
+  ({part:'三七分',lift:'蓬松发根',shape:'整理两侧',smooth:'理顺发丝',patch:'干处保湿',soft:'洁面保湿',calm:'轻柔护理',pause:'暂停刺激'})[q.id];
+ return label?'<small class="todayHint">'+esc(label)+'</small>':'';
+}
+
 function today(){return s.p.wake&&s.p.bed?A.wakeDay(s.p):A.key(new Date())}
 let stamp=today(),view=()=>A.shift(stamp,offset),day=()=>A.getDay(s,view()),list=()=>schedule(view());
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -1068,12 +1364,12 @@ function store(edit,force=false){
  }catch{msg('保存失败，请检查浏览器存储权限');return false}
  s=next;broken=false;token++;busy=false;
  if(stamp!==today()){stamp=today();offset=0}
- paint();return true;
+ if(!isDaily){if(s.empty||s.coachPaused||s.p.adult!=='yes')clearCoach35(s.empty||s.p.adult!=='yes');else queueCoach35()}paint();return true;
 }
 function sync(){
  if(!canStore)return;
  try{if(localStorage.getItem(storage)===raw)return}catch{return}
- token++;busy=false;broken=false;s=read();stamp=today();offset=0;close();paint();
+ token++;busy=false;broken=false;s=read();stamp=today();offset=0;close();if(!isDaily){if(s.empty||s.coachPaused||s.p.adult!=='yes')clearCoach35(s.empty||s.p.adult!=='yes');else queueCoach35()}paint();
 }
 function refresh(){
  if(stamp!==today()){stamp=today();offset=0;token++;busy=false;close();paint()}
@@ -1112,17 +1408,18 @@ function suggest(k,food,decision=s){
 function actualPlan(k){
  const d=A.getDay(s,k);
  if(d.reported||A.problems(s.p).length)return s;
+ const local=coachProfile35();
  // Compute both meals together. Completing one must never change the other.
  const planned={...d};
  if(!d.prefer&&!d.swap&&!d.done?.first&&!d.done?.second&&!d.done?.third){
-   const {choice}=suggest(k,true);
+   const {choice}=suggest(k,true,local);
    if(choice){planned.prefer=choice.prefer;planned.menuFrom=choice.prefer}
  }
  if(!d.model&&!d.pick&&!d.done?.exercise){
-   const {choice,key}=suggest(k,false);
+   const {choice,key}=suggest(k,false,local);
    if(choice)planned.model={id:choice.id,stamp:key};
  }
- return {...s,d:{...s.d,[k]:planned}};
+ return {...local,d:{...s.d,[k]:planned}};
 }
 function schedule(k){return A.rows(actualPlan(k),k)}
 function keepMenu(t,k){
@@ -1170,7 +1467,7 @@ function paint(){
  app.querySelector('.right').hidden=!ok;app.classList.toggle('compact',all.length>=3);app.classList.toggle('locked',!ok);
  if(!ok){
   if(isDaily){home.innerHTML=publicWelcome();publicAfter();return}
-  const text=broken?'本机记录暂时无法读取，原记录已保留。':bootFail?'入口不完整，请从原始专属码打开。':s.empty&&s.rev?'本机资料已清除。':'请用手机相机扫你的专属码打开。';
+  const text=broken?'本机记录暂时无法读取，原记录已保留。':bootFail?'入口不完整，请从原来的主屏幕图标打开。':s.empty&&s.rev?'本机资料已清除。':'这里没有保存私人资料，请从原来的主屏幕图标或浏览器打开。';
   home.innerHTML=`<div class="overview welcome"><h1>私人日常</h1>${txt(text,'note')}${broken?minor('privacy','隐私与数据'):''}</div>`;return;
  }
  const title=offset===1?'明天的计划':offset?'这天的计划':finished?'今日已完成':'今天的计划';
@@ -1186,7 +1483,7 @@ function paint(){
  ${caution?button(!A.canEat(s.p)?'limits':'move',caution+svg('next'),'hold'):''}
  ${all.map(row).join('')}
  </section>
- <nav class="chapters" aria-label="四项日常">${Object.entries(tabs).map(([id,name])=>button(id,img(id)+'<span>'+name+'</span>','chapter '+(r[id]?.status==='done'?'kept':''))).join('')}</nav>
+ <nav class="chapters" aria-label="四项日常">${Object.entries(tabs).map(([id,name])=>button(id,img(id)+'<span>'+name+'</span>'+chapter35(id,view()),'chapter '+(r[id]?.status==='done'?'kept':''))).join('')}</nav>
  ${isDaily&&!offset?dailyRibbon()+legacyToday():''}<footer>${minor('week','七日回顾','day')}<i></i>${minor('feedback',offset?'调整安排':'今日感受','spark')}</footer>`;
  if(isDaily)publicAfter();
 }
@@ -1312,19 +1609,19 @@ const practices={
  hair:{at:'出门前',title:'试试三七分',steps:['顺着发旋，用手指分出三七侧线。','发量多的一侧，用指尖轻抬发根。'],label:'整理好了'}
 };
 function care(id){
- const q=practices[id],v=day()[id]||{},done=v.status==='done';
+ const q=care35(id),v=day()[id]||{},done=v.status==='done';
  const skin=id==='skin',p=s.p;
  const custom=v.step&&v.step!==q.title;
  const variant=skin&&skinLabel(p);
- const title=variant?'洁面与保湿':q.title;
- const steps=variant?['温水轻洗，毛巾轻按。',p.skinType==='mixed'?'微湿时，干处薄涂常用的无香保湿乳。':'趁微湿，薄涂常用的无香保湿乳。']:q.steps;
+ const title=variant&&!q.id?'洁面与保湿':q.title;
+ const steps=variant&&!q.id?['温水轻洗，毛巾轻按。',p.skinType==='mixed'?'微湿时，干处薄涂常用的无香保湿乳。':'趁微湿，薄涂常用的无香保湿乳。']:q.steps;
  return heroText(dateHint()+' · '+q.at,custom?v.step:title,variant||'')+
   (custom?'':`<div class="softlines">${steps.map(t=>txt(t,'careline')).join('')}</div>`)+
   (v.memo?txt(v.memo,'memo'):'')+
   (offset?'':actionBar(done?button('care:'+id,svg('tick')+'已完成　撤销','undo'):primary('care:'+id,custom?'完成了':skin?'完成护理':q.label,'tick')));
 }
 function careEditor(id){
- const v=day()[id]||{},q=practices[id];
+ const v=day()[id]||{},q=care35(id);
  return form(id,grid(field('step','这一天的安排',v.step||q.title,'text','maxlength="55" required','wide')+field('memo','随手记',v.memo||'','text','maxlength="130" placeholder="可留空"','wide'))+
  `<input type="hidden" name="status" value="${v.status==='done'?'done':'todo'}">`);
 }
@@ -1379,13 +1676,14 @@ function editMenu(){
  section('记录',line('measure','晨起测量','')+line('baseline','实际餐量',''))+line('privacy','隐私与数据','');
 }
 function adjustment(){
- const d=day(),opts=A.movement(s,view()),x=list().find(t=>t.kind==='move');
+ const d=day(),opts=A.movement(coachProfile35(),view()),x=list().find(t=>t.kind==='move');
  if(!A.canMove(s.p))return line('limits','查看身体限制','');
  if(s.trainingPaused)return recover();
  if(d.reported||d.done?.exercise)return feedback();
- return thin('现在的状态',chipList('energy',offset?{ready:'正常',tired:'轻一点',rest:'休息'}:{ready:'正常',tired:'轻一点',rest:'休息',pain:'有不适'},d.energy||'ready'))+
+ return (coachProfile35().coachAnchor&&s.p.goal!=='routine'&&Number(s.p.minutes)>=10?thin('训练日',chipList('strengthDay',{strength:'力量',recover:'恢复',auto:'跟随计划'},d.strengthDay||'auto')):'')+
+ thin('现在的状态',chipList('energy',offset?{ready:'正常',tired:'轻一点',rest:'休息'}:{ready:'正常',tired:'轻一点',rest:'休息',pain:'有不适'},d.energy||'ready'))+
  (d.energy==='pain'?quiet('先停下。有明显不适时请及时就医。'):'')+
- (opts.length>1?section('换个动作',opts.filter(o=>o.id!==x?.id).map(o=>line('pick:'+o.id,esc(o.title),o.strength?o.minutes+' 分钟':'')).join('')):'')+
+ (opts.length>1?section(x?.strength?'换个顺序':'换个动作',opts.filter(o=>o.id!==x?.id).map(o=>line('pick:'+o.id,esc(o.strength?'先做'+o.desc.split(' ')[0]:o.title),o.strength?o.minutes+' 分钟':'')).join('')):'')+
  line('routine','时间和器材','')+button('back','返回','ghost');
 }
 function more(id){
@@ -1393,7 +1691,7 @@ function more(id){
  if(id==='food')return (!offset?line('baseline','记下实际餐量',''):'')+line('taste','饮食偏好','')+line('rhythm','调整时间','')+
  (A.menus(s,view()).length>1&&manualAI()?line('menu','重新搭配',''):'')+line('limits','身体限制','')+line('why','安排依据','');
  if(id==='move')return (!d.reported&&!d.done?.exercise&&A.canMove(s.p)?line('adjust','调整运动',''):'')+
- (!d.done?.exercise&&A.movement(s,view()).length>1&&manualAI()?line('smart','帮我挑选',''):'')+
+ (!d.done?.exercise&&A.movement(coachProfile35(),view()).length>1&&manualAI()?line('smart','帮我挑选',''):'')+
  line('feedback','身体感受','')+line('routine','时间和器材','')+line('limits','身体限制','')+line('why','安排依据','');
  if(id==='skin'||id==='hair')return (id==='skin'?line('complexion','肤质',skinLabel(s.p)):'')+line('note:'+id,'修改这天的安排','')+line('refs','参考资料','');
  return editMenu();
@@ -1403,13 +1701,13 @@ function recover(){
 }
 function feedback(){
  if(s.trainingPaused)return recover();
- const d=day(),trained=d.done?.push||d.done?.exercise;
- return (trained?thin('这次训练',chipList('rating',{easy:'轻松',fine:'刚好',hard:'吃力'},d.rating)):
+ const d=day(),trained=!s.trainingPaused&&(d.done?.push||d.done?.exercise);
+ return (s.trainingPaused?thin('运动已暂停',quiet('身体恢复后，可以在运动页重新开始。')):trained?thin('这次训练',chipList('rating',{easy:'轻松',fine:'刚好',hard:'吃力'},d.rating)):
    A.canMove(s.p)&&!d.reported?thin('身体状态',chipList('energy',offset?{ready:'正常',tired:'有点累',rest:'休息'}:{ready:'正常',tired:'有点累',rest:'休息',pain:'有不适'},d.energy||'ready')):'')+
   (trained&&!offset?minor('energy:pain','有不适，暂停运动'):'')+
-  (d.energy==='pain'?txt('先暂停运动。','alert'):'')+
+  (d.energy==='pain'&&!s.trainingPaused?txt('先暂停运动。','alert'):'')+
   (!offset?thin('今天的饭量',chipList('hunger',{hungry:'容易饿',fine:'刚好',full:'太撑'},d.hunger))+line('baseline','实际餐量',d.actual?'已记录':''):'')+
-  button('back','完成','primary');
+  feedback35(d)+button('back','完成','primary');
 }
 function future(){
  return Array.from({length:7},(_,i)=>{
@@ -1423,7 +1721,7 @@ function dailyRibbon(){
 }
 function progressLine(){
  const g=window.AydewGoal?.read(s);
- return g?section('七日计划',leaf('已完成',Math.round(g.progress*100)+'%')+leaf('造型参考 · 起点与理想',g.start.toFixed(1)+' → '+g.target.toFixed(1))+quiet('饮食、运动、护肤和发型各占四分之一。复拍才能更新造型分。')):'';
+ return g?section('七日计划',leaf('已完成',Math.round(g.progress*100)+'%')+leaf(g.rubric==='portrait36'?'形象参考 · 起点与理想':'造型参考 · 起点与理想',g.start.toFixed(1)+' → '+g.target.toFixed(1))+quiet('饮食、运动、护肤和发型各占四分之一。打卡只改变进度，照片评分单独保留。')):'';
 }
 function week(){
  const days=A.history(s,stamp).reverse(),n=days.filter(d=>A.doneCount(s,d.date)>0).length;
@@ -1438,7 +1736,7 @@ function week(){
 }
 function why(){
  const x=list().find(i=>i.kind==='move');
- return (x?thin('运动',txt(x.why)):'')+thin('饮食',txt(day().reported?'当天按自评记录，没有换算蛋白质克数。':'根据用餐时间和偏好安排，分量只是起点。'))+
+ return (!isDaily?coachFacts35():'')+(x?thin('运动',txt(x.why)):'')+thin('饮食',txt(day().reported?'当天按自评记录，没有换算蛋白质克数。':'根据用餐时间和偏好安排，分量只是起点。'))+
  quiet('先按身体限制筛选，再匹配本地备选。勾选数不代表身体变化。')+line('refs','查看依据','');
 }
 const reference=(label,url)=>`<a href="${url}" class="line" rel="noopener noreferrer" referrerpolicy="no-referrer" target="_blank"><b>${label}</b>${svg('next')}</a>`;
@@ -1453,9 +1751,9 @@ function refs(){
  reference('日常护发 · 美国皮肤科学会','https://www.aad.org/public/everyday-care/hair-scalp-care/hair/healthy-hair-tips');
 }
 function privacy(){
- return thin('只在本机保存',txt('这里的资料和记录不用于广告，也不做跨设备同步。能打开本机浏览器的人可能看到记录。'))+
- thin(isDaily?'日常记录':'私人入口',txt(privacyHint)+(isDaily?'':quiet('专属码包含起始资料，请勿转发。')))+
- thin('我的影像',quiet('本页保存的照片和造型分在此浏览器加密留存，直到你删除或浏览器清理。日期可见。复拍分析在本机完成。内测原任务到期不会删除你另存的照片。'))+
+ return thin('本机记录',txt('原始记录保存在此浏览器。能打开此浏览器的人可能看到这些记录。'))+
+ thin('日常记录',txt(privacyHint))+
+ thin('我的影像',quiet('照片和另存的报告会加密留在当前浏览器，日期可见。每日留影只在本机检查拍摄条件。删除或清理浏览器数据会移除本机副本。内测任务单独管理。'))+
  (isDaily&&window.AydewGoal?.read(s)?line('clearTarget','清除七日目标',''):'')+
  line('refs','参考资料','')+button('reset','清除本机记录','ghost danger');
 }
@@ -1492,7 +1790,7 @@ function open(where,push=true){
   case 'future':return show('一周安排',future());
   case 'why':return show('安排依据',why());
   case 'privacy':return show('隐私与数据',privacy());
-  case 'reset':return show('清除本机记录',txt('将删除此入口的资料、打勾、照片和造型分，无法撤销。'+(isDaily?'保留原版日历、七日目标和内测原任务。':'专属码仍有起始资料。'))+button('erase','确认清除','primary danger')+button('back','保留','ghost'));
+  case 'reset':return show('清除本机记录',txt('将删除此入口的资料、打勾、照片和报告，无法撤销。'+(isDaily?'保留原版日历、七日目标和内测原任务。':'专属码仍有起始资料。'))+button('erase','确认清除','primary danger')+button('back','保留','ghost'));
   case 'refs':return show('参考资料',refs());
   case 'replay':close();return celebrate();
   case 'smart':case 'menu':if(manualAI())return show('本机推荐',smart(id==='menu'));return;
@@ -1593,7 +1891,7 @@ function prepare({id,blob,meta={}}){
  if(data.length>maxMeta)fail('invalid');
  return {id,blob,data};
 }
-window.openAydewAlbum=async function(scope){
+window.openAydewAlbum=async function(scope,invalidated){
  if(typeof scope!=='string'||!scope.length)fail('invalid');
  if(!window.crypto?.subtle||!window.indexedDB)fail('unavailable');
  const codec=new TextEncoder(), subtle=crypto.subtle;
@@ -1602,16 +1900,19 @@ window.openAydewAlbum=async function(scope){
  // WebKit registers this document for storage events on first access.
  try{localStorage.getItem('aydew-album-change')}catch{}
  let closed=false;
- function close(){closed=true;db.close()}
+ function invalidate(){if(!closed){closed=true;invalidated?.()}}
+ function close(){invalidate();db.close()}
  db.onversionchange=close;
- db.onclose=()=>{closed=true};
+ db.onclose=invalidate;
 
  // Keep the revision test and every dependent IDB request in one transaction.
  // No crypto awaits inside a transaction (especially on mobile Safari).
  function transaction(mode,expected,action){
   return new Promise((resolve,reject)=>{
    if(closed)fail('closed');
-   const tx=db.transaction(['state','photos'],mode);
+   let tx;
+   try{tx=db.transaction(['state','photos'],mode)}
+   catch(e){if(e.name==='InvalidStateError')invalidate();throw e}
    const state=tx.objectStore('state'), photos=tx.objectStore('photos');
    let result,problem;
    tx.oncomplete=()=>resolve(result?.());
@@ -1631,9 +1932,9 @@ window.openAydewAlbum=async function(scope){
   return {name:'AES-GCM',iv,additionalData:codec.encode(name+'/'+id)};
  }
  async function list(){
-  return transaction('readonly',null,({rev},_,photos)=>{
+  return transaction('readonly',null,({rev,key,suppressRestore},_,photos)=>{
    const keys=photos.getAllKeys();
-   return ()=>({rev,ids:keys.result});
+   return ()=>({rev,ids:keys.result,pristine:!key&&!suppressRestore&&!keys.result.length});
   });
  }
  async function read(id){
@@ -1671,7 +1972,50 @@ window.openAydewAlbum=async function(scope){
   }
   return key;
  }
- async function put(entries,rev){
+ // The cursor and the pair are committed together. Changing the link alone
+ // leaves the photo revision intact. Cross-tab writes compare both generations.
+ const phoneScope=scope==='aydew.pocket.v1';
+ const checkLink=(current,prior)=>{
+  if(!phoneScope||(current.phone?.mark??null)!==(prior?.mark??null))fail('stale');
+ };
+ async function phoneState(){
+  if(!phoneScope)fail('invalid');
+  return transaction('readonly',null,({rev,phone})=>()=>({rev,phone:phone||null}));
+ }
+ async function changePhone(rev,prior,next,alive){
+  await transaction('readwrite',rev,(current,state)=>{
+   checkLink(current,prior);
+   if(!alive())fail('stale');
+   const updated={...current};
+   if(next)updated.phone={...next,mark:random()};else delete updated.phone;
+   state.put(updated,'current');
+   return ()=>null;
+  });
+ }
+ // Keep the signed, encrypted response next to its photo. This is a cache only.
+ // Never replace the image, revision, or device record on receipt of a score.
+ async function scoreEnvelope36(id,rev,phone,packet=null){
+  checkId(id);
+  return transaction(packet?'readwrite':'readonly',rev,(current,state)=>{
+   checkLink(current,phone);
+   if(!current.phone?.seq)fail('stale');
+   const slot='score36/'+id;
+   if(packet){state.put(packet,slot);return ()=>true}
+   const result=state.get(slot);return ()=>result.result;
+  });
+ }
+ function pauseLink(current){
+  if(!phoneScope||!current.phone)return current;
+  return {...current,phone:{...current.phone,hold:true,mark:random()}};
+ }
+ // An observation is metadata for the existing image. It can never change the pair.
+ const annotation=Symbol('annotation');
+ async function annotate36(id,frame36,rev,guard){
+  const row=await read(id);
+  if(!row||typeof guard!=='function'||!guard())fail('stale');
+  return put([{...row,meta:{...row.meta,frame36}}],rev,guard,null,annotation);
+ }
+ async function put(entries,rev,beforeWrite,transfer=null,purpose){
   if(typeof rev!=='string')fail('stale');
   if(!Array.isArray(entries)||!entries.length)fail('invalid');
   const inputs=entries.map(prepare);
@@ -1689,9 +2033,17 @@ window.openAydewAlbum=async function(scope){
    const iv=crypto.getRandomValues(new Uint8Array(12));
    rows.push({id,iv,box:await subtle.encrypt(parameters(id,iv),key,bytes)});
   }
-  return mutate(rev,(_,photos)=>{
-   for(const {id,iv,box} of rows)photos.put({iv,box},id);
-   return {key};
+  return mutate(rev,(live,photos)=>{
+   // Check again inside the final transaction, after the asynchronous encryption.
+   if(beforeWrite&&!beforeWrite())fail('stale');
+   if(transfer)checkLink(live,transfer.prior);
+   for(const {id,iv,box} of rows){
+    if(purpose!==annotation)photos.transaction.objectStore('state').delete('score36/'+id);
+    photos.put({iv,box},id);
+   }
+   if(transfer)return {...live,key,phone:{...transfer.next,mark:random()}};
+   const changed=purpose!==annotation&&entries.some(r=>['start','ideal'].includes(r.id)&&(!r.meta?.package||r.meta.package!==live.phone?.source));
+   return {...(changed?pauseLink(live):live),key};
   });
  }
  async function mutate(expected,update){
@@ -1705,74 +2057,219 @@ window.openAydewAlbum=async function(scope){
  async function remove(id,rev){
   checkId(id);
   if(typeof rev!=='string')fail('stale');
-  return mutate(rev,(current,photos)=>{photos.delete(id);return current});
+  return mutate(rev,(current,photos)=>{photos.delete(id);photos.transaction.objectStore('state').delete('score36/'+id);return {...(['start','ideal'].includes(id)?pauseLink(current):current),suppressRestore:true}});
  }
  function clear(){
-  // Retain only a fresh revision tombstone so old tabs cannot repopulate the album.
-  return mutate(null,(_,photos)=>{photos.clear();return {}});
+  // Retain a fresh tombstone. No key, scores or photos survive a clear.
+  return mutate(null,(_,photos)=>{photos.clear();photos.transaction.objectStore('state').clear();return {suppressRestore:true}});
  }
- return {list,read,put,remove,clear,close};
+ return {list,read,put,remove,clear,close,annotate36,...(phoneScope?{phoneState,changePhone,scoreEnvelope36}:{})};
 };
 })();
 
-// A slow first download must not hold the diary hostage. Only the user can
-// detach a confirmed job. The snapshot revision protects newer edits and erasures.
-let backgroundShot=null;
-const photoBatch=(row,job)=>job.start?[row,{...row,id:'start'}]:[row];
-function shotStatus(text=''){
- const h=document.querySelector('header .right span');
- if(h)h.textContent=text||'我的资料';
+const rubric36=['五官协调','面部轮廓','眉眼神采','肤质观感','发型适配','个人辨识度与气质'];
+
+function total36(values){
+ return (Math.round(values.reduce((sum,v,i)=>sum+v*(i===5?30:14),0)/100)/10).toFixed(1);
 }
-function leaveAnalyzing(){
- const job=analysis?.job;
- if(!job||job.away||!albumLive(job.gen)||stamp!==today())return;
- job.away=true; backgroundShot=job;
- // An empty slot may be saved straight away. Keep any existing image until
- // we have a valid replacement score ready for the same atomic write.
- job.saved=(async()=>{
-  if(job.existing)return {rev:job.rev};
-  const album=await getAlbum();
-  return {rev:await album.put(photoBatch(job.input,job),job.rev)};
- })().catch(e=>({error:e}));
- close();offset=0;paint();window.scrollTo(0,0);shotStatus('分析中');
- job.saved.then(result=>{
-  if(backgroundShot!==job)return;
-  if(result.error){analysis?.cancel();return}
-  if(act==='profile')open('profile',false);
-  msg(job.existing?'分析中，请保留此页面。':'已存到本机，请保留此页面。');
- });
-}
-async function completeAway(job,row,error){
- const saved=await job.saved;
- if(backgroundShot!==job)return;
- let text='照片已保存，稍后可再测。';
- try{
-  if(saved.error)throw saved.error;
-  if(error){
-   if(job.existing)text='分析中断，原照已保留。';
-  }else{
-   const db=await getAlbum();
-   if(backgroundShot!==job)return;
-   await db.put(photoBatch(row,job),saved.rev);
-   text=photoLabel(row.id)+' · '+scoreTitle(row.meta);
-  }
- }catch(e){text=e.message==='stale'?'照片已更改，未覆盖新记录。':photoIssue(e)}
- if(backgroundShot!==job)return;
- backgroundShot=null;shotStatus();
- if(act==='profile'||act==='roll'||act==='portrait:'+job.input.id)open(act,false);
- if(validPlan())msg(text);
-}
-function endBackground(){
- if(!backgroundShot)return;
- backgroundShot=null;shotStatus();analysis?.cancel();
-}
-function offerDiary(job){
- if(!albumLive(job.gen)||analysis?.job!==job||job.away)return;
- const el=$('photoProgress')?.closest('.aconsole');
- if(!el)return;
- el.insertAdjacentHTML('afterend','<div class="leaveShot">'+quiet((job.existing?'分析成功后再更新。':'先存照片，分析在本页继续。')+'请保持页面打开。')+primary('leaveScore','先去打卡')+'</div>');
+function rating36(r,ideal){
+ const entries=r.values.map((v,i)=>'<div class="criterion36"><div><span>'+rubric36[i]+'</span><b>'+(v/10).toFixed(1)+'</b></div>'+
+  (r.why?.[i]?'<small>'+esc(r.why[i])+'</small>':'')+'</div>').join('');
+ return '<section class="rating36" aria-label="六项形象评分"><div class="scoreLine36"><span>'+(ideal?'理想造型':'形象印象')+'</span>'+
+  '<b class="total36">'+total36(r.values)+'</b><small> / 10</small></div>'+
+  '<p class="tip36">'+esc(r.tip)+'</p><details class="rubric36"><summary>查看六项</summary>'+entries+
+  '<p>前五项各占 14%　最后一项占 30%</p><p>'+'内测模型'+' · 只评这张照片的呈现'+(ideal?'，理想造型为参考效果。':'，供个人参考。')+'</p></details></section>';
 }
 
+const backgroundShot=null;
+function endBackground(){cancelObservation36()}
+function cancelObservation36(){
+ if(card?.cancelCheck)card.cancelCheck();
+}
+const cameraLabels36={
+ light:{soft:'平稳',bright:'高光偏亮',dim:'暗部偏多',side:'明暗不均'},
+ tilt:{level:'基本正面',turned:'稍有侧转',tilted:'略有倾斜'},
+ distance:{good:'适中',near:'距离较近',far:'距离较远'},position:{center:'居中',off:'稍偏一侧'}
+};
+function validObservation36(r){
+ return !!r&&r.v===36&&r.state==='ready'&&Object.keys(cameraLabels36).every(k=>Object.hasOwn(cameraLabels36[k],r[k]));
+}
+
+function readout36(c){
+ const r=c.item?.meta?.frame36;
+ const mark=(state,html)=>'<div class="readout36" role="status" data-state="'+state+'">'+html+'</div>';
+ if(c.checking)return mark('busy','<div class="glow36"></div>'+quiet('已保存 · 正在本机分析'));
+ if(c.issue){
+  const tip={face:'没看清完整正脸。把手机拿远一点，双眼看向镜头。',group:'画面里有多张脸。请选一张单人照。',timeout:'这次分析超时了，可以稍后再试。',offline:'这次没能分析，照片还在这里。',write:'照片已保存，分析结果未写入。'}[c.issue]||'照片还在这里，稍后可重试。';
+  return mark('retry',quiet(tip));
+ }
+ if(!validObservation36(r))return '';
+ const framing=r.distance==='good'?cameraLabels36.position[r.position]:cameraLabels36.distance[r.distance];
+ const rows=[['角度',cameraLabels36.tilt[r.tilt]],['光线',cameraLabels36.light[r.light]],['取景',framing]];
+ const suggestion=r.light==='bright'?'离强光远一点，保留脸部细节。':
+  r.light==='dim'?'试试面向窗边的自然光。':r.light==='side'?'面向光源，让两侧光线接近。':
+  r.tilt==='turned'?'把脸转向镜头，方便和起点照对比。':
+  r.tilt==='tilted'?'把手机拿平，目光与镜头同高。':
+  r.distance==='near'?'下次稍微拿远一点，留出头顶和双肩。':
+  r.distance==='far'?'下次靠近一点，让五官更清晰。':
+  r.position==='off'?'下次站在画面中间，方便对比。':'下次沿用这个角度和光线，方便对比。';
+ return mark('ready','<div class="facts36">'+rows.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div>'+
+  quiet(c.id==='ideal'?'造型参考 · 以上为画面条件':suggestion));
+}
+function original36(m){
+ if(!m||m.rubric||!Array.isArray(m.rows))return '';
+ const complete=m.rows.length===5&&m.rows.every(realScore)&&realScore(m.total);
+ if(!m.source&&(!complete||m.version!==1))return '';
+ const rows=m.rows.slice(0,5).map((n,i)=>realScore(n)?leaf(photoDims[i],photoFmt(n)):'').join('');
+ if(!rows)return '';
+ const tag=m.source?'原内测报告 · 多视角造型':'旧版记录 · 单图造型';
+ const overall=complete?leaf('造型综合',photoFmt(m.total)):'';
+ return '<details class="archive36"><summary>'+tag+'</summary>'+overall+rows+quiet('旧版比较的是造型与描述的匹配程度，不作为颜值分。')+'</details>';
+}
+
+
+// A report arrives with the imported image. A fresh local shot has no report.
+function report36(c){
+ const m=c?.item?.meta;
+ if(m?.rubric!=='portrait36'||!m.source||!realScore(m.total)||!Array.isArray(m.rows)||m.rows.length!==6||!m.rows.every(realScore))return null;
+ const values=m.rows.map(n=>Math.round(n*10));
+ if(values.some((v,i)=>v/10!==m.rows[i])||Number(total36(values))!==m.total)return null;
+ return {values,tip:'内测参考 · 仅反映这张照片的呈现',why:m.tips};
+}
+function label36(id,m){
+ const r=report36({item:{meta:m}});
+ if(r)return total36(r.values)+' 分';
+ if(m?.rows?.length===5&&m.rows.every(realScore)&&realScore(m.total)&&(m.source||m.version===1))return '旧版 '+photoFmt(m.total);
+ if(validObservation36(m?.frame36))return '已分析';
+ if(m?.source)return '来自内测';
+ return id==='ideal'?'造型参考':id==='start'?'原片':'已留存';
+}
+function photoMethod(){
+ return show('拍摄与参考',thin('在本机分析',quiet('拍到头顶和双肩。只检查角度、光线和取景，方便下次对照。'))+
+  thin('内测报告',quiet('新报告的前五项各占 14%，个人辨识度与气质占 30%。缺少依据时不显示总分。'))+button('back','知道了','ghost'));
+}
+function modelNote(){return quiet('照片先存到本机。分析只检查角度、光线和取景。')}
+function detailPhoto(){render36()}
+function render36(){
+ const c=card,{id,item}=c,m=item?.meta,older=!roleKeys().includes(id);
+ const name=photoLabel(id),add=id===stamp?'拍下今天':id==='start'?'添加起点照':'添加理想照';
+ const caption=id==='ideal'?'选择一张理想造型的正面照。':id==='start'?'选择你的第一张正面照。':'看向镜头，拍到头顶和双肩。';
+ const tools=older?'':(id==='ideal'?'':item?minor('photoCam','重新拍摄','camera'):primary('photoCam',add,'camera'))+
+  (id==='ideal'&&!item?primary('photoPick',add):minor('photoPick',item?'从相册更换':'从相册选择'));
+ if(item&&c.preview?.blob!==item.blob)c.preview={blob:item.blob,url:photoURL(item.blob)};
+ const photo=item?'<img class="onePhoto" src="'+c.preview.url+'" alt="'+esc(name)+'">':'';
+ const report=report36(c),score=report?rating36(report,id==='ideal'):'',hasFrame=validObservation36(m?.frame36);
+ const action=!item||c.checking?'':c.issue?primary('analyzeSaved','再试一次'):hasFrame?minor('analyzeSaved','重新分析'):report?minor('analyzeSaved','检查拍摄条件'):primary('analyzeSaved','分析这张照片');
+ const conditions=hasFrame&&report&&!c.issue&&!c.checking?'<details class="camera36"><summary>拍摄条件</summary>'+readout36(c)+'</details>':readout36(c);
+ flowZone().innerHTML='<div class="photobox lens36'+(report?' rated36':'')+'">'+photo+score+(item?conditions:quiet(caption))+
+  (item&&!c.checking&&!hasFrame&&!c.issue&&!report?quiet('仅在本机查看角度、光线和取景。'):'')+
+  (action?'<div class="analysis36">'+action+'</div>':'')+
+  (!c.checking?(tools?'<div class="pactions">'+tools+'</div>':'')+
+    (!item&&id!==stamp?minor('pull','取回内测影像'):'')+original36(m)+
+    (item?button('portraitErase:'+id,'删除这张照片','ghost danger'):''):'')+'</div>';
+}
+function pairEntries(pair){
+ const report=pair.report;
+ if(!Array.isArray(report.rows)||!report.rows.every(x=>x&&typeof x.name==='string'))throw Error('invalid');
+ const portrait=report.rubric==='portrait36';
+ if(portrait&&(report.rows.length!==rubric36.length||!report.rows.every((x,i)=>x.name===rubric36[i])))throw Error('invalid');
+ const row=(id,blob)=>{
+  const key=id==='start'?'current':'ideal',names=portrait?rubric36:photoDims;
+  const rows=names.map(name=>report.rows.find(x=>x.name===name)?.[key]??null);
+  const meta={source:pair.source,at:Date.now(),total:report[key],rows};
+  if(portrait){
+   meta.rubric='portrait36';
+   const role=key==='current'?'实拍':'预览';
+   meta.tips=report.rows.map(x=>typeof x.tip==='string'&&x.tip.length<=180?x.tip.split('\n').filter(s=>s.startsWith(role+' · ')||(key==='current'&&s.startsWith('可以试试 · '))).map(s=>s.replace(/^.*? · /,a=>a.startsWith(role)?'':a)).join('　'):'');
+   if(meta.total!==null&&!report36({item:{meta}}))throw Error('invalid');
+  }
+  return {id,blob,meta};
+ };
+ const entries=[row('ideal',pair.ideal)];
+ if(pair.front)entries.unshift(row('start',pair.front));
+ return entries;
+}
+
+function leaveAnalyzing(){back()}
+function savedView36(c,g){
+ return c===card&&albumLive(g)&&act==='portrait:'+c.id&&s.p.adult==='yes'&&stamp===today();
+}
+async function runCheck36(c,g){
+ if(!savedView36(c,g)||c.checking||!c.item)return;
+ c.issue='';c.checking=true;
+ const item=c.item,rev=c.rev;
+ render36();
+ let timer,step='read';
+ const guard=()=>savedView36(c,g)&&c.item===item&&c.checking;
+ try{
+  const expiry=new Promise((_,reject)=>{
+   c.cancelCheck=()=>reject(Error('cancel'));
+   timer=setTimeout(()=>reject(Error('timeout')),7000);
+  });
+  const r=await Promise.race([expiry,(async()=>{
+   const canvas=await toCanvas(item.blob);
+   try{
+    if(!guard())throw Error('cancel');
+    return await window.aydewPortrait36(canvas);
+   }finally{canvas.width=canvas.height=1}
+  })()]);
+  clearTimeout(timer);
+  if(!guard())return;
+  if(!validObservation36(r))throw Error('face');
+  const {light,tilt,distance,position}=r;
+  const frame36={v:36,state:'ready',light,tilt,distance,position};
+  if(JSON.stringify(item.meta.frame36)!==JSON.stringify(frame36)){
+   step='write';
+   const updated={...item,meta:{...item.meta,frame36}};
+   const db=await getAlbum();
+   if(!guard())return;
+   // This does not replace the photo, pairing, or the earlier multi-view report.
+   const next=await db.annotate36(updated.id,frame36,rev,guard);
+   if(!guard())return;
+   c.rev=next;c.item=updated;
+  }
+ }catch(err){
+  if(!guard())return;
+  if(err.message==='stale'){open(act,false);msg('照片已变动，已重新打开。');return}
+  c.issue=step==='write'?'write':['face','group','timeout'].includes(err.message)?err.message:'offline';
+ }finally{
+  clearTimeout(timer);c.cancelCheck=null;c.checking=false;
+  if(savedView36(c,g)){
+   detailPhoto();
+
+  }
+ }
+}
+async function doScore(onlySave,prior){
+ const c=card,g=albumEpoch;
+ if(!c||!savedView36(c,g)||c.saving||c.checking)return;
+ if(prior)return runCheck36(c,g);
+ const row=chosen;
+ if(!row||row.id!==c.id)return;
+ c.saving=true;
+ const pending=flowZone().querySelector('.photobox');
+ for(const el of pending.querySelectorAll('button'))el.disabled=true;
+ const b=pending.querySelector('[data-action="'+(onlySave?'savePhoto':'saveScore')+'"]');
+ if(b)b.textContent='正在保存…';
+ try{
+  const db=await getAlbum();
+  if(!savedView36(c,g))return;
+  const entries=[row];
+  if(row.id===stamp&&!c.ids.includes('start'))entries.push({...row,id:'start'});
+  const next=await db.put(entries,c.rev);
+  if(!savedView36(c,g))return;
+  c.item=row;c.rev=next;c.ids=[...new Set([...c.ids,...entries.map(x=>x.id)])];
+  chosen=null;c.saving=false;c.issue='';dialog.scrollTop=0;
+  if(onlySave){detailPhoto();msg('已存到本机');return}
+  await runCheck36(c,g);
+ }catch(err){
+  if(!savedView36(c,g))return;
+  if(err.message==='stale'){open(act,false);msg('照片已变动，请重新确认。');return}
+  for(const el of pending.querySelectorAll('button'))el.disabled=false;
+  if(b)b.textContent='重试保存';
+  msg(photoIssue(err));
+ }finally{c.saving=false}
+}
 
 // A separate local album per entry. Never use the private pass or a receipt as a URL.
 const photoDims=['发型轮廓','穿搭层次','配色协调','体态表现','风格辨识度'];
@@ -1780,11 +2277,17 @@ const photoLabel=k=>k==='start'?'起点':k==='ideal'?'理想':k===stamp?'今天'
 const realScore=v=>Number.isFinite(v)&&v>=0&&v<=10;
 const photoFmt=v=>realScore(v)?v.toFixed(1):'';
 const roleKeys=()=>['start',stamp,'ideal'];
-const scoreTitle=m=>!m?'':realScore(m.total)?photoFmt(m.total)+' 分':realScore(m.rows?.[0])?'发型 '+photoFmt(m.rows[0]):m.rows?.some(realScore)?'查看分项':'已留存';
 let localAlbum,albumEpoch=0,albumLinks=[],card=null,cancelBridge=null,analysis=null,chosen=null,activeWorker=null;
-const getAlbum=()=>localAlbum??=window.openAydewAlbum(storage).catch(e=>{localAlbum=null;throw e});
+function getAlbum(){
+ if(localAlbum)return localAlbum;
+ const reset=()=>{if(localAlbum===pending)localAlbum=null};
+ const pending=window.openAydewAlbum(storage,reset).catch(e=>{reset();throw e});
+ return localAlbum=pending;
+}
 function disposeAlbum(){
+ cancelObservation36();
  albumEpoch++;card=null;chosen=null;
+
  cancelBridge?.();cancelBridge=null;
  if(analysis&&!analysis.job?.away){analysis.cancel();analysis=null}
  albumLinks.forEach(u=>URL.revokeObjectURL(u));albumLinks=[];
@@ -1799,38 +2302,44 @@ async function eraseAlbum(){
  endBackground();
  try{
   if(!window.indexedDB||!window.crypto?.subtle)return true;
-  await (await getAlbum()).clear();return true;
+  const db=await getAlbum();
+  await db.clear();
+
+
+  return true;
  }catch(e){msg('未能清空照片，其他资料已保留。');return false}
 }
 const albumPanel=()=>s.p.adult!=='yes'?'':'<section id="album" aria-label="我的影像" aria-live="polite"><div class="albumwait">正在打开影像</div></section>';
 function photoTile(id,row){
  const label=photoLabel(id),m=row?.meta;
- const pic=row?'<img alt="'+esc(label)+'" src="'+photoURL(row.blob)+'">':svg(id===stamp?'camera':'plus');
- return button('portrait:'+id,'<span class="apic">'+pic+'</span><b>'+esc(label)+'</b><small>'+esc(backgroundShot?.input.id===id?'分析中':row?scoreTitle(m):id===stamp?'拍一张':'添加')+'</small>','atile'+(id===stamp?' center':'')+(row?' filled':''));
+ const pic=row?'<img '+(id==='start'&&m?.package?'class="pairStart" ':'')+'alt="'+esc(label)+'" src="'+photoURL(row.blob)+'">':svg(id===stamp?'camera':'plus');
+ return button('portrait:'+id,'<span class="apic">'+pic+'</span><b>'+esc(label)+'</b><small>'+esc(backgroundShot?.input.id===id?'分析中':row?label36(id,m):id===stamp?'拍一张':'添加')+'</small>','atile'+(id===stamp?' center':'')+(row?' filled':''));
 }
 async function mountAlbum(){
  const el=$('album');if(!el)return;
  const gen=albumEpoch;
+
  try{
-  const db=await getAlbum(),{ids,rev}=await db.list(),keys=roleKeys();
+  const db=await getAlbum(),snapshot=await db.list(),{ids,rev}=snapshot,keys=roleKeys();
   const rows=await Promise.all(keys.map(id=>ids.includes(id)?db.read(id):null));
   if(!albumLive(gen))return;
   if((await db.list()).rev!==rev){if(albumLive(gen))return mountAlbum();return}
   if(!albumLive(gen))return;
   const n=ids.filter(t=>/^\d{4}-/.test(t)).length;
-  const pull=!isMac&&(localStorage.getItem('aydew-beta-v1')==='active'||!rows[0]||!rows[2]);
+  const pull=!isMac&&(localStorage.getItem('aydew-beta-v1')==='active'||(isDaily&&(!rows[0]||!rows[2])));
   el.innerHTML='<div class="triptych">'+keys.map((k,i)=>photoTile(k,rows[i])).join('')+'</div>'+
    '<div class="alink">'+(pull?minor('pull',rows[2]?'更新内测影像':'取回内测影像'):'')+
    (n?minor('roll','每日留影 · '+n):'')+'</div>'+
-   (!n?quiet('每天一张，正对镜头拍到腰部。'):'');
+   (isDaily?'':'<div class="receive"></div>')+
+   (!n?quiet(isDaily?'每天一张，拍到头顶和双肩。':'每天一张，拍到头顶和双肩。'):'');
+
+
  }catch(e){if(albumLive(gen))el.innerHTML=quiet(photoIssue(e))}
 }
 function flowZone(){return $('photoInside')}
 function photoScene(id,key){
  if(s.p.adult!=='yes'||(id==='pull'&&isMac))return back();
- if(id==='method')return show('造型参考分',thin('正面拍到腰部',quiet('一人入镜，头顶留白，双肩、上衣完整可见。尽量固定光线、距离和角度。'))+
-   thin('相同标准，逐次对照',quiet('本机 CLIP 模型比较照片与造型描述。前四项平均占七成，风格辨识度占三成。五项齐全才合成十分制参考分。近照通常只能看发型。'))+
-   quiet('内测初评使用多张照片。每日复拍使用一张，构图、光线和模型精度都可能造成波动。分数不代表颜值、健康或体脂。')+button('back','知道了','ghost'));
+ if(id==='method')return isDaily?photoMethod():back();
  const title={roll:'每日留影',portrait:photoLabel(key),portraitErase:'删除这张照片',pull:'取回内测影像'}[id];
  show(esc(title),'<section id="photoInside"><div class="albumwait">正在打开</div></section>');
  const g=albumEpoch;
@@ -1870,28 +2379,8 @@ async function rollOfDays(db,ids,g){
  }
  if(!dates.length)flowZone().innerHTML=quiet('拍下今天的第一张照片。');else await more();
 }
-function detailPhoto(){
- const {item,id,ids}=card;
- const meta=item?.meta||{},pic=item?'<img class="onePhoto" src="'+photoURL(item.blob)+'" alt="'+esc(photoLabel(id))+'">':'';
- const rows=meta.rows||[],data=rows.map((v,i)=>realScore(v)?'<div class="pair"><span>'+esc(photoDims[i])+'</span><i><s style="width:'+(v*10)+'%"></s></i><strong>'+photoFmt(v)+'</strong></div>':'').join('');
- const hint=meta.source?'内测原评分 · 多视角参考':data?realScore(meta.total)?(id==='ideal'?'参考图 · 造型参考分':'单张实拍 · 造型参考分'):'画面只支持部分维度':'';
- const result=data?'<div class="gradehead"><span>'+hint+'</span><b>'+photoFmt(meta.total)+'</b></div><details class="bygrade"><summary>查看分项</summary>'+data+'</details>':'';
- const older=id!==stamp&&id!=='start'&&id!=='ideal';
- const add=id===stamp?'拍下今天':id==='start'?'添加起点照':'添加理想照';
- const caption=id==='ideal'?'选一张已保存的理想造型正面照。':id==='start'?'从相册选最初的正面照，也可以现在拍。':'站远一点，镜头与眼睛平齐，尽量拍到腰部。';
- const picker=(!older?
-   (id!=='ideal'?(item?minor('photoCam','重新拍摄','camera'):primary('photoCam',add,'camera')):'')+
-   (id==='ideal'&&!item?primary('photoPick',add):minor('photoPick',item?'从相册更换':'从相册选择')):'');
- flowZone().innerHTML='<div class="photobox">'+pic+result+(!item?quiet(caption):'')+
-  (backgroundShot?.input.id===id?quiet('正在本机分析，请保留此页面。'):item&&!data&&!meta.source?primary('analyzeSaved','分析这张照片')+modelNote():'')+
-  '<div class="pactions">'+picker+'</div>'+
-  (!item&&id!==stamp&&!isMac?minor('pull','取回内测影像'):'')+
-  (item&&data?minor('method','评分依据'):'')+
-  (item?button('portraitErase:'+id,'删除这张照片','ghost danger'):'')+'</div>';
-}
-function modelNote(){return quiet('照片仅在本机分析。'+(isMac?'':'首次分析需下载约 89 MB 模型。'))}
 function pickPhoto(cam){
- if(!card?.id||act!=='portrait:'+card.id||chosen)return;
+ if(!card?.id||act!=='portrait:'+card.id||chosen||card.saving||card.checking)return;
  const g=albumEpoch;
  const input=document.createElement('input');
  input.type='file';input.accept='image/*';input.hidden=true;
@@ -1900,20 +2389,20 @@ function pickPhoto(cam){
  input.addEventListener('change',async()=>{
   const file=input.files?.[0];input.remove();
   if(!file||!albumLive(g))return;
-  flowZone().innerHTML=quiet('正在准备照片…');
+  card.choosing=true;flowZone().innerHTML=quiet('正在准备照片…');
   try{
    const blob=await normalize(file);
    if(!albumLive(g))return;
-   chosen={id:card.id,blob,meta:{at:Date.now()}};
+   card.choosing=false;chosen={id:card.id,blob,meta:{at:Date.now()}};
    const note=card.item?'保存后仅替换「'+photoLabel(card.id)+'」这张照片。':card.id===stamp&&!card.ids.includes('start')?'这会同时作为你的起点照。':'';
    flowZone().innerHTML='<div class="photobox"><img class="onePhoto" alt="待保存照片" src="'+photoURL(blob)+'">'+
     (note?quiet(note):'')+primary('saveScore',card.item?'替换并分析':'保存并分析')+minor('savePhoto','只保存照片')+modelNote()+'</div>';
-  }catch(e){if(albumLive(g)){detailPhoto();msg('请换一张清晰的照片，大小在 30 MB 内。')}}
+  }catch(e){if(albumLive(g)){card.choosing=false;detailPhoto();msg('请换一张清晰的照片，大小在 30 MB 内。')}}
  },{once:true});
  flowZone().appendChild(input);input.click();
 }
 async function toCanvas(file){
- if(file.size>30*1024*1024||!file.size||!/^image\/(jpe?g|png|webp|heic|heif|avif|bmp)$/i.test(file.type))throw Error('invalid');
+ if(file.size>30*1024*1024||!file.size||!(file.type?/^image\/(jpe?g|png|webp|heic|heif|avif|bmp)$/i.test(file.type):/\.(jpe?g|png|webp|heic|heif|avif|bmp)$/i.test(file.name||'')))throw Error('invalid');
  const im=new Image(),url=URL.createObjectURL(file);
  try{
   im.src=url;await im.decode();
@@ -1929,90 +2418,13 @@ async function normalize(file){
  const canvas=await toCanvas(file);
  const jpeg=q=>new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',q));
  let blob=await jpeg(.92);if(blob?.size>1_300_000)blob=await jpeg(.8);
+ canvas.width=canvas.height=1;
  if(!blob||blob.type!=='image/jpeg'||blob.size>1_300_000)throw Error('invalid');
  return blob;
 }
 
-function localScore(parts,g,job){
- return new Promise((resolve,reject)=>{
-  const id=crypto.randomUUID();
-  let worker,timeout=0;
-  const finish=(error,scores)=>{
-   if(analysis?.id!==id)return;
-   clearTimeout(timeout);
-   analysis=null;
-   if(error){worker?.terminate();activeWorker=null;reject(Error(error));return}
-   setTimeout(()=>{if(activeWorker===worker&&!analysis){worker.terminate();activeWorker=null}},45000);
-   resolve(scores);
-  };
-  const timer=()=>{clearTimeout(timeout);timeout=setTimeout(()=>finish('offline'),100000)};
-  analysis={id,job,cancel:()=>finish('cancel')};
-  setTimeout(()=>offerDiary(job),1800);
-  try{
-   worker=activeWorker??=new Worker(isMac?'./look27/worker.js':'../look27/worker.js',{name:'aydew-local'});
-   worker.onerror=e=>{e.preventDefault();finish('offline')};
-   worker.onmessage=({data:d})=>{
-    if((!job.away&&!albumLive(g))||analysis?.id!==id||id!==d.id)return;
-    if(d.total>0&&d.loaded>=0){
-     timer();
-     if(job.away){shotStatus(d.loaded>=d.total?'分析中':'载入 '+Math.floor(100*d.loaded/d.total)+'%');return}
-     photoProgress(d.loaded>=d.total?'正在分析造型':'载入模型　'+Math.floor(100*d.loaded/d.total)+'%');
-     return;
-    }
-    if(!Array.isArray(d.scores)||d.scores.length!==5||d.scores.some(n=>n!==null&&!realScore(n)))return finish('offline');
-    finish('',d.scores.map(n=>realScore(n)?Math.round(n*10)/10:null));
-   };
-   timer();const {head,body}=parts;
-   worker.postMessage({id,head,body},[head,body].filter(Boolean).map(x=>x.buffer));
-  }catch{finish('offline')}
- });
-}
-function photoProgress(text){
- const el=$('photoProgress');
- if(el)el.textContent=text;
-}
 function showProgress(text){
  flowZone().innerHTML='<div class="aconsole"><i></i><span role="status" id="photoProgress">'+esc(text)+'</span></div>'+minor('back','取消');
-}
-async function commitPhoto(row,g){
- if(!albumLive(g)||!row||row.id!==card?.id||stamp!==today())throw Error('stale');
- const entries=[row];
- if(row.id===stamp&&!card.ids.includes('start'))entries.push({...row,id:'start'});
- const rev=card.rev;
- await (await getAlbum()).put(entries,rev);
- if(!albumLive(g))return;
- open('portrait:'+row.id,false);
-}
-async function doScore(onlySave,prior){
- const g=albumEpoch,row=prior?card?.item:chosen;
- if(!row||act!=='portrait:'+row.id||!albumLive(g)||row.meta?.source)return;
- if(backgroundShot){msg('上一张还在分析，完成后可继续。');return}
- const copy={...row,meta:{...row.meta}},job={gen:g,rev:card.rev,input:row,existing:!!card.item,start:row.id===stamp&&!card.ids.includes('start')};
- showProgress(onlySave?'正在保存':'正在对齐画面');
- try{
-  if(!onlySave){
-   const canvas=await toCanvas(row.blob);
-   if(!albumLive(g))return;
-   const parts=await window.aydewFace(canvas);
-   if(!albumLive(g))return;
-   photoProgress('正在准备本机分析');
-   const r=await localScore(parts,g,job);
-   if(!job.away&&!albumLive(g))return;
-   const total=r.every(realScore)?Math.round(10*(.7*(r[0]+r[1]+r[2]+r[3])/4+.3*r[4]))/10:null;
-   copy.meta={...copy.meta,rows:r,total,version:1};
-   if(job.away)return completeAway(job,copy);
-  }
-  if(!albumLive(g))return;
-  flowZone().innerHTML=quiet('正在加密保存…');
-  await commitPhoto(copy,g);
- }catch(e){
-  if(job.away)return completeAway(job,null,e);
-  if(!albumLive(g))return;
-  flowZone().innerHTML=quiet(photoIssue(e))+
-   (e.message==='stale'?button('back','返回','ghost'):
-     (prior?primary('analyzeSaved','重试'):primary('savePhoto','只保留这张照片'))+
-      (!prior?minor('back','暂不保存'):minor('back','返回')));
- }
 }
 function pullPair(g){
  return new Promise((resolve,reject)=>{
@@ -2035,7 +2447,7 @@ function pullPair(g){
   cancelBridge=()=>finish('cancel');
   window.addEventListener('message',receive);
   frame.onload=()=>window.setTimeout(()=>{if(frame.isConnected&&albumLive(g))frame.contentWindow.postMessage({type:'aydew:read-pair',nonce},origin)},0);
-  frame.src='../beta/album.html?v=27';document.body.appendChild(frame);
+  frame.src='../beta/album.html?v=28';document.body.appendChild(frame);
  });
 }
 async function beginPull(){
@@ -2045,14 +2457,7 @@ async function beginPull(){
  try{
   const pair=await pullPair(g);
   if(!albumLive(g))return;
-  const row=(id,blob)=>{
-   const key=id==='start'?'current':'ideal';
-   const report=pair.report;
-   const rows=photoDims.map(name=>report.rows.find(x=>x.name===name)?.[key]??null);
-   return {id,blob,meta:{source:pair.source,at:Date.now(),total:report[key],rows}};
-  };
-  const entries=[row('ideal',pair.ideal)];
-  if(pair.front)entries.unshift(row('start',pair.front));
+  const entries=pairEntries(pair);
   chosen=entries;
   const replaceStart=pair.front&&card.ids.includes('start');
   flowZone().innerHTML='<div class="previewpair">'+entries.map(e=>'<figure><img src="'+photoURL(e.blob)+'" alt="'+photoLabel(e.id)+'"><figcaption>'+photoLabel(e.id)+'</figcaption></figure>').join('')+'</div>'+
@@ -2081,10 +2486,13 @@ async function photoMutation(a,g,el){
  }catch(e){if(albumLive(g)){el.disabled=false;msg(photoIssue(e))}}
 }
 function photoAction(a,v,el){
+
  switch(a){
+
   case 'leaveScore':leaveAnalyzing();return true;
   case 'photoCam':case 'photoPick':pickPhoto(a==='photoCam');return true;
   case 'saveScore':case 'analyzeSaved':case 'savePhoto':doScore(a==='savePhoto',a==='analyzeSaved');return true;
+  case 'retryRestore':if(act==='profile')open('profile',false);return true;
   case 'readPair':beginPull();return true;
   case 'savePair':case 'idealOnly':case 'photoDelete':photoMutation(a,albumEpoch,el);return true;
   default:return false;
@@ -2094,11 +2502,11 @@ addEventListener('storage',e=>{
  if(backgroundShot&&(e.key==='aydew-album-change'||e.key===null))endBackground();
  if(!dialog.open)return;
  if(e.key==='aydew-album-change'||e.key==='aydew-receipt-change'||e.key===null){
-  if(act==='profile')open('profile',false);
+  if(act==='profile'||act==='accepting'){stack=[];open('profile',false)}
   else if(/^(pull|portrait|portraitErase|roll)(:|$)/.test(act)){stack=[];open('profile',false);msg('影像有更新，已重新打开。')}
  }
 });
-addEventListener('pageshow',e=>{if(e.persisted&&dialog.open&&/^(profile|pull|portrait|portraitErase|roll)(:|$)/.test(act)){stack=[];open('profile',false)}});
+addEventListener('pageshow',e=>{if(e.persisted&&dialog.open&&(!act.startsWith('portrait:'))&&/^(profile|accepting|pull|portrait|portraitErase|roll)(:|$)/.test(act)){stack=[];open('profile',false)}});
 
 
 let endTimer=0,finishFrame=0,fountain=null;
@@ -2149,6 +2557,11 @@ document.addEventListener('click',async event=>{
  if(stamp!==today()){refresh();return}
  if(isDaily&&publicAct(action))return;
  if(a==='clearYes'&&isDaily){if(!window.AydewGoal?.clear())return msg('未能清除');paint();return back()}
+ if(!isDaily&&syncAction(a,v,el))return;
+ if(!isDaily&&a==='coachPause'&&act==='privacy'){
+  if(store(t=>{t.coachPaused=!t.coachPaused})){open('privacy',false);msg(s.coachPaused?'计划同步已暂停':'正在恢复计划同步')}
+  return;
+ }
  if(photoAction(a,v,el))return;
  if(a==='close')return close();
  if(a==='back')return back();
@@ -2173,7 +2586,8 @@ document.addEventListener('click',async event=>{
   if(store(t=>{
    const d=A.dayEdit(t,k),original=d[v]||{};
    yes=original.status!=='done';
-   d[v]={...original,step:original.step||practices[v].title,status:yes?'done':'todo'};
+   const picked=care35(v,k);
+   d[v]={...original,step:original.step||picked.title,status:yes?'done':'todo',choice:yes?picked.id:original.choice};
   })){
    open(v,false);if(yes)sparkle(pane.querySelector('.undo'));
   }return;
@@ -2187,17 +2601,18 @@ document.addEventListener('click',async event=>{
   }
   return;
  }
- if(['energy','rating','hunger','pick'].includes(a)){
-  if(a==='pick'&&!A.movement(s,k).some(o=>o.id===v))return;
+ if(['energy','rating','hunger','pick','hairFeel','skinFeel','strengthDay'].includes(a)){
+  if(a==='pick'&&!A.movement(coachProfile35(),k).some(o=>o.id===v))return;
   if(store(t=>{
    const r=A.dayEdit(t,k);r[a]=v;
    if(a==='energy'&&!offset){
     if(v==='pain')t.trainingPaused=true;
     if(v==='ready'&&s.trainingPaused){t.trainingPaused=false;r.stop=false}
    }
-   if(a==='energy'||a==='pick'){delete r.model;if(a==='energy')delete r.pick}
+   if(a==='strengthDay'&&v==='auto')delete r.strengthDay;
+   if(a==='energy'||a==='pick'||a==='strengthDay'){delete r.model;if(a!=='pick')delete r.pick}
   })){
-   if(a==='pick'||(a==='energy'&&act==='adjust')){
+   if(a==='pick'||a==='strengthDay'||(a==='energy'&&act==='adjust')){
      stack=[];open('move',false);
    }else open(act,false);
   }

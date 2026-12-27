@@ -163,3 +163,7 @@ body[data-view="processing"] .shade{background:linear-gradient(180deg,#03101a88,
 #progressLabel{color:#f2ece1;font:400 14px/1.6 var(--serif);letter-spacing:.09em;text-indent:.09em}
 @media(prefers-reduced-motion:reduce){#progressBar::before{transition:none}}
 #progressBar[aria-valuenow="100"]::before{transition:none}
+
+/* Keep all six labels visible, including 个人辨识度与气质. */
+#wish .portrait36 .metric{grid-template-columns:20px 8.6em minmax(0,1fr) 2.9em;gap:6px}
+@media(max-width:357px){#wish .portrait36 .metric{grid-template-columns:18px 8.6em minmax(0,1fr) 2.7em;gap:4px}}

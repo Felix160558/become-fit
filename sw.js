@@ -3,20 +3,24 @@
 const base=self.registration.scope;
 const url=path=>new URL(path,base).href;
 const prefix='become-fit:/become-fit/:';
-const release=prefix+'27.1';
-const page=url('?v=27');
-const entries=new Set(['','index.html','?v=4','?v=5','?v=6','?v=7','?v=11','?v=17','?v=18','?v=19','?v=20','?v=20.1','?v=21','?v=22','?v=23','?v=25','?v=26','?v=27','?try=20'].map(url));
-const shell=['look27/worker.js','journey.js?v=27','invite.js?v=20','studio.css?v=27','assets/aydew-512.png?v=19','assets/wordmark.svg?v=22','assets/wordmark-day.svg?v=22','apple-touch-icon.png','manifest.webmanifest?v=19'].map(url);
+const release=prefix+'28';
+const page=url('?v=28');
+const entries=new Set(['','index.html','?v=4','?v=5','?v=6','?v=7','?v=11','?v=17','?v=18','?v=19','?v=20','?v=20.1','?v=21','?v=22','?v=23','?v=25','?v=26','?v=27','?v=27.1','?v=28','?try=20'].map(url));
+const shell=['journey.js?v=28','invite.js?v=20','studio.css?v=28','assets/aydew-512.png?v=19','assets/wordmark.svg?v=22','assets/wordmark-day.svg?v=22','apple-touch-icon.png','manifest.webmanifest?v=19'].map(url);
 const scenery=['assets/alpine.webp?v=4','assets/roman.woff2','assets/rose.webp?v=4',
  'assets/signet.svg?v=19','assets/icon.png?v=19'].map(url);
 const extras=['assets/capture.webp','assets/study.webp'].map(url);
-const daily=url('daily/?v=27.1');
-const dailyEntries=new Set(['','index.html','?v=14','?v=17','?v=18','?v=19','?v=20','?v=21','?v=22','?v=23','?v=25','?v=26','?v=27','?v=27.1'].map(path=>url('daily/'+path)));
-const classic=url('daily/classic.html?v=27');
-const dailyAssets=new Map([[url('assets/alpine.webp'),url('assets/alpine.webp?v=4')],
+const daily=url('daily/?v=28');
+const dailyEntries=new Set(['','index.html','?v=14','?v=17','?v=18','?v=19','?v=20','?v=21','?v=22','?v=23','?v=25','?v=26','?v=27','?v=27.1','?v=28'].map(path=>url('daily/'+path)));
+const classic=url('daily/classic.html?v=28');
+const classicEntries=new Set([classic,url('daily/classic.html'),url('daily/classic.html?v=27')]);
+const dailyMarker='<meta name="aydew-daily-release" content="28">';
+const dailyAssets=new Map([
+ [url('daily/song.woff2?v=27'),url('daily/song.woff2?v=28')],
+ [url('assets/alpine.webp'),url('assets/alpine.webp?v=4')],
  [url('assets/wordmark-day.svg'),url('assets/wordmark-day.svg?v=22')]]);
-const dayFiles=['classic.css?v=27','day.css?v=22','plan.css?v=22','day.js?v=22','store.js?v=14','plan.js?v=14',
- 'goal.js?v=27','song.woff2?v=27','glow.js?v=22','summit.js?v=14','manifest.webmanifest?v=19','art/morning.webp','art/lake.woff2',
+const dayFiles=['classic.css?v=28','day.css?v=22','plan.css?v=22','day.js?v=22','store.js?v=14','plan.js?v=14',
+ 'goal.js?v=28','song.woff2?v=28','glow.js?v=22','summit.js?v=14','manifest.webmanifest?v=19','art/morning.webp','art/lake.woff2',
  'art/food.webp','art/skin.webp','art/hair.webp','art/move.webp'].map(path=>url('daily/'+path));
 const assets=new Set([...shell,...scenery,...extras,daily,classic,...dayFiles]);
 const films=new Map([
@@ -32,24 +36,27 @@ const transition=new Map([
 const media=new Map([...transition,...Array.from(films,([link,size])=>[link,['video/mp4',size]])]);
 const openCache=()=>caches.open(release);
 
-const priorReleases=['27','26','25','23','22','21','20.1','20','19','18','17','11','7','6'].map(v=>prefix+v);
+const priorReleases=['27.1','27','26','25','23','22','21','20.1','20','19','18','17','11','7','6'].map(v=>prefix+v);
 async function keepDownloads(cache){
  const names=await caches.keys();
- const previous=priorReleases.find(name=>names.includes(name));
- if(!previous)return;
- const before=await caches.open(previous);
+
  const reuse=new Set([...media.keys(),...scenery,...extras,...dayFiles]);
- for(const req of await before.keys()){
-  // Reuse only allowlisted, unchanged public URLs. Never copy an entire cache.
-  if(req.method!=='GET'||!reuse.has(req.url))continue;
-  try{
-   const saved=await before.match(req);
-   if(!saved||saved.status!==200||saved.redirected||saved.headers.has('Content-Range'))continue;
-   const expected=media.get(req.url);
-   if(expected&&(Number(saved.headers.get('Content-Length'))!==expected[1]||
-      saved.headers.get('Content-Type')?.split(';')[0]!==expected[0]))continue;
-   await cache.put(req.url,saved);
-  }catch{/* A single unavailable optional asset must not discard the others. */}
+ // 27.1 used a separate 27 cache for playback on mobile.
+ for(const previous of priorReleases.filter(name=>names.includes(name))){
+  const before=await caches.open(previous);
+  for(const req of await before.keys()){
+   // Reuse only allowlisted, unchanged public URLs. Never copy an entire cache.
+   if(req.method!=='GET'||!reuse.has(req.url))continue;
+   try{
+    const saved=await before.match(req);
+    if(!saved||saved.status!==200||saved.redirected||saved.headers.has('Content-Range'))continue;
+    const expected=media.get(req.url);
+    if(expected&&(Number(saved.headers.get('Content-Length'))!==expected[1]||
+       saved.headers.get('Content-Type')?.split(';')[0]!==expected[0]))continue;
+    await cache.put(req.url,saved);
+    reuse.delete(req.url);
+   }catch{/* A single unavailable optional asset must not discard the others. */}
+  }
  }
 }
 
@@ -58,13 +65,13 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
  if(new URL(base).pathname!=='/become-fit/')throw Error('Unexpected scope');
  const response=await fetch(page,{cache:'no-cache'});
  const html=await response.clone().text();
- if(response.status!==200||response.redirected||!html.includes('src="journey.js?v=27"')||
-    !html.includes('href="studio.css?v=27"')||!html.includes('src="invite.js?v=20"'))throw Error('Release not ready');
+ if(response.status!==200||response.redirected||!html.includes('src="journey.js?v=28"')||
+    !html.includes('href="studio.css?v=28"')||!html.includes('src="invite.js?v=20"'))throw Error('Release not ready');
  const cache=await openCache();
  const [current,calendar]=await Promise.all([daily,classic].map(src=>fetch(src,{cache:'no-cache',redirect:'error',credentials:'omit'})));
  if(current.status!==200||calendar.status!==200||
-    !(await current.clone().text()).includes('leaveScore')||
-    !(await calendar.clone().text()).includes('goal.js?v=27'))throw Error('Daily release not ready');
+    !(await current.clone().text()).includes(dailyMarker)||
+    !(await calendar.clone().text()).includes('goal.js?v=28'))throw Error('Daily release not ready');
  await keepDownloads(cache).catch(()=>{});
  const required=[...shell,...dayFiles,...dailyAssets.values(),url('assets/signet.svg?v=19')];
  await Promise.all([...new Set(required)].map(async src=>{
@@ -87,8 +94,8 @@ async function persist(src,response){
  const expected=media.get(src);
  if(!expected){
   if(response.status!==200||response.headers.has('Content-Range'))return;
-  if(src===daily&&!(await response.clone().text()).includes('leaveScore'))return;
-  if(src===classic&&!(await response.clone().text()).includes('goal.js?v=27'))return;
+  if(src===daily&&!(await response.clone().text()).includes(dailyMarker))return;
+  if(src===classic&&!(await response.clone().text()).includes('goal.js?v=28'))return;
   return (await openCache()).put(src,response);
  }
  const [type,size]=expected;
@@ -143,7 +150,8 @@ self.addEventListener('fetch',event=>{
  // Some engines retain the client-side #login fragment on navigations.
  const target=req.url.split('#')[0];
  const navigation=req.mode==='navigate';
- const key=navigation&&entries.has(target)?page:navigation&&dailyEntries.has(target)?daily:(dailyAssets.get(target)||target);
+ const key=navigation&&entries.has(target)?page:navigation&&dailyEntries.has(target)?daily:
+  navigation&&classicEntries.has(target)?classic:(dailyAssets.get(target)||target);
  if(key!==page&&!assets.has(key)&&!media.has(key))return;
  const range=req.headers.get('Range');
  if(range&&media.get(key)?.[0]!=='video/mp4')return;

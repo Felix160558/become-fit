@@ -66,15 +66,19 @@ function read(state){
  }
  const progress=units.reduce((a,b)=>a+b,0)/(cap*ids.length);
  const value=target<=start?start:progress===1?target:start+(target-start)*progress;
- return {start,target,progress,value};
+ const result={start,target,progress,value};
+ if(g.rubric==='portrait36')result.rubric=g.rubric;
+ return result;
 }
-function set(start,target){
+function set(start,target,rubric){
  if(!score(start)||!score(target))return null;
  try{
   const raw=window.localStorage.getItem(key);
   if(raw!==null&&!load(raw))return null;
   const date=db.today(),base=counts(db.get(date)),state=current(),base27=ticks(state,date);
-  window.localStorage.setItem(key,JSON.stringify({start,target,date,base,base27}));
+  const record={start,target,date,base,base27};
+  if(rubric==='portrait36')record.rubric=rubric;
+  window.localStorage.setItem(key,JSON.stringify(record));
   return read(state);
  }catch{return null}
 }

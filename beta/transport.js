@@ -192,19 +192,34 @@ async function front(task){
   return null;
  }
 }
+const portraitNames=['五官协调','面部轮廓','眉眼神采','肤质观感','发型适配','个人辨识度与气质'];
+function validPortraitSide(data,key){
+ const values=data.rows.map(row=>row[key]);
+ if(data[key]===null)return values.every(v=>v===null);
+ if(!values.every(v=>v!==null&&Number.isInteger(v*10))||new Set(values).size<3)return false;
+ // Match the worker's integer tenths and round only once, half up.
+ const weighted=values.reduce((sum,v,i)=>sum+v*10*(i===5?30:14),0);
+ return data[key]===Math.floor((weighted+50)/100)/10;
+}
 async function report(task,i=7){
  if(i!==1&&i!==7)fail('invalid');
  const raw=await unseal(task,i);
  if(raw.length>16384)fail('invalid');
  const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));
  const score=v=>v===null||Number.isFinite(v)&&v>=0&&v<=10;
- const note=(v,n)=>typeof v==='string'&&v.length<=n;
+ const note=(v,n)=>typeof v==='string'&&Array.from(v).length<=n;
  const pair=o=>o&&score(o.current)&&score(o.ideal);
  const unit=v=>Number.isFinite(v)&&v>=0&&v<=1;
  const frame=f=>f&&unit(f.x)&&unit(f.y)&&unit(f.w)&&f.w>0;
  if(data?.frames!==undefined&&(!frame(data.frames?.current)||!frame(data.frames?.ideal)))fail('invalid');
  if(!pair(data)||data.v!==1||!note(data.method,420)||!Array.isArray(data.rows)||
     data.rows.length>8||!data.rows.every(r=>pair(r)&&note(r.name,24)&&note(r.tip,180)))fail('invalid');
+ if(data.rubric===undefined){
+  // Legacy workers can return the finished images with no assessment.
+  if(data.rows.length!==5&&!(data.rows.length===0&&data.current===null&&data.ideal===null))fail('invalid');
+ }else if(data.rubric!=='portrait36'||data.rows.length!==portraitNames.length||
+    !data.method.trim()||!data.rows.every((r,k)=>r.name===portraitNames[k]&&r.tip.trim())||
+    !validPortraitSide(data,'current')||!validPortraitSide(data,'ideal'))fail('invalid');
  return data;
 }
 window.vault=Object.freeze({open,ticket,prepare,photo,report,front,clearFront,drop,confirmReceipt,

@@ -7,7 +7,7 @@ const wantsNew=args.has('replace');
 const fromLink=/^[a-f0-9]{64}$/.test(args.get('join')||'');
 let remembered=false,ideal=null,evaluation=null;
 let invite=args.get('join')||'';
-if(location.hash)history.replaceState(null,'',location.pathname+'?v=27');
+if(location.hash)history.replaceState(null,'',location.pathname+'?v=28');
 if(!/^[a-f0-9]{64}$/.test(invite))invite='';
 try{
  if(invite){sessionStorage.setItem('aydew-entry',invite);remembered=sessionStorage.getItem('aydew-entry')===invite}
@@ -67,7 +67,7 @@ function home(title,sub,cta,go,total=''){
  $('progress').hidden=!total;text('progress',total);
  button('info',task?.previous?'':task?'管理照片':'照片说明',privacy);
 }
-const publicHome=()=>location.replace('../?v=27#start');
+const publicHome=()=>location.replace('../?v=28#start');
 function start(){
  index=0;render();
 }
@@ -83,7 +83,7 @@ function invitation(){
  ask('内测邀请','已选照片还在手机上。请粘贴朋友发来的邀请链接。','使用邀请',null);
  input.hidden=false;input.focus();
  $('confirm').onclick=()=>{
-  const code=input.value.trim().match(/^(?:https:\/\/felix160558\.github\.io\/become-fit\/beta\/(?:\?v=(?:21|22|23|25|26|27))?#join=)?([a-f0-9]{64})$/i);
+  const code=input.value.trim().match(/^(?:https:\/\/felix160558\.github\.io\/become-fit\/beta\/(?:\?v=(?:21|22|23|25|26|27|28))?#join=)?([a-f0-9]{64})$/i);
   if(!code){text('sheetInfo','请粘贴完整的内测链接，再试一次。');return}
   invite=code[1].toLowerCase();input.value='';sheet.close();
   try{sessionStorage.setItem('aydew-entry',invite)}catch{}
@@ -109,7 +109,7 @@ function relTime(iso){
 const localTest=relay.endpoint.startsWith('http://127.0.0.1:');
 const privacyText=()=> (localTest?
  '照片只在本机浏览器和本地模型之间传递。请保留终端窗口，在同一浏览器查看，关闭服务前保存结果。':
- '只提交本人的成年照片。手机加密后经 Supabase（'+relay.region+'）中转，AYDEW 运营者的 Mac 会解密并处理，运营者可以接触照片。\n\n请在同一个浏览器或主屏幕 App 查看，清除网站数据会丢失取图凭证。任务超过 24 小时未完成会到期，完成后清除输入和草稿，结果保留 24 小时。')+'\n\n为方便对照，本机加密暂存第一张正脸照。删除任务时清除，过期后再次打开时清除。点影像左上角的 AYDEW 可保存或删除。AI 造型和评分仅供参考。开启计划后分数和进度保存在本机。';
+ '只提交本人的成年照片。手机加密后经 Supabase（'+relay.region+'）中转，AYDEW 运营者的 Mac 会解密并处理，运营者可以接触照片。\n\n请在同一个浏览器或主屏幕 App 查看，清除网站数据会丢失取图凭证。任务超过 24 小时未完成会到期，完成后清除输入和草稿，结果保留 24 小时。')+'\n\n为方便对照，本机加密暂存第一张正脸照。删除任务时清除，过期后再次打开时清除。点影像左上角的 AYDEW 可保存或删除。AI 生成造型，并对两张正面照作六项参考评价。开启计划后分数和进度保存在本机。';
 function privacy(){
  if(busy)return;
  if(task?.previous)return say('正在确认替换结果，请联网后重试。');
@@ -269,7 +269,7 @@ function render(){
    if(replacing){
     button('action','重新上传照片',()=>ask('替换原来的影像？',
      '提交成功后只保留新影像，原影像将删除，旧任务会停止。打卡记录保留，本次占用一个内测名额。\n\n'+
-     (localTest?privacyText():'只提交本人的成年照片。照片加密后经 Supabase（'+relay.region+'）中转，运营者可在 Mac 上解密处理。\n\n请用同一入口取回。未完成的任务和生成后的结果各保留 24 小时。本机加密暂存正脸照，删除任务或过期后再次打开时清除。'),
+     (localTest?privacyText():'只提交本人的成年照片。照片加密后经 Supabase（'+relay.region+'）中转，运营者可在 Mac 上解密处理，生成造型和六项参考报告。\n\n请用同一入口取回。未完成的任务和生成后的结果各保留 24 小时。本机加密暂存正脸照，删除任务或过期后再次打开时清除。'),
      '我已成年，同意并替换',upload,'暂不替换'));
    }else button('action',invite?'生成我的造型':'使用内测邀请',invite?()=>ask('生成我的造型',privacyText(),'我已成年，同意并提交',upload,'暂不提交'):invitation);
    button('other','重新拍摄',()=>choose(index,true));
@@ -284,17 +284,25 @@ const motifs=[
  '<path d="M10 4c0 5-2 8-8 9 6 .5 8 4 8 9 .5-5 2.5-8.5 8-9-5.5-1-7.5-4-8-9ZM18 1.5c-.2 2.4-1.5 4-3.5 4.2 2 .4 3.3 1.8 3.5 4.3.3-2.5 1.6-3.9 4-4.3-2.4-.2-3.7-1.8-4-4.2Z"/>'
 ];
 
+const portraitSigns=[
+ '<circle cx="12" cy="12" r="9"/><path d="M8 10h1m6 0h1m-7 5q3 2 6 0"/>',
+ '<path d="M4 5v5c0 6 6 11 8 11s8-5 8-11V5M8 4q4-2 8 0"/>',
+ '<path d="M2 12Q12 0 22 12 12 24 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+ '<path d="M12 2C10 6 5 10 5 14a7 7 0 0 0 14 0c0-4-5-8-7-12ZM8 14q0 3 3 4"/>',
+ '<path d="M4 20C0 10 5 3 12 3s12 7 8 17M4 13q7-2 9-8 1 5 7 7M6 16q4-1 6-5"/>',
+ motifs[4]
+];
 const scored=()=>Number.isFinite(evaluation?.current)&&Number.isFinite(evaluation?.ideal);
 function sameGoal(){
  const g=window.AydewGoal?.read();
- return !!g&&scored()&&g.start===evaluation.current&&g.target===evaluation.ideal;
+ return !!g&&scored()&&g.start===evaluation.current&&g.target===evaluation.ideal&&g.rubric===evaluation.rubric;
 }
 function plan(){
  const apply=()=>{
-  if(scored()&&!sameGoal()&&!window.AydewGoal?.set(evaluation.current,evaluation.ideal)){
+  if(scored()&&!sameGoal()&&!window.AydewGoal?.set(evaluation.current,evaluation.ideal,...(evaluation.rubric==='portrait36'?['portrait36']:[]))){
    say('未能保存目标，请检查本机存储设置。');return;
   }
-  location.assign('../daily/?v=27');
+  location.assign('../daily/?v=28');
  };
  if(scored()&&window.AydewGoal?.read()&&!sameGoal())
   ask('更新计划目标？','按本次实拍和方案重新计算七日进度，以前的打卡记录会保留。','更新目标',apply);
@@ -317,6 +325,11 @@ function showPair(){
  setMode('pair');
  const page=document.importNode($('frame').content.firstElementChild,true);
  const el=s=>page.querySelector(s),hero=el('.portrait'),report=evaluation;
+ const portrait=report.rubric==='portrait36',label=portrait?'影像参考分':'造型参考分';
+ if(portrait){
+  page.classList.add('portrait36');
+  el('.by').firstChild.textContent=label;
+ }
  const current=results[0],align=[];
  let goal=false,touch=null,swiped=0;
  // Use the eye midpoint and separation to keep framing stable, without reshaping the image.
@@ -364,7 +377,7 @@ function showPair(){
   .sort((a,b)=>(b.ideal-b.current)-(a.ideal-a.current))[0];
  const bars=report.rows.map((r,i)=>{
   const b=document.createElement('button');b.className='metric';
-  b.innerHTML='<svg class="sign" viewBox="0 0 24 24" aria-hidden="true">'+(motifs[i]||motifs[4])+'</svg><span class="name"></span><span class="rule" aria-hidden="true"><i class="fill"></i><i class="was"></i></span><span class="number"></span>';
+  b.innerHTML='<svg class="sign" viewBox="0 0 24 24" aria-hidden="true">'+(portrait?portraitSigns[i]:motifs[i]||motifs[4])+'</svg><span class="name"></span><span class="rule" aria-hidden="true"><i class="fill"></i><i class="was"></i></span><span class="number"></span>';
   b.querySelector('.name').textContent=r.name;
   const was=b.querySelector('.was');
   if(Number.isFinite(r.current)&&Number.isFinite(r.ideal)&&r.ideal>=r.current)
@@ -374,7 +387,7 @@ function showPair(){
   el('.lines').append(b);return b;
  });
  if(!bars.length)el('.lines').textContent='本次照片不足以评估造型，仍可查看四项日常。';
- el('.total').onclick=()=>explain('造型参考分','实拍 '+fmt(report.current)+'　→　AI 预览 '+fmt(report.ideal)+'\n\n'+report.method+'\n\n打卡记录计划完成度，实拍分在复拍后更新。');
+ el('.total').onclick=()=>explain(label,'实拍 '+fmt(report.current)+'　→　AI 预览 '+fmt(report.ideal)+'\n\n'+report.method+'\n\n打卡只记录进度。重新提交内测照片后，才会生成新报告。');
  el('#pairMenu').onclick=pairMenu;
  function paint(next){
   goal=next;
@@ -382,10 +395,12 @@ function showPair(){
   page.classList.toggle('goal',goal);
   el('h1').textContent=title;
   page.setAttribute('aria-label',title);
-  el('.caption').textContent=goal?'AI 预览 · '+(change?change.name+'提升最多':'正面造型方案'):
+  el('.caption').textContent=portrait?
+   (goal?'AI 预览':'实拍')+' · '+(score==='—'?'本张暂无评分':'点各项看说明'):
+   goal?'AI 预览 · '+(change?change.name+'提升最多':'正面造型方案'):
    '实拍 · '+(best?best.name+'最突出':'当前造型');
   el('.big b').textContent=score;
-  el('.total').setAttribute('aria-label','造型参考分 '+score+'，查看依据');
+  el('.total').setAttribute('aria-label',label+' '+score+'，查看依据');
   el('.index').setAttribute('aria-label',goal?'切换到现在的你':'切换到理想中的你');
   el('.primary span').textContent=goal?(sameGoal()?'回到今日计划':scored()?'开启七日计划':'查看四项日常'):'遇见更好的自己';
   el('.today').setAttribute('aria-hidden',String(goal));el('.next').setAttribute('aria-hidden',String(!goal));
@@ -395,7 +410,7 @@ function showPair(){
    fill.hidden=!Number.isFinite(v);
    fill.style.width=(Number.isFinite(v)?v*10:0)+'%';
    n.querySelector('.number').textContent=fmt(v);
-   n.setAttribute('aria-label',r.name+' '+fmt(v)+'，查看建议');
+   n.setAttribute('aria-label',r.name+' '+fmt(v)+(portrait?'，查看说明':'，查看建议'));
   });
  }
  el('.primary').onclick=()=>goal?plan():paint(true);
@@ -727,7 +742,7 @@ window.addEventListener('pagehide',()=>{
   task=await vault.open();
   if(task?.confirmed&&wantsNew)retake();
   else if(task)await update();
-  else if(fromLink&&remembered)location.replace('../?v=27#first');
+  else if(fromLink&&remembered)location.replace('../?v=28#first');
   else start();
  }catch{home('需要本机存储','请用普通浏览窗口打开原邀请链接，允许保存取图凭证。','重试',()=>location.reload())}
 })();

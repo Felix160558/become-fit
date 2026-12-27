@@ -20,6 +20,7 @@ function presentation(r){
  const frame=({x,y,w})=>({x,y,w});
  const {v,current,ideal,method,rows,frames}=r;
  const result={v,current,ideal,method,rows:rows.map(({name,current,ideal,tip})=>({name,current,ideal,tip}))};
+ if(r.rubric==='portrait36')result.rubric=r.rubric;
  if(frames)result.frames={current:frame(frames.current),ideal:frame(frames.ideal)};
  return result;
 }

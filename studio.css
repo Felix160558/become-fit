@@ -1,4 +1,4 @@
-@font-face{font-family:Song;src:url(daily/song.woff2?v=27) format('woff2');font-weight:400 650;font-display:swap}
+@font-face{font-family:Song;src:url(daily/song.woff2?v=28) format('woff2');font-weight:400 650;font-display:swap}
 :root{color-scheme:dark;--cream:#fff4db;--warm:#f7dbac;--muted:#c6ced1;--night:#050e17;--serif:Song,"Songti SC",STSong,SimSun,serif;--latin:var(--serif);--ease:cubic-bezier(.2,.7,.15,1);--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);--h:100vh;--unit:1vh}
 @supports(height:100dvh){:root{--h:100dvh;--unit:1dvh}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
