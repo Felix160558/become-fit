@@ -48,9 +48,115 @@ window.AydewRoutine=(()=>{
  const wasPhoto=()=>read(dayKey+'.photo')===day();
  const eligible=()=>{const p=profile();return !p||p.adult==='yes'};
  const active=()=>byId('shell').dataset.stage==='plan';
+// Keep the existing diary mounted. Only the count-free questionnaire and
+ // today's eligible hints are shared with the weekly planner.
+ let weekly=null,attempt=0,bookLoading=null;
+ function weekContext(){
+  const prefill={food:{},skin:{},hair:{},move:{}},limited=[],stamp=day();
+  let record;
+  try{record=JSON.parse(read(diaryKey))}catch{}
+  if(!record||record.empty||record.version!==1||!record.p)return {stamp,prefill,limited};
+  const p=record.p,today=record.d?.[stamp]||{};
+  if(p.goal==='shape')prefill.food.aim=prefill.move.aim='mix';
+  if(p.goal==='strong')prefill.move.aim='strength';
+  if(p.cook==='home')prefill.food.source='cook';
+  if(p.sourceMeal===false&&[2,3].includes(+p.mealCount))prefill.food.meals=+p.mealCount===2?'two':'three';
+  if(p.sourceTrain===false){
+   const cap={5:'five',10:'ten',20:'twenty',30:'thirty'}[+p.minutes];
+   if(cap)prefill.move.time=cap;
+   if(['none','bell'].includes(p.equipment))prefill.move.gear=p.equipment==='bell'?'bell':'body';
+  }
+  // A saved "yes" can be an old default. Never use it as consent or clearance.
+  const blocked=p.safe==='no'||p.adult==='no';
+  if(blocked||p.foodSafe==='no'||p.block?.trim?.())limited.push('food');
+  if(blocked||p.moveSafe==='no'||p.injury?.trim?.()||record.trainingPaused||
+     ['pain','rest'].includes(today.energy)||today.stop)limited.push('move');
+  return {stamp,prefill,limited};
+ }
+ function weekInsets(){
+  const root=weekly?.contentDocument?.documentElement;
+  if(!root)return;
+  const padding=getComputedStyle(byId('safeInsets'));
+  root.style.setProperty('--week-top',padding.paddingTop);
+  root.style.setProperty('--week-floor',padding.paddingBottom);
+ }
+ function closeWeek(dispose=false){
+  ++attempt;
+  if(!weekly)return;
+  weekly.hidden=true;
+  frame?.removeAttribute('inert');byId('header').removeAttribute('inert');
+  if(dispose){weekly.remove();weekly=null}
+  if(active())frame?.contentDocument?.querySelector('[data-week-open]')?.focus({preventScroll:true});
+ }
+ function openWeek(button){
+  if(!active()||button.disabled)return;
+  const seq=++attempt;
+  const fail=()=>{
+   if(seq!==attempt)return;
+   closeWeek(true);
+   button.disabled=false;button.textContent='加载未完成，点此重试';
+  };
+  const show=()=>{
+   if(seq!==attempt||!active()||!weekly)return;
+   if(!weekly.contentWindow?.AydewWeekView)return fail();
+   frame.setAttribute('inert','');byId('header').setAttribute('inert','');
+   weekly.hidden=false;weekInsets();
+   weekly.contentWindow.AydewWeekView.show();
+   weekly.focus({preventScroll:true});
+  };
+  if(weekly?.contentWindow?.AydewWeekView)return show();
+  if(weekly)weekly.remove();
+  const w=weekly=document.createElement('iframe');
+  w.id='weekPlanner';w.title='定制七日计划';w.referrerPolicy='no-referrer';w.hidden=true;
+  w.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:none;z-index:8;background:#f7f7f4';
+  const old=button.textContent;
+  button.disabled=true;button.textContent='正在打开…';
+  const timer=setTimeout(fail,12000);
+  w.onload=()=>{
+   clearTimeout(timer);button.disabled=false;button.textContent=old;
+   if(seq===attempt)show();
+  };
+  w.onerror=()=>{clearTimeout(timer);fail()};
+  w.src='../daily/choose/index.html?v=week1';
+  byId('shell').append(w);
+ }
+ function attachWeek(doc){
+  const home=doc.querySelector('#home');
+  if(!home||home.querySelector('[data-week-open]'))return;
+  const top=home.querySelector('.overview:not(.welcome)');
+  if(!top)return;
+  const b=doc.createElement('button');
+  b.type='button';b.dataset.weekOpen='';b.className='week-launch';
+  b.textContent='定制七日计划';b.onclick=()=>openWeek(b);
+  top.after(b);
+ }
+ function clearWeek(){
+  closeWeek(true);
+  if(!bookLoading)bookLoading=new Promise((resolve,reject)=>{
+   const s=document.createElement('script');
+   s.onload=resolve;s.onerror=reject;s.src='../daily/choose/book.js';
+   document.head.append(s);
+  });
+  bookLoading.then(()=>window.AydewWeekBook.erase()).catch(()=>{
+   bookLoading=null;
+   const b=frame?.contentDocument?.querySelector('[data-week-open]');
+   if(b){b.textContent='定制记录未清除，重试清除';b.onclick=()=>{b.onclick=()=>openWeek(b);b.textContent='定制七日计划';clearWeek()}}
+  });
+ }
+ // The host gets a storage event for the original diary iframe's successful
+ // erase. An ordinary starter check is an empty diary WITH a basics map.
+ addEventListener('storage',event=>{
+  if(event.key!==diaryKey&&event.key!==null)return;
+  if(event.key===null||event.newValue===null)return clearWeek();
+  let r;try{r=JSON.parse(event.newValue)}catch{return}
+  if(r.empty===true&&r.rev&&!r.basics&&!Object.keys(r.d||{}).length)return clearWeek();
+  if(weekly&&!weekly.hidden)weekly.contentWindow?.AydewWeekView?.sync();
+ });
+ const week=Object.freeze({context:weekContext,leave:()=>closeWeek()});
  function syncHeader(){
   const doc=frame?.contentDocument,header=byId('header');
   if(!active()||!doc)return;
+  attachWeek(doc);
   const profileButton=doc.querySelector('.nav [data-action=profile]');
   const shown=!!doc.querySelector('dialog[open]');
   header.hidden=shown;
@@ -72,6 +178,13 @@ window.AydewRoutine=(()=>{
   html,body,body *,body *::before,body *::after,input::placeholder,textarea::placeholder{font-family:var(--text-song)!important}
   #app .nav,.links{display:none!important}
   #app{max-width:none;width:100%}
+  #home .week-launch{
+   display:flex;justify-content:center;align-items:center;gap:10px;min-height:45px;
+   margin:6px auto 14px;padding:0 27px;border:0;border-radius:28px;letter-spacing:.09em;
+   color:#183c50;font-size:16px;background:var(--dew-sky,linear-gradient(#fff9,#b9d8e793));
+   box-shadow:var(--dew-shadow,inset 0 1px 1px white,0 3px 15px #294d5c18);
+  }
+  #home .week-launch:after{content:'→';font-size:17px}
   .starter .days{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;padding:14px 0;border-bottom:1px solid #5670771f}
   .starter .days button{display:grid;place-items:center;align-content:center;gap:3px;min-width:0;min-height:57px;font-size:16px;letter-spacing:0;border-radius:24px;color:#415c6b}
   .starter .days small{font-size:12px;font-weight:400}
@@ -104,6 +217,7 @@ window.AydewRoutine=(()=>{
   doc.head.appendChild(script);
  }
  function safeInsets(){
+  weekInsets();
   const root=frame?.contentDocument?.documentElement;
   if(!root)return;
   const padding=getComputedStyle(byId('safeInsets'));
@@ -137,10 +251,12 @@ window.AydewRoutine=(()=>{
   pending.then(win=>{if(pending===ready&&active()&&!win)actions.offline()});
  }
  function hide(){
+  closeWeek();
   if(frame)frame.hidden=true;
   byId('profileQuick').hidden=true;
  }
  function retry(){
+  closeWeek(true);
   observer?.disconnect();album?.close();album=null;frame?.remove();frame=null;ready=null;
   show();
  }
@@ -186,5 +302,5 @@ window.AydewRoutine=(()=>{
   byId('profileQuick').onclick=()=>frame?.contentDocument?.querySelector('.nav [data-action=profile]')?.click();
   addEventListener('resize',safeInsets);
  }
- return Object.freeze({installed,day,mark,handled,wasPhoto,seen,remember,connect,show,hide,retry,put,saved,eligible,dayKey,diaryKey,book});
+ return Object.freeze({week,installed,day,mark,handled,wasPhoto,seen,remember,connect,show,hide,retry,put,saved,eligible,dayKey,diaryKey,book});
 })();
