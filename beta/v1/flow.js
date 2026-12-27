@@ -295,8 +295,17 @@ if(validLink)try{
  else if(!hash.toString())pass=JSON.parse(sessionStorage.getItem(entry)||'{}');
 }catch{}
 const routine=window.AydewRoutine;
+const library=window.AydewLibrary;
+let albumCopy=null,fetchingOld=false;
+// Read an already delivered job only. A lost connection never starts a new job.
+function recoverAlbum(){
+ const t=ticket;
+ if(fetchingOld||!signedTask()||document.hidden||!isActivity())return;
+ fetchingOld=true;
+ library.recover(t,()=>ticket===t&&!document.hidden&&isActivity()).catch(()=>{}).finally(()=>{fetchingOld=false});
+}
 const theme=document.querySelector('meta[name="theme-color"]');
-let revisit=false,launchDay=routine.day(),dayPick=null,replayReturn=null;
+let revisit=false,launchDay=routine.day(),dayPick=null;
 const isActivity=()=>stage==='today'||stage==='plan';
 const enabled=()=>validLink&&proof(pass)&&Date.now()<until;
 const signedTask=()=>ticket&&!ticket.unseen&&ticket.confirmed;
@@ -312,19 +321,11 @@ function directPlan(){
 }
 function openPortrait(){
  if(!ticket)return openCapture();
- if(report&&expires>Date.now()){view='ideal';to('pair');schedule(60000);return}
+ if(report&&expires>Date.now()){view='ideal';to('pair');if(expires!==Infinity)schedule(60000);return}
  discard();meter(7,'正在确认进度');resume();
 }
-function replay(){
- if(busy||stage==='waiting')return;
- replayReturn=stage==='plan'?'plan':stage==='today'?'today':stage==='pair'?'pair':null;
- clearTimeout(alarm);++serial;releaseBody();mode='face';to('intro');
-}
 function afterCover(){
- const returnTo=replayReturn;replayReturn=null;
- if(returnTo==='pair')return openPortrait();
- if(returnTo==='plan')return to('plan');
- if(returnTo==='today'||!enabled())return showDay();
+ if(!enabled())return showDay();
  if(ticket)return openPortrait();
  openCapture();
 }
@@ -384,7 +385,7 @@ for(const input of [$('todayCamera'),$('todayFile')]){
   }
  };
 }
-routine.connect({replay,hasTicket:()=>!!ticket,portrait:openPortrait,offline:()=>{
+routine.connect({hasTicket:()=>!!ticket,canStart:enabled,portrait:openPortrait,offline:()=>{
  if(stage==='plan')issue('暂时打不开计划','请联网后再试。','重试',()=>{routine.retry();directPlan()});
 }});
 
@@ -405,7 +406,7 @@ function dialog(title,message,actions=''){
 }
 function privacy(){
  dialog('照片与隐私',local?'仅使用测试素材，不发送给 OpenAI。':
- '「今日拍照」仅在本机留影并检查光线和取景，不上传。可在「我的资料」中删除。\n\n「生成理想照」只选成年后的本人正脸。拍照确认或选好即授权提交。正脸经 Supabase 加密中转，由 AYDEW 在 Mac 解密后发给 OpenAI 生成一张理想照，并对两张照片评分。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n本机加密暂存原照。处理完成后清除中转输入，结果保留 24 小时。请在原浏览器查看，可从「更多」删除本次任务。身材照只在当前页预览。');
+ '「今日拍照」只在本机留影并检查光线和取景。身材照只在当前页预览。\n\n「生成理想照」只选成年后的本人正脸。拍照确认或选好即授权提交。正脸经 Supabase 加密中转，由 AYDEW 在 Mac 解密后发给 OpenAI 生成一张理想照，并对两张照片评分。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n处理完成后清除中转输入，结果在中转保留 24 小时。起点、理想照和评分会加密保存在当前浏览器的「我的资料」里，可分别删除。清除网站数据或设备回收存储会丢失本机记录。');
 }
 function menu(){
  if(busy)return;
@@ -415,19 +416,19 @@ function menu(){
   stage==='today'&&b('useFile','从相册选择'),
   isActivity()&&ticket&&b('portraitHome',ticket.unseen?'查看生成进度':'查看我的影像'),
   isActivity()&&!ticket&&enabled()&&b('initial','生成理想照'),
+  stage==='pair'&&albumCopy?.pair&&b('archive','存入我的资料'),
   pair&&stage==='pair'&&b('save','保存理想照'),
   stage!=='plan'&&b('plan','七日计划'),
   stage==='plan'&&routine.eligible()&&b('visitToday',routine.wasPhoto()?'今日照片':'今日拍照'),
-  stage!=='waiting'&&stage!=='issue'&&b('replay','重播开场'),
   b('info','照片与隐私'),
   ticket&&!isActivity()&&b('delete','删除本次任务')
  ];
- const expiry=pair?'请在 '+new Date(expires).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' 前保存理想照。':'';
- dialog('AYDEW · 内测 1.1',expiry,choices.filter(Boolean).join(''));
+ const expiry=pair?(expires===Infinity?'起点与理想已保存在本机。':'本机尚未保存这组影像。中转至 '+new Date(expires).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+'。'):'';
+ dialog('AYDEW · 内测 1.2',expiry,choices.filter(Boolean).join(''));
 }
 function free(url){if(url)URL.revokeObjectURL(url)}
 function discard(){
- free(front);free(ideal);front=ideal=report=null;expires=0;
+ free(front);free(ideal);front=ideal=report=albumCopy=null;expires=0;
 }
 function releaseBody(){free(bodyPreview);bodyPreview=null}
 function render(){
@@ -604,12 +605,60 @@ async function receive(t,state,s){
   a=await loadPhoto(raw);z=await loadPhoto(photo);
   const owns=async()=>valid()&&(await vault.ticket())?.job===t.job&&valid();
   if(!await owns())return;
+  const pair={raw,photo,score};
+  const saved=await library.save(t,pair,valid).catch(()=>({state:'error'}));
+  if(!await owns())return;
   meter(100,'理想照已送达');await delay(reduced.matches?50:540);
   if(!await owns())return;
   expires=Date.parse(state.expires);front=a;ideal=z;report=score;a=z=null;view='ideal';
-  if(routine.day(new Date(t.began))===routine.day())routine.mark(routine.day(),true);
-  to('pair');schedule(60000);
+  if(saved.state==='saved')expires=Infinity;
+  else if(raw)albumCopy={pair};
+  if(routine.day(new Date(t.began))===routine.day())routine.mark();
+  to('pair');
+  if(expires!==Infinity)schedule(60000);
+  if(saved.state==='held'&&t.unseen)offerArchive();
+  if(saved.state==='error')notice('本机未存入，可在「更多」重试。');
+  if(saved.state==='incomplete')notice('原照已不可用，未改动本机影像。');
   vault.viewed(t).catch(()=>{});
+ }finally{free(a);free(z)}
+}
+async function offerArchive(){
+ const copy=albumCopy,t=ticket;
+ if(!copy||busy||stage!=='pair')return;
+ const current=await library.inspect(t).catch(()=>null);
+ if(copy!==albumCopy||t!==ticket||stage!=='pair'||document.hidden)return;
+ if(!current)return notice('暂时无法读取本机相册，请稍后再试。');
+ if(current.state==='saved'){albumCopy=null;expires=Infinity;clearTimeout(alarm);return}
+ copy.rev=current.rev;
+ dialog('存入我的资料？','本次原照和理想照将一起替换「起点」和「理想」。每日留影保留。',
+  b('replacePair','确认替换')+b('dismiss','保留原图'));
+}
+async function replaceArchive(){
+ const copy=albumCopy,t=ticket;
+ if(!copy?.rev||!t||busy||stage!=='pair')return;
+ const valid=()=>ticket===t&&copy===albumCopy&&stage==='pair'&&!document.hidden;
+ busy=true;
+ try{
+  const result=await library.save(t,copy.pair,valid,copy.rev);
+  if(valid()&&result.state==='saved'){
+   clearTimeout(alarm);albumCopy=null;expires=Infinity;notice('起点和理想已保存');
+  }
+ }catch{if(valid())notice('这次没有替换，请重新确认。')}
+ finally{busy=false}
+}
+async function fromAlbum(t,s){
+ const current=()=>s===serial&&ticket?.job===t.job&&!document.hidden;
+ const saved=await library.inspect(t);
+ if(!current()||saved.state!=='saved')return false;
+ let a,z;
+ try{
+  a=await loadPhoto(saved.start);z=await loadPhoto(saved.ideal);
+  if(!current()||(await vault.ticket())?.job!==t.job||
+    (await (await routine.book()).list()).rev!==saved.rev||!current())return false;
+  discard();front=a;ideal=z;a=z=null;report=saved.report;expires=Infinity;
+  ticket=t;view='ideal';to('pair');
+  if(t.unseen)vault.viewed(t).catch(()=>{});
+  return true;
  }finally{free(a);free(z)}
 }
 async function resume(){
@@ -627,8 +676,11 @@ async function resume(){
   if(!t)return;
   mode='face';
   if(isActivity()){ui.hidden=false;return}
+  if(report&&expires===Infinity){ui.hidden=false;return}
   if(report&&expires<=Date.now()){discard();meter(7,'正在确认进度')}
   if(!report&&stage!=='waiting')meter(7,'正在确认进度');
+  if(!report&&t.confirmed&&!t.unseen&&await fromAlbum(t,s).catch(()=>false))return;
+  if(s!==serial||document.hidden)return;
   const result=await vault.status(t);
   if(s!==serial||document.hidden)return;
   await confirm(t);
@@ -699,7 +751,7 @@ function openPlan(confirmed=false){
  if(busy||stage==='plan')return;
  if(stage==='today')return skipDay();
  if(stage==='capture'||stage==='body')routine.mark();
- if(stage==='pair'&&report&&!sameGoal()&&window.AydewGoal){
+ if(stage==='pair'&&report&&expires===Infinity&&!sameGoal()&&window.AydewGoal){
   if(!confirmed&&AydewGoal.read())return dialog('更新计划目标？','使用本次两张照片的参考分，原有打卡记录保留。',b('switchGoal','更新目标')+b('keepGoal','保留原目标'));
   if(!AydewGoal.set(report.current,report.ideal,'portrait36'))return notice('无法保存目标，请检查本机存储。');
  }
@@ -717,7 +769,7 @@ async function erase(){
  try{
   await vault.forget(t);
   if(sameGoal())window.AydewGoal.clear();
-  discard();ticket=pending=null;mode='face';openCapture();notice('本次影像已删除');
+  discard();ticket=pending=null;mode='face';openCapture();notice('本次任务已删除');
  }catch{notice('未确认删除，请联网重试。');schedule(7000)}
  finally{busy=false}
 }
@@ -726,7 +778,6 @@ function act(action){
  if(sheet.open)sheet.close();
  if(action==='camera'||action==='library')return choose(action);
  if(action==='again'||action==='face')return change(action==='face'?'face':mode);
- if(action==='replay')return replay();
  if(action==='shoot')return todayChooser('todayCamera');
  if(action==='useFile')return todayChooser('todayFile');
  if(action==='skip')return skipDay();
@@ -738,7 +789,9 @@ function act(action){
  if(action==='plan')return openPlan();
  if(action==='switchGoal')return openPlan(true);
  if(action==='keepGoal')return planScreen();
- if(action==='delete'&&ticket)return dialog('删除本次任务？','清除中转记录和本机暂存照片，同时移除本次计划目标。已保存到相册的图片和打卡记录保留。',b('erase','确认删除'));
+ if(action==='archive')return offerArchive();
+ if(action==='replacePair')return replaceArchive();
+ if(action==='delete'&&ticket)return dialog('删除本次任务？','清除中转记录、本机回执和本次计划目标。「我的资料」内的照片、评分和打卡记录保留，照片可在那里单独删除。',b('erase','确认删除'));
  if(action==='erase')return erase();
  if(!report)return;
  if(action==='compare') {view=view==='ideal'?'current':'ideal';return drawPair()}
@@ -774,7 +827,7 @@ function hidePrivate(){
 function wake(foreground=false){
  if(document.hidden||busy||stage==='boot'||stage==='intro')return;
  if((pick||dayPick)&&launchDay===routine.day())return;
- if(foreground&&!replayReturn&&!ticket?.unseen&&stage!=='waiting'){
+ if(foreground&&!ticket?.unseen&&stage!=='waiting'){
   if(launchDay!==routine.day()||stage==='today'&&!revisit&&routine.handled()){
    dayPick=null;return showDay();
   }
@@ -794,9 +847,16 @@ window.addEventListener('pagehide',()=>{
  if(bodyPreview){releaseBody();if(stage==='body')change('body')}
 });
 window.addEventListener('pageshow',e=>{if(e.persisted)wake(true)});
-window.addEventListener('online',()=>wake());
+window.addEventListener('online',()=>{wake();recoverAlbum()});
 window.addEventListener('storage',e=>{
  if(e.key===routine.dayKey||e.key==='aydew-album-change'||e.key===routine.diaryKey){
+  if(e.key==='aydew-album-change'&&isActivity()&&report)discard();
+  if(e.key==='aydew-album-change'&&stage==='pair'&&ticket&&expires===Infinity){
+   const t=ticket;
+   library.inspect(t).then(state=>{
+    if(t===ticket&&stage==='pair'&&state.state!=='saved'){discard();directPlan()}
+   }).catch(()=>{});
+  }
   if(!document.hidden&&stage==='today'&&!busy&&!dayPick){
    if(routine.handled()||!routine.eligible())directPlan();
    else if(e.key==='aydew-album-change')showDay();
@@ -831,7 +891,7 @@ window.addEventListener('storage',e=>{
   // accessible from More, without forcing another round trip at launch.
   if(!signedTask())return resume();
   if(routine.day(new Date(ticket.began))===launchDay)routine.mark(launchDay);
-  return showDay();
+  showDay();recoverAlbum();return;
  }
  if(warm||earlier||routine.installed&&!proof(pass)){
   routine.remember();return showDay();

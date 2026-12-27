@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'self' 'sha256-lHcfZw/PabEAXyb1+8GLdEqEXtO+R/kRJR83wbbxOvI=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-WWW9w1FhYKkz60LxtE1ObitOkU5Cg6KbgqxQjKkMwAE='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'self' 'sha256-lHcfZw/PabEAXyb1+8GLdEqEXtO+R/kRJR83wbbxOvI=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-M7+g8CksWRub6StaIwNd/cG9Gdo1LnJYAe1VI2hctXg='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
 <meta name="theme-color" content="#e0ebf6">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
@@ -1263,13 +1263,16 @@ function publicWelcome(){
 function publicAct(name){
  if(!['public-ready','public-options','public-save'].includes(name))return false;
  if(broken||validPlan())return true;
- const goal=$('home').querySelector('[name=startGoal]')?.value;
+ if(beta&&name==='public-ready')return true;
+ const goal=beta?(name==='public-options'?'routine':pane.querySelector('[name=startGoal]')?.value):$('home').querySelector('[name=startGoal]')?.value;
  if(!Object.hasOwn(A.goal,goal))return true;
  if(name==='public-options'){
+  if(beta&&dialog.open&&act!==name)stack.push(act);
   act=name;
   const opts={no:'有或不确定',yes:'没有'};
   show('按情况开启建议',quiet('未满 18 岁或有特殊医嘱时，只记录日常。其他限制会暂停相应建议，之后可在「我的资料」修改。')+
-   grid(pick('adult','已满 18 岁','no',{no:'否或不确定',yes:'是'})+
+   grid((beta?pick('startGoal','我的目标','routine',{routine:A.goal.routine,strong:A.goal.strong,shape:A.goal.shape}):'')+
+    pick('adult','已满 18 岁','no',{no:'否或不确定',yes:'是'})+
     pick('safe','医生有特别要求吗','no',opts)+
     pick('foodSafe','有过敏或饮食限制吗','no',opts)+
     pick('moveSafe','有伤痛或运动不适吗','no',opts))+
@@ -1286,7 +1289,7 @@ function publicAct(name){
   Object.assign(t.p,flags,{goal,mealCount:3,wake:'07:00',bed:'23:00',first:'08:00',second:'12:00',third:'18:00',exercise:'16:00',pattern:'unknown',dairy:''});
   t.anchor=A.wakeDay(t.p);t.empty=false;
  })){
-  if(custom)close();
+  if(custom){close();if(beta&&offset){offset=0;paint()}}
   window.scrollTo(0,0);
   if(!A.canEat(s.p)||!A.canMove(s.p))open('edit');
  }
@@ -1430,6 +1433,17 @@ const primary=(a,label,icon='')=>button(a,(icon?svg(icon):'')+label,'primary');
 const minor=(a,label,icon='')=>button(a,(icon?svg(icon):'')+label,'subtle');
 const glyph=(a,id,name,cl='')=>button(a,svg(id)+'<span class="sr">'+name+'</span>','icon '+cl);
 const tabs={food:'饮食',skin:'护肤',hair:'发型',move:'运动'};
+// Only the embedded beta uses a no-question starter. The standalone diary
+// and previously configured profiles keep their existing plans and safeguards.
+const beta=window.frameElement?.id==='planner'&&location.search==='?v=34&view=beta'&&
+ typeof parent.AydewWeek==='function'?parent.AydewWeek({A,svg,img,esc,button,tabs}):null;
+const basic=()=>!!beta&&!broken&&s.empty===true;
+const localPhotos=()=>s.p.adult==='yes'||basic();
+if(beta)window.aydewDiary=Object.freeze({
+ entries:pairEntries,
+ refreshed(){if(dialog.open&&act==='profile'){disposeAlbum();mountAlbum()}},
+ canSave:()=>!broken&&localPhotos()
+});
 const dateText=k=>A.dateName(k).replace(' · 周','　周');
 const counted=(x)=>!!day().done?.[x.slot];
 const stampLabel=x=>({first:'第一餐',second:'第二餐',third:'第三餐',exercise:'运动',push:'运动',enough:'饮食'})[x.slot]||'';
@@ -1465,6 +1479,10 @@ function paint(){
  const ok=validPlan(),r=day(),all=ok?list():[],done=A.doneCount(s,view()),finished=!offset&&all.length&&done===all.length;
  const app=$('app'),home=$('home');
  app.querySelector('.right').hidden=!ok;app.classList.toggle('compact',all.length>=3);app.classList.toggle('locked',!ok);
+ if(basic()){
+  app.querySelector('.right').hidden=false;app.classList.remove('locked');app.classList.add('compact');
+  home.innerHTML=beta.home(s,stamp,offset,canStore);publicAfter();return;
+ }
  if(!ok){
   if(isDaily){home.innerHTML=publicWelcome();publicAfter();return}
   const text=broken?'本机记录暂时无法读取，原记录已保留。':bootFail?'入口不完整，请从原来的主屏幕图标打开。':s.empty&&s.rev?'本机资料已清除。':'这里没有保存私人资料，请从原来的主屏幕图标或浏览器打开。';
@@ -1758,13 +1776,21 @@ function privacy(){
  line('refs','参考资料','')+button('reset','清除本机记录','ghost danger');
 }
 function open(where,push=true){
- if(!validPlan()&&!['privacy','refs','reset'].includes(where))return;
+ const guest=basic()&&['profile','portrait','roll','portraitErase','method','habit'].includes(where.split(':')[0]);
+ if(!guest&&!validPlan()&&!['privacy','refs','reset'].includes(where))return;
  token++;busy=false;
  if(dialog.open&&push&&where!==act)stack.push(act);
  act=where;
  const [id,key]=where.split(':'),p=s.p;
  switch(id){
-  case 'profile':show('我的资料',profile(),'profile');return mountAlbum();
+  case 'profile':{
+   if(beta&&localPhotos()){
+    if(!dialog.open)gallerySlot=null;
+    show('我的资料',albumPanel(),'profile','profileMenu');
+   }else show('我的资料',profile(),'profile');
+   return mountAlbum();
+  }
+  case 'habit':if(basic()&&Object.hasOwn(tabs,key))return show(tabs[key],beta.detail(key),key);return close();
   case 'clearTarget':return show('清除七日目标',quiet('照片、打勾和原版日历将保留。')+button('clearYes','清除目标','primary danger')+button('back','保留','ghost'));
   case 'portrait':case 'roll':case 'pull':case 'portraitErase':case 'method':return photoScene(id,key);
   case 'edit':return show('管理资料',editMenu());
@@ -1934,7 +1960,7 @@ window.openAydewAlbum=async function(scope,invalidated){
  async function list(){
   return transaction('readonly',null,({rev,key,suppressRestore},_,photos)=>{
    const keys=photos.getAllKeys();
-   return ()=>({rev,ids:keys.result,pristine:!key&&!suppressRestore&&!keys.result.length});
+   return ()=>({rev,ids:keys.result,...(beta?{blocked:!!suppressRestore}:{}),pristine:!key&&!suppressRestore&&!keys.result.length});
   });
  }
  async function read(id){
@@ -2192,7 +2218,7 @@ function pairEntries(pair){
 
 function leaveAnalyzing(){back()}
 function savedView36(c,g){
- return c===card&&albumLive(g)&&act==='portrait:'+c.id&&s.p.adult==='yes'&&stamp===today();
+ return c===card&&albumLive(g)&&act==='portrait:'+c.id&&localPhotos()&&stamp===today();
 }
 async function runCheck36(c,g){
  if(!savedView36(c,g)||c.checking||!c.item)return;
@@ -2255,7 +2281,7 @@ async function doScore(onlySave,prior){
   const db=await getAlbum();
   if(!savedView36(c,g))return;
   const entries=[row];
-  if(row.id===stamp&&!c.ids.includes('start'))entries.push({...row,id:'start'});
+  if(!beta&&row.id===stamp&&!c.ids.includes('start'))entries.push({...row,id:'start'});
   const next=await db.put(entries,c.rev);
   if(!savedView36(c,g))return;
   c.item=row;c.rev=next;c.ids=[...new Set([...c.ids,...entries.map(x=>x.id)])];
@@ -2277,6 +2303,7 @@ const photoLabel=k=>k==='start'?'起点':k==='ideal'?'理想':k===stamp?'今天'
 const realScore=v=>Number.isFinite(v)&&v>=0&&v<=10;
 const photoFmt=v=>realScore(v)?v.toFixed(1):'';
 const roleKeys=()=>['start',stamp,'ideal'];
+let gallerySlot=null,disposeGallery=null;
 let localAlbum,albumEpoch=0,albumLinks=[],card=null,cancelBridge=null,analysis=null,chosen=null,activeWorker=null;
 function getAlbum(){
  if(localAlbum)return localAlbum;
@@ -2285,6 +2312,7 @@ function getAlbum(){
  return localAlbum=pending;
 }
 function disposeAlbum(){
+ disposeGallery?.();disposeGallery=null;
  cancelObservation36();
  albumEpoch++;card=null;chosen=null;
 
@@ -2292,7 +2320,7 @@ function disposeAlbum(){
  if(analysis&&!analysis.job?.away){analysis.cancel();analysis=null}
  albumLinks.forEach(u=>URL.revokeObjectURL(u));albumLinks=[];
 }
-const albumLive=g=>g===albumEpoch&&dialog.open&&validPlan();
+const albumLive=g=>g===albumEpoch&&dialog.open&&(validPlan()||basic());
 function photoURL(blob){const url=URL.createObjectURL(blob);albumLinks.push(url);return url}
 function photoIssue(e){
  return ({stale:'另一页更新了照片，请重新打开。',invalid:'请选清晰的单张照片。',face:'请在自然光下单人正对镜头，露出完整头部。',expired:'原任务已过期，可以从相册补入。',pending:'内测影像还在生成，稍后再取。',missing:'这个入口没有有效的取图凭证。可在原来的浏览器取回，或从相册补入。',network:'暂时连不上内测服务，稍后重试。',offline:'分析暂时不可用。可先保存，联网后再测。',cancel:'已取消。'})[e?.message]||
@@ -2309,7 +2337,7 @@ async function eraseAlbum(){
   return true;
  }catch(e){msg('未能清空照片，其他资料已保留。');return false}
 }
-const albumPanel=()=>s.p.adult!=='yes'?'':'<section id="album" aria-label="我的影像" aria-live="polite"><div class="albumwait">正在打开影像</div></section>';
+const albumPanel=()=>!localPhotos()?'':'<section id="album" aria-label="我的影像" aria-live="polite"><div class="albumwait">正在打开影像</div></section>';
 function photoTile(id,row){
  const label=photoLabel(id),m=row?.meta;
  const pic=row?'<img '+(id==='start'&&m?.package?'class="pairStart" ':'')+'alt="'+esc(label)+'" src="'+photoURL(row.blob)+'">':svg(id===stamp?'camera':'plus');
@@ -2327,6 +2355,21 @@ async function mountAlbum(){
   if(!albumLive(gen))return;
   const n=ids.filter(t=>/^\d{4}-/.test(t)).length;
   const pull=!isMac&&(localStorage.getItem('aydew-beta-v1')==='active'||(isDaily&&(!rows[0]||!rows[2])));
+  if(beta){
+   disposeGallery?.();
+   disposeGallery=beta.gallery(el,{
+    keys,rows,tiles:keys.map((k,i)=>photoTile(k,rows[i])).join(''),
+    slot:gallerySlot,focus:id=>{gallerySlot=id},history:n>0,personal:validPlan(),
+    legacy:!basic()&&pull&&!!localStorage.getItem('aydew-beta-v1'),
+    pick:(i,cam)=>{
+     if(stamp!==today())return refresh();
+     if(!albumLive(gen)||rows[i])return;
+     pickPhoto(cam,{id:keys[i],item:null,ids,rev});
+    },
+    open:where=>{if(stamp!==today())return refresh();if(albumLive(gen))open(where)}
+   });
+   return;
+  }
   el.innerHTML='<div class="triptych">'+keys.map((k,i)=>photoTile(k,rows[i])).join('')+'</div>'+
    '<div class="alink">'+(pull?minor('pull',rows[2]?'更新内测影像':'取回内测影像'):'')+
    (n?minor('roll','每日留影 · '+n):'')+'</div>'+
@@ -2338,7 +2381,7 @@ async function mountAlbum(){
 }
 function flowZone(){return $('photoInside')}
 function photoScene(id,key){
- if(s.p.adult!=='yes'||(id==='pull'&&isMac))return back();
+ if(!localPhotos()||(id==='pull'&&(isMac||basic())))return back();
  if(id==='method')return isDaily?photoMethod():back();
  const title={roll:'每日留影',portrait:photoLabel(key),portraitErase:'删除这张照片',pull:'取回内测影像'}[id];
  show(esc(title),'<section id="photoInside"><div class="albumwait">正在打开</div></section>');
@@ -2379,9 +2422,9 @@ async function rollOfDays(db,ids,g){
  }
  if(!dates.length)flowZone().innerHTML=quiet('拍下今天的第一张照片。');else await more();
 }
-function pickPhoto(cam){
- if(!card?.id||act!=='portrait:'+card.id||chosen||card.saving||card.checking)return;
- const g=albumEpoch;
+function pickPhoto(cam,slot=null){
+ if(!slot&&(!card?.id||act!=='portrait:'+card.id||chosen||card.saving||card.checking))return;
+ let g=albumEpoch;
  const input=document.createElement('input');
  input.type='file';input.accept='image/*';input.hidden=true;
  if(cam)input.setAttribute('capture','user');
@@ -2389,17 +2432,24 @@ function pickPhoto(cam){
  input.addEventListener('change',async()=>{
   const file=input.files?.[0];input.remove();
   if(!file||!albumLive(g))return;
+  if(slot){
+   if(!beta||act!=='profile'||!localPhotos())return;
+   if(stamp!==today())return refresh();
+   stack.push(act);act='portrait:'+slot.id;
+   show(esc(photoLabel(slot.id)),'<section id="photoInside"></section>');
+   g=albumEpoch;card=slot;
+  }
   card.choosing=true;flowZone().innerHTML=quiet('正在准备照片…');
   try{
    const blob=await normalize(file);
    if(!albumLive(g))return;
    card.choosing=false;chosen={id:card.id,blob,meta:{at:Date.now()}};
-   const note=card.item?'保存后仅替换「'+photoLabel(card.id)+'」这张照片。':card.id===stamp&&!card.ids.includes('start')?'这会同时作为你的起点照。':'';
+   const note=card.item?'保存后仅替换「'+photoLabel(card.id)+'」这张照片。':!beta&&card.id===stamp&&!card.ids.includes('start')?'这会同时作为你的起点照。':'';
    flowZone().innerHTML='<div class="photobox"><img class="onePhoto" alt="待保存照片" src="'+photoURL(blob)+'">'+
     (note?quiet(note):'')+primary('saveScore',card.item?'替换并分析':'保存并分析')+minor('savePhoto','只保存照片')+modelNote()+'</div>';
   }catch(e){if(albumLive(g)){card.choosing=false;detailPhoto();msg('请换一张清晰的照片，大小在 30 MB 内。')}}
  },{once:true});
- flowZone().appendChild(input);input.click();
+ (slot?$('album'):flowZone()).appendChild(input);input.click();
 }
 async function toCanvas(file){
  if(file.size>30*1024*1024||!file.size||!(file.type?/^image\/(jpe?g|png|webp|heic|heif|avif|bmp)$/i.test(file.type):/\.(jpe?g|png|webp|heic|heif|avif|bmp)$/i.test(file.name||'')))throw Error('invalid');
@@ -2411,6 +2461,7 @@ async function toCanvas(file){
   const c=document.createElement('canvas'),r=Math.min(1,1024/Math.max(w,h));
   c.width=Math.round(w*r);c.height=Math.round(h*r);
   const ctx=c.getContext('2d',{alpha:false});
+  if(beta){ctx.fillStyle='#f1f1f1';ctx.fillRect(0,0,c.width,c.height)}
   ctx.imageSmoothingQuality='high';ctx.drawImage(im,0,0,c.width,c.height);return c;
  }finally{URL.revokeObjectURL(url)}
 }
@@ -2518,8 +2569,9 @@ function celebrate(){
  if(!motion()){msg('今天的计划已完成');return}
  end();const guard=stamp;
  endTimer=setTimeout(()=>{
-  if(guard!==today()||offset||dialog.open||!list().length||list().length!==A.doneCount(s,view()))return;
-  $('award').innerHTML='<b>日日生花</b><small>今天的 '+list().length+' 件事，都做到了。</small>';
+  const count=basic()?3:list().length;
+  if(guard!==today()||offset||dialog.open||!count||(basic()?beta.mask(s,stamp)!==7:count!==A.doneCount(s,view())))return;
+  $('award').innerHTML='<b>日日生花</b><small>今天的 '+count+' 件事，都做到了。</small>';
   $('finale').hidden=false;
   const t0=performance.now();try{fountain=window.SummitLight($('blossom'),47,true)}catch{}
   function frame(t){const dt=(t-t0)/2900;if(dt>=1)return end();fountain?.draw(Math.max(0,dt));finishFrame=requestAnimationFrame(frame)}
@@ -2578,6 +2630,14 @@ document.addEventListener('click',async event=>{
  if(a==='offset'||['now','next','tomove','tomenu'].includes(a)){
   end();close();offset=a==='offset'?Number(v):a==='now'?0:1;paint();window.scrollTo(0,0);
   if(a==='tomove'||a==='tomenu')open(a==='tomove'?'move':'food');return;
+ }
+ if(a==='basic'&&basic()&&!offset&&/^[0-2]$/.test(v)){
+  end();
+  const next=beta.mask(s,stamp)^(1<<Number(v));
+  if(!store(t=>{t.basics={...t.basics,[stamp]:next}}))return;
+  const row=$('home').querySelector('[data-basic="'+v+'"]');
+  if(row&&(next&(1<<Number(v)))){row.classList.add('fresh');sparkle(row.querySelector('.seal'))}
+  if(next===7)celebrate();return;
  }
  if(a==='check')return check(v);
  if(a==='care'){

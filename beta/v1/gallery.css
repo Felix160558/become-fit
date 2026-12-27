@@ -1,0 +1,115 @@
+/* The mountain continues through the unfilled panes. No blur on portraits. */
+#pane.land.profile {
+  --paper-edge:#fcfaf7;
+  --portrait-h:clamp(232px,min(108vw,calc(100dvh - var(--safe) - var(--floor) - 224px)),580px);
+  --portrait-w:min(74vw,calc(var(--portrait-h)*.77));
+  --radius:clamp(24px,8.7vw,42px);
+  min-height:100dvh;isolation:isolate;overflow:hidden;
+  background:linear-gradient(160deg,#d3e4ef 0%,#ffecd9 47%,var(--paper-edge) 87%);
+}
+#pane.land.profile .cap {top:calc(var(--safe) + 3px);padding-inline:clamp(14px,4.5vw,26px)}
+#pane.land.profile .viewart {
+  position:absolute;inset:0;z-index:-1;height:100%;min-height:100%;
+  background:var(--ridge) 51% 39% / cover no-repeat;pointer-events:none;
+}
+#pane.land.profile .viewart::after {
+  background:linear-gradient(180deg,#d5e5f3f7,#dfedf4cf 13%,#fff6e889 37%,#fff4e881 50%,#f7f4edb8 62%,#fbfaf7f7 80%,var(--paper-edge) 94%);
+}
+#pane.land.profile .inside {
+  flex:1;min-height:0;padding:calc(var(--safe) + 58px) 0 calc(var(--floor) + 18px);
+  justify-content:center;animation:none;
+}
+#pane.land.profile #album {width:100%;margin:0;text-align:center;position:relative;min-width:0}
+.profile .triptych {
+  position:relative;display:flex;gap:clamp(12px,3.7vw,21px);align-items:center;
+  margin:0;width:100%;padding:22px 0 30px;
+  overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;
+  scroll-snap-type:x mandatory;scrollbar-width:none;touch-action:pan-x pan-y pinch-zoom;
+  -webkit-overflow-scrolling:touch;
+}
+.profile .triptych::-webkit-scrollbar {display:none}
+.profile .triptych::before,.profile .triptych::after {
+  content:"";display:block;flex:0 0 max(0px,calc((100% - var(--portrait-w))/2 - clamp(12px,3.7vw,21px)));
+}
+.profile .triptych .atile {
+  flex:none;width:var(--portrait-w);height:var(--portrait-h);border-radius:var(--radius);
+  position:relative;scroll-snap-align:center;scroll-snap-stop:always;min-width:0;
+  -webkit-tap-highlight-color:transparent;touch-action:pan-x pan-y pinch-zoom;
+  color:#365769;isolation:isolate;transform:none!important;
+}
+.profile .triptych .atile b,.profile .triptych .atile small {display:none}
+.profile .triptych .apic {
+  display:grid;place-items:center;aspect-ratio:auto;width:100%;height:100%;border-radius:inherit;
+  transform-origin:center;
+  transform:translateX(var(--pull,0%)) scale(var(--zoom,1));
+  opacity:var(--fade,1);outline:none;overflow:hidden;isolation:isolate;
+  background:linear-gradient(161deg,#ffffff4f,#fffbf530 46%,#cde3ea3e 89%,#eef5f783);
+  box-shadow:0 15px 25px -14px #3b596a50,0 2px 5px #43566219,inset 0 0 28px #fcfffd69;
+}
+.profile .triptych .apic:has(img) {background:#f8f6f1}
+.profile .triptych .silk {
+  pointer-events:none;overflow:hidden;position:absolute;inset:1px;border-radius:calc(var(--radius) - 1px);
+  background:linear-gradient(148deg,#ffffff7a,#d7ebf231 60%,#ccdee58c);
+}
+.profile .triptych .silk::after {
+  content:"";position:absolute;top:50%;left:50%;width:100vw;height:100dvh;
+  transform:translate(calc(-50% + var(--refract,0px)),calc(-50% + var(--sky-y,0px))) scale(1.1);
+  background:linear-gradient(180deg,#d3e3f1fb,#e0edf4cc 11%,#fff7ec55 38%,#fffcf671 48%,#e8f1f5a8 62%,#fbfaf7fb 83%),var(--ridge) 51% 39% / cover no-repeat;
+  filter:blur(7px) saturate(1.19);opacity:.86;
+}
+.profile .triptych .apic img {pointer-events:none;inset:0;width:100%;height:100%;border-radius:inherit;object-fit:cover;-webkit-user-drag:none}
+.profile .triptych .apic svg {
+  position:relative;border-radius:50%;width:64px;height:64px;padding:16px;stroke-width:1.1;
+  color:#193a50e6;box-shadow:var(--dew-shadow);background:linear-gradient(151deg,#fffdfaca,#f5fbff73);
+}
+/* Two opposing glints move with the distance to the optical center. */
+.profile .triptych .apic::after,.profile .triptych .apic::before {
+  position:absolute;content:"";inset:0;pointer-events:none;border-radius:inherit;
+}
+.profile .triptych .apic::after {
+  box-shadow:inset .9px 1px 1.25px #fffffffb,inset -1.1px -1px 1px #fcffffdb,
+   inset 0 -4px 6px -4px #24496299,inset 0 3px 5px #fff9,inset 2px 0 4px -1px #f7ffffc4;
+}
+.profile .triptych .apic::before {
+  z-index:1;padding:3px;
+  background:radial-gradient(ellipse at var(--glow,35%) -1%,#fff 1%,#ffffff08 42%),
+   radial-gradient(ellipse at calc(100% - var(--glow,35%)) 99%,#fffbeeab,#fff0 35%),
+   linear-gradient(127deg,#ffffffe6,#c9e7f02b 27%,#ddecf755 49%,#ffefcb45 74%,#f4ffffdd);
+  -webkit-mask:linear-gradient(white 0 0) content-box,linear-gradient(white 0 0);
+  mask:linear-gradient(white 0 0) content-box,linear-gradient(white 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+}
+.profile .photo-steps {display:flex;justify-content:center;gap:clamp(14px,6vw,40px);padding:0;margin:0 auto}
+.profile .photo-steps button {
+  position:relative;color:#577285;min-width:50px;min-height:48px;
+  font-size:16px;letter-spacing:.12em;text-indent:.12em;
+}
+.profile .photo-steps button[aria-pressed=true]{color:#142e3e;font-weight:620}
+.profile .photo-steps button[aria-pressed=true]::after {
+  position:absolute;content:"";width:18px;height:2px;bottom:0;background:#bc8747;border-radius:12px;
+}
+.profile .photo-foot {min-height:54px;display:grid;place-items:center;margin-top:clamp(20px,4.6vh,46px)}
+.profile .glass-action {
+  display:flex;align-items:center;justify-content:center;padding:0 25px;
+  min-width:clamp(170px,52vw,272px);min-height:52px;border-radius:36px;
+  color:#17364a;background:var(--dew-sky);box-shadow:var(--dew-shadow);
+  font-size:16px;font-weight:550;text-align:center;letter-spacing:.11em;
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+}
+.profile .gallery-options {
+  position:absolute;top:calc(100% + 7px);right:21px;display:grid;z-index:7;
+  background:#f8fcffed;border-radius:20px;box-shadow:var(--dew-shadow);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);padding:3px 14px;
+}
+.profile .gallery-options button {font-size:15px;min-width:104px;min-height:49px;letter-spacing:.08em}
+.profile .gallery-options button+button {border-top:1px solid #67839022}
+@media(max-height:700px) {
+ #pane.land.profile .inside{padding:calc(var(--safe) + 50px) 0 var(--floor)}
+ .profile .triptych {padding:14px 0 18px}
+ .profile .photo-foot {margin-top:16px;min-height:46px}
+ .profile .glass-action{min-height:46px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .profile .photo-steps button[aria-pressed=true]::after{animation:focused .33s ease both}
+ @keyframes focused{from{opacity:0;transform:scaleX(.1)}to{opacity:1;transform:scaleX(1)}}
+}

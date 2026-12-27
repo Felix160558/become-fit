@@ -55,22 +55,15 @@ window.AydewRoutine=(()=>{
   const shown=!!doc.querySelector('dialog[open]');
   header.hidden=shown;
   byId('profileQuick').hidden=!profileButton||profileButton.hidden;
-  const inside=doc.querySelector('#sheet[open] .profile .inside');
   // Do not read the classic invitation slot to display a new beta result.
-  const pull=inside?.querySelector('[data-action="pull"]');
-  if(pull&&actions.hasTicket()){
+  const pull=doc.querySelector('#sheet[open] [data-action="pull"]');
+  if(pull&&(actions.hasTicket()||actions.canStart())){
    pull.removeAttribute('data-action');
-   pull.textContent='查看本次影像';
+   pull.textContent=actions.hasTicket()?'查看本次影像':'生成理想照';
    pull.onclick=()=>actions.portrait();
-  }else if(pull&&!pull.hidden&&!read('aydew-beta-v1'))pull.hidden=true;
-  if(inside&&!inside.querySelector('.show-opening')){
-   const button=doc.createElement('button');
-   button.type='button';button.className='show-opening';button.textContent='重播开场';
-   button.addEventListener('click',()=>actions.replay());
-   inside.append(button);
-  }
+  }else if(pull&&!pull.hidden&&(!read('aydew-beta-v1')||!profile()))pull.hidden=true;
  }
- const fontURL=new URL('v1/song.woff2?v=33',location.href).href;
+ const fontURL=new URL('v1/song.woff2?v=34',location.href).href;
  function placeStyle(doc){
   // The diary CSP allows inline styles, but rejects injected stylesheet links.
   const style=doc.createElement('style');
@@ -79,21 +72,34 @@ window.AydewRoutine=(()=>{
   html,body,body *,body *::before,body *::after,input::placeholder,textarea::placeholder{font-family:var(--text-song)!important}
   #app .nav,.links{display:none!important}
   #app{max-width:none;width:100%}
-  .show-opening{display:flex;margin:14px auto;font-size:15px;letter-spacing:.11em;color:#476577}
+  .starter .days{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;padding:14px 0;border-bottom:1px solid #5670771f}
+  .starter .days button{display:grid;place-items:center;align-content:center;gap:3px;min-width:0;min-height:57px;font-size:16px;letter-spacing:0;border-radius:24px;color:#415c6b}
+  .starter .days small{font-size:12px;font-weight:400}
+  .starter .days button[aria-pressed=true]{background:linear-gradient(155deg,#27516a,#376077);color:#fff}
+  .starter .taskbody{width:100%;gap:11px;display:flex;align-items:center}
+  .starter .item{flex:1 1 auto}.starter .when{flex:0 0 36px;color:#69818d;font-size:14px}
+  .starter .ink{font-size:clamp(14px,4vw,17px);font-weight:520;line-height:1.7}
+  .starter .taskbody .seal{margin-left:auto}
+  .starter .task:last-child{border-bottom:none}
+  @media(max-height:700px){.starter .days{padding:8px 0}.starter .days button{min-height:48px}.compact .starter .task{min-height:61px}}
   .hero .sky{background:linear-gradient(#d1e2f5e6,#f4f2ef20 39%,#fff3dd33 55%,#fdfbf8ee 91%,var(--paper)),var(--ridge) 53% 28%/cover}
   body.daily .hero{min-height:calc(155px + var(--safe))}
-  .land.profile .viewart:after{background:linear-gradient(#dcecf8de,#eff7ffb8 42%,#fff6f151 68%,var(--paper))}
+  .land.profile .viewart:after{background:linear-gradient(#dcecf8ed,#eff7ffc9 42%,#fff6f158 68%,var(--paper))}
+  .land .cap{-webkit-backdrop-filter:none;backdrop-filter:none}
   .hero .nav .brand{display:none}`;
   doc.head.appendChild(style);
-  if(doc.querySelector('script[src*="assets/dew.js"]')||!doc.querySelector('meta[name="aydew-daily-release"]'))return;
-  const source=byId('diaryGlass');
-  const adopt=()=>{
-   if(!source.sheet||doc!==frame?.contentDocument)return;
-   const skin=doc.createElement('style');
-   skin.textContent=Array.from(source.sheet.cssRules,rule=>rule.cssText).join('\n');
-   doc.head.appendChild(skin);
-  };
-  if(source.sheet)adopt();else source.addEventListener('load',adopt,{once:true});
+  const hasDew=!!doc.querySelector('script[src*="assets/dew.js"]');
+  for(const id of hasDew?['galleryStyle']:['diaryGlass','galleryStyle']){
+   const source=byId(id);
+   const adopt=()=>{
+    if(!source.sheet||doc!==frame?.contentDocument)return;
+    const skin=doc.createElement('style');
+    skin.textContent=Array.from(source.sheet.cssRules,rule=>rule.cssText).join('\n');
+    doc.head.appendChild(skin);
+   };
+   if(source.sheet)adopt();else source.addEventListener('load',adopt,{once:true});
+  }
+  if(hasDew||!doc.querySelector('meta[name="aydew-daily-release"]'))return;
   const script=doc.createElement('script');script.src=new URL('v1/glass.js?v=32',location.href);
   doc.head.appendChild(script);
  }
@@ -108,19 +114,20 @@ window.AydewRoutine=(()=>{
   if(frame)return ready;
   frame=document.createElement('iframe');
   frame.id='planner';frame.title='七日计划';frame.referrerPolicy='no-referrer';frame.hidden=!active();
+  frame.style.visibility='hidden';
   ready=new Promise(resolve=>{
    frame.onload=()=>{
     album?.close();album=null;
     observer?.disconnect();
     const doc=frame.contentDocument,win=frame.contentWindow;
-    if(!doc||!doc.getElementById('app')){resolve(null);return}
+    if(!doc?.getElementById('app')||!win.aydewDiary){resolve(null);return}
     placeStyle(doc);safeInsets();
     observer=new MutationObserver(syncHeader);
     observer.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','open']});
-    syncHeader();resolve(win);
+    syncHeader();frame.style.visibility='visible';resolve(win);
    };
   });
-  frame.src='../daily/?v=28';
+  frame.src='../daily/?v=34&view=beta';
   byId('shell').append(frame);
   return ready;
  }
@@ -179,5 +186,5 @@ window.AydewRoutine=(()=>{
   byId('profileQuick').onclick=()=>frame?.contentDocument?.querySelector('.nav [data-action=profile]')?.click();
   addEventListener('resize',safeInsets);
  }
- return Object.freeze({installed,day,mark,handled,wasPhoto,seen,remember,connect,show,hide,retry,put,saved,eligible,dayKey,diaryKey});
+ return Object.freeze({installed,day,mark,handled,wasPhoto,seen,remember,connect,show,hide,retry,put,saved,eligible,dayKey,diaryKey,book});
 })();
