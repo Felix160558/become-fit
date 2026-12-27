@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'sha256-CAx6nQVPUizlvU0RdJdfULfAGO3HXX8N71gXK89NctI=' 'sha256-x0MVCkOnWprcMl+EnVJdGIwsc/PpoMaTdUQft4PHGTE=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-gfW4JqT57zc7Qrum0ikLtCkaBUjxKhv8V0oz5kwiXcI='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src https://xfncmvxrpdswevqwxwqj.supabase.co/rest/v1/rpc/aydew_phone https://xfncmvxrpdswevqwxwqj.supabase.co/rest/v1/rpc/aydew_plan_phone; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'sha256-CAx6nQVPUizlvU0RdJdfULfAGO3HXX8N71gXK89NctI=' 'sha256-lHcfZw/PabEAXyb1+8GLdEqEXtO+R/kRJR83wbbxOvI=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-p3zWqdMFVmCPJy3dTiww/eNZ8ZHHQZhDmuF/wReqMro='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src https://xfncmvxrpdswevqwxwqj.supabase.co/rest/v1/rpc/aydew_phone https://xfncmvxrpdswevqwxwqj.supabase.co/rest/v1/rpc/aydew_plan_phone https://xfncmvxrpdswevqwxwqj.supabase.co/rest/v1/rpc/aydew_portrait_phone; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
 <meta name="theme-color" content="#e0ebf6">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="AYDEW 私人">
 <title>AYDEW · 私人日常</title>
-<meta name="aydew-private-release" content="3.5">
+<meta name="aydew-private-release" content="3.6">
 <script>'use strict';
 const pocketEntry=(()=>{
   let initial=location.hash;
@@ -53,11 +53,11 @@ const pocketEntry=(()=>{
   return {initial:()=>{const code=initial;initial='';return code},decode};
 })();
 </script>
-<link rel="preload" href="./song.woff2?edition=3.5" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./song.woff2?edition=3.6" as="font" type="font/woff2" crossorigin>
 <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="../assets/aydew-180.png">
-<style>@font-face{font-family:"AYDEW Song";src:url("./song.woff2?edition=3.5") format("woff2");font-weight:400 650;font-display:swap;font-style:normal}
+<style>@font-face{font-family:"AYDEW Song";src:url("./song.woff2?edition=3.6") format("woff2");font-weight:400 650;font-display:swap;font-style:normal}
 :root{--song:"AYDEW Song","Songti SC",STSong,"SimSun","Noto Serif CJK SC",serif;--paper:#fdfbf8;--ink:#142f43;--text:#273e4b;--muted:#546978;--gold:#97591d;--rule:#3149601b;--sun:#d3934f;--ridge:url("../assets/alpine.webp");--nature:url("../daily/art/morning.webp");--ease:cubic-bezier(.17,.74,.21,1);--pad:clamp(18px,6.4vw,34px);--safe:max(9px,env(safe-area-inset-top));--floor:max(17px,env(safe-area-inset-bottom));color:var(--text);font:450 16px/1.6 var(--song);background:#e9eff1;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%;color-scheme:light}
 *,*:before,*:after{box-sizing:border-box;font-family:var(--song);-webkit-tap-highlight-color:transparent}
 body,h1,h2,h3,p,figure,ul{margin:0}button,input,select,textarea,option{border:0;border-radius:0;outline-offset:3px;padding:0;margin:0;background:none;color:inherit;text-align:inherit;font:inherit;font-family:var(--song);appearance:none;-webkit-appearance:none}
@@ -285,6 +285,49 @@ body.daily #home a{color:var(--muted);text-decoration:none}
 .checkDevice{text-align:center}
 .checkDevice button.digits{display:block;margin:12px auto;min-height:56px;padding:0 18px;border-radius:22px;background:var(--rule)}
 .checkDevice .ghost{text-align:center}
+
+/* Portrait checks in the private edition stay inline with the image. */
+.lens36{display:flex;flex-direction:column;align-items:stretch;text-align:center}
+.lens36 .onePhoto{object-fit:contain;max-height:min(42svh,420px);margin:3px auto 13px;box-shadow:0 5px 20px #1b385210}
+.lens36 .analysis36 .primary{margin-top:17px}
+.lens36 .pactions{margin-top:3px}
+.lens36 .danger{color:var(--muted);font-size:13px;min-height:44px}
+.lens36 .readout36{width:100%;margin:5px 0}
+.lens36 .glow36{height:2px;width:64px;margin:10px auto 15px;border-radius:4px;background:linear-gradient(90deg,transparent,#ba823c,transparent);animation:glimmer 1s ease-in-out infinite alternate}
+.lens36 .facts36{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px 0 10px}
+.lens36 .facts36 div+div{border-left:1px solid var(--rule)}
+.lens36 .facts36 small,.lens36 .facts36 b{display:block;line-height:1.55}
+.lens36 .facts36 b{font-weight:550;color:var(--ink);letter-spacing:.04em;font-size:clamp(14px,4svw,17px)}
+.lens36 .facts36 small{font-size:12px;color:var(--muted);letter-spacing:.10em;margin-bottom:3px}
+.lens36 .archive36{font-size:13px;color:var(--muted);margin:2px 0 6px}
+.lens36 .archive36 summary{padding:13px 0}
+.lens36 .archive36 .pair{display:flex;justify-content:space-between;align-items:center;padding:7px 4px;border-bottom:1px solid var(--rule);font-size:14px}
+@media(prefers-reduced-motion:reduce){.lens36 .glow36{animation:none}}
+
+
+/* One portrait, one number, details on demand. */
+.lens36.rated36 .onePhoto{max-height:min(35svh,350px);margin-bottom:10px}
+.rating36{font-weight:400;color:var(--ink);text-align:center;padding:0 1px}
+.scoreLine36{display:flex;align-items:baseline;justify-content:center;gap:6px}
+.scoreLine36 span{font-size:14px;letter-spacing:.12em;margin-right:4px}
+.scoreLine36 .total36{font-weight:500;font-size:36px;line-height:1.25;font-variant-numeric:tabular-nums}
+.scoreLine36 small,.rating36 p,.criterion36 small,.camera36{color:var(--muted);font-size:13px;line-height:1.65}
+.rating36 p{margin:7px 0}
+.rating36 .tip36{font-size:15px;line-height:1.65;letter-spacing:.025em;max-width:24em;margin:6px auto;color:var(--ink)}
+.rubric36 summary,.camera36 summary{display:block;list-style:none;padding:13px;cursor:pointer;min-height:44px}
+.rubric36 summary{color:#65502e;font-size:16px;letter-spacing:.11em}
+.rubric36 summary::-webkit-details-marker,.camera36 summary::-webkit-details-marker{display:none}
+.rubric36 summary:after,.camera36 summary:after{content:"";display:inline-block;width:6px;height:6px;vertical-align:3px;margin-left:10px;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg)}
+.rubric36[open] summary:after,.camera36[open] summary:after{transform:rotate(225deg);vertical-align:0}
+.criterion36{border-top:1px solid var(--rule);text-align:left;padding:9px 2px;line-height:1.5;font-size:15px}
+.criterion36 div{display:flex;align-items:baseline;justify-content:space-between}
+.criterion36 b{font-variant-numeric:tabular-nums;font-weight:550;font-size:17px}
+.criterion36 small{display:block;margin-top:2px}
+.criterion36:last-of-type{border-bottom:1px solid var(--rule);margin-bottom:11px}
+.lens36.rated36 .pactions{border-top:1px solid var(--rule);margin-top:8px;padding-top:5px}
+.lens36 .portraitWait36{font-size:14px;line-height:1.7;color:var(--muted);margin:9px 0}
+.lens36 .portraitWait36 button{margin-top:0}
+
 </style>
 </head>
 <body>
@@ -981,7 +1024,8 @@ async function detect(rgba, width, height) {
       const x=i%cls.w, y=Math.floor(i/cls.w);
       const w=Math.exp(box.d[i*4+2])*stride, h=Math.exp(box.d[i*4+3])*stride;
       const cx=(x+box.d[i*4])*stride, cy=(y+box.d[i*4+1])*stride;
-      const points=Array.from(key.d.subarray(i*10,i*10+5),(v,j)=>((j%2?y:x)+v)*stride);
+      // Eyes and nose, including the vertical coordinate needed by the portrait view.
+      const points=Array.from(key.d.subarray(i*10,i*10+6),(v,j)=>((j%2?y:x)+v)*stride);
       boxes.push({score,x:cx-w/2,y:cy-h/2,w,h,points});
     }
   }
@@ -996,89 +1040,53 @@ async function detect(rgba, width, height) {
     const [a,b,c,d]=rect(other);
     const area=Math.max(0,Math.min(x+w,a+c)-Math.max(x,a))*
                Math.max(0,Math.min(y+h,b+d)-Math.max(y,b));
-    if(area/(w*h+c*d-area)<=.3) fail();
+    if(area/(w*h+c*d-area)<=.3) throw Error('group');
   }
   return best;
 }
 
-// Pillow's separable bicubic filter with scaled support, edge replication
-// outside the source image and intermediate 8-bit rounding.
-function taps(extent) {
-  const scale=extent/224, radius=Math.max(1,scale);
-  return Array.from({length:224},(_,i)=>{
-    const center=(i+.5)*scale;
-    const start=Math.max(0,Math.floor(center-2*radius+.5));
-    const end=Math.min(extent,Math.floor(center+2*radius+.5));
-    const w=[];
-    let sum=0;
-    for(let j=start;j<end;j++) {
-      const a=Math.abs(j+.5-center)/radius;
-      const v=a<1?1+a*a*(1.5*a-2.5):a<2?2+a*(-4+a*(2.5-.5*a)):0;
-      sum+=v;
-      w.push(v);
-    }
-    return {start,w:w.map(v=>Math.round(v/sum*4194304))};
-  });
-}
-function crop({data,width,height},{x,y,w,h},head) {
-  const extent=round(h*(head?1.85:4.65));
-  if((!head && height-y<3.65*h) || width<.72*extent) return null;
-  const top=Math.max(0,round(y-h*(head?.58:.46)));
-  const left=round(x+w/2-extent/2);
-  const filter=taps(extent), mid=new Uint8Array(extent*224*3), rgb=new Uint8Array(224*224*3);
-  function sample(dst,p,src,start,step,coeff) {
-    let r=2097152,g=r,b=r;
-    for(let i=0;i<coeff.length;i++) {
-      const j=start+i*step, v=coeff[i];
-      r+=src[j]*v; g+=src[j+1]*v; b+=src[j+2]*v;
-    }
-    dst[p]=Math.min(255,Math.max(0,r>>22));
-    dst[p+1]=Math.min(255,Math.max(0,g>>22));
-    dst[p+2]=Math.min(255,Math.max(0,b>>22));
+// Runs inside the shipped YuNet closure, with the same detector and rejection
+// of multiple faces. A face can be usable even when no waist-up crop fits.
+window.aydewPortrait36=async canvas=>{
+ const ow=canvas.width,oh=canvas.height;
+ if(!ow||!oh||Math.min(ow,oh)<96)fail();
+ let face,image;
+ for(const bound of [384,640]){
+  const scale=Math.min(1,bound/Math.max(ow,oh)),thumb=document.createElement('canvas');
+  thumb.width=Math.round(ow*scale);thumb.height=Math.round(oh*scale);
+  const ctx=thumb.getContext('2d',{alpha:false,willReadFrequently:true});
+  ctx.imageSmoothingQuality='high';ctx.drawImage(canvas,0,0,thumb.width,thumb.height);
+  image=ctx.getImageData(0,0,thumb.width,thumb.height);
+  thumb.width=thumb.height=1;
+  try{face=await detect(image.data,image.width,image.height);break}
+  catch(error){if(error.message!=='face'||scale===1||bound===640)throw error}
+ }
+ const {x,y,w,h,points:[lx,ly,rx,ry,nx,ny]}=face;
+ const {data,width,height}=image;
+ if(![x,y,w,h,lx,ly,rx,ry,nx,ny].every(Number.isFinite)||Math.min(w,h)<27||
+    ![lx,rx,nx].every(v=>v>0&&v<width)||![ly,ry,ny].every(v=>v>0&&v<height)||
+    rx-lx<.27*w||ny<=(ly+ry)/2||Math.abs(nx-(lx+rx)/2)>.25*w)fail();
+ // Only coarse photography cues leave this function. Never keep landmarks,
+ // infer skin health or turn exposure into an appearance rating.
+ const center=(lx+rx)/2/width,angle=Math.abs(Math.atan2(ry-ly,rx-lx));
+ const tilted=angle>.112,turned=Math.abs(nx-(lx+rx)/2)>.15*w;
+ const near=w/width>.66||h/height>.63||y<.10*h||y+h>height||x<0||x+w>width;
+ const far=w/width<.225||h/height<.17;
+ const off=Math.abs(center-.5)>.12;
+ let n=0,black=0,white=0,a=0,b=0,na=0,nb=0;
+ for(let j=Math.max(0,Math.ceil(y+.26*h));j<Math.min(height,y+.76*h);j++)
+  for(let i=Math.max(0,Math.ceil(x+.18*w));i<Math.min(width,x+.82*w);i++){
+   const k=(j*width+i)*4,L=(54*data[k]+183*data[k+1]+19*data[k+2])/256;
+   if(L<22)black++;if(L>246)white++;n++;
+   if(i<x+w*.5){a+=L;na++}else{b+=L;nb++}
   }
-  const line=new Uint8Array(extent*3);
-  for(let row=0;row<extent;row++) {
-    const base=Math.min(height-1,top+row)*width;
-    for(let i=0;i<extent;i++) {
-      const j=(base+Math.max(0,Math.min(width-1,left+i)))*4;
-      line[i*3]=data[j];line[i*3+1]=data[j+1];line[i*3+2]=data[j+2];
-    }
-    for(let i=0;i<224;i++) sample(mid,(row*224+i)*3,line,filter[i].start*3,3,filter[i].w);
-  }
-  for(let i=0;i<224;i++) for(let j=0;j<224;j++)
-    sample(rgb,(i*224+j)*3,mid,(filter[i].start*224+j)*3,224*3,filter[i].w);
-  return rgb;
-}
-
-window.aydewFace=async canvas=>{
-  const {width:ow,height:oh}=canvas;
-  if(Math.min(ow,oh)<96 || ow*oh>32000000) fail();
-  if(Math.max(ow,oh)>1024) {
-    const thumb=document.createElement('canvas');
-    const scale=1024/Math.max(ow,oh);
-    thumb.width=Math.round(ow*scale);
-    thumb.height=Math.round(oh*scale);
-    const ctx=thumb.getContext('2d');
-    ctx.imageSmoothingQuality='high';
-    ctx.drawImage(canvas,0,0,thumb.width,thumb.height);
-    canvas=thumb;
-  }
-  const {width,height}=canvas;
-  const image=canvas.getContext('2d').getImageData(0,0,width,height);
-  const face=await detect(image.data,width,height);
-  const {x,y,w,h,points:[lx,ly,rx,ry,nx]}=face;
-  if(!(Math.min(w,h)>=32 && y>=0 && y+h<=height &&
-       rx-lx>=.29*w && Math.abs(nx-(lx+rx)/2)<=.22*w)) fail();
-  let frame=null;
-  const span=Math.hypot((rx-lx)/width,(ry-ly)/height*oh/ow);
-  if(lx>=0 && rx<=width && ly>=0 && ly<=height && ry>=0 && ry<=height && span>0 && span<=1)
-    frame={x:(lx+rx)/(2*width),y:(ly+ry)/(2*height),w:span};
-  const head=crop(image,face,true), body=crop(image,face,false);
-  if(!head && !body) fail();
-  return {head,body,frame};
+ if(!n||!na||!nb)fail();
+ const light=white/n>.22?'bright':black/n>.3?'dim':Math.abs(a/na-b/nb)>49?'side':'soft';
+ return {v:36,state:'ready',light,tilt:turned?'turned':tilted?'tilted':'level',
+  distance:near?'near':far?'far':'good',position:off?'off':'center'};
 };
-})();
-</script>
+
+})();</script>
 <script>// Summit light. Absolute time, no timers, listeners or external resources.
 window.SummitLight = function (canvas, seed = 1, all = false) {
   const c = canvas.getContext('2d');
@@ -1633,7 +1641,7 @@ async function refreshPhone(cycle){
    schedulePhone(Date.now()>phone.until?12000:Date.now()>phone.until-780000?6000:2000);return;
   }
   if(result.status==='missing'){
-   await db.changePhone(rev,phone,null,alive);clearCoach35();pulsePhone();
+   await db.changePhone(rev,phone,null,alive);clearCoach35();clearPortrait36();pulsePhone();
    if(act==='profile'){open('profile',false);msg(phone.seq?'已断开，照片保留在手机。':'核对已过期，请重新连接。')}
    return;
   }
@@ -1658,13 +1666,13 @@ async function refreshPhone(cycle){
    const entries=packet.entries.filter((r,i)=>rows[i]?.meta?.package!==packet.source);
    await db.put(entries,rev,alive,{prior:phone,next:updated});
   }
-  queueCoach35(0);
+  queueCoach35(0);queuePortrait36(0);
   // A new pair opens directly at the portraits. Don't interrupt another task.
   if(alive()){stack=[];open('profile',false)}
  }catch(e){
   if(!alive())return;
   if(['paired','full','unsupported'].includes(e.message)&&!phone.seq){
-   await db.changePhone(rev,phone,null,alive);clearCoach35();pulsePhone();
+   await db.changePhone(rev,phone,null,alive);clearCoach35();clearPortrait36();pulsePhone();
    if(act==='profile'){open('profile',false);msg(({paired:'请先在 Mac 断开旧手机。',full:'连接请求已满，稍后再试。',unsupported:'此浏览器无法保存设备凭证。'})[e.message])}
    return;
   }
@@ -1682,18 +1690,18 @@ function checkPhone(){
  phoneRun=refreshPhone(phoneCycle).catch(()=>{}).finally(()=>{phoneRun=null});
 }
 function forgetPhone(phone){
- clearCoach35();
+ clearCoach35();clearPortrait36();
  clearTimeout(phoneTimer);phoneCycle++;phoneRetries=0;pulsePhone();
  if(phone)phoneCall('forget',phone).catch(()=>phoneNotice('本机已断开。可在 Mac 移除旧连接。'));
 }
 function startPhoneSync(){
- const resume=()=>{if(!document.hidden){phoneRetries=0;checkPhone()}};
+ const resume=()=>{if(!document.hidden){phoneRetries=0;checkPhone();queuePortrait36(0)}};
  document.addEventListener('visibilitychange',resume);
  addEventListener('online',resume);
  addEventListener('pageshow',e=>{if(e.persisted)resume()});
  addEventListener('storage',e=>{
   if(e.key==='aydew-phone-change'){
-   clearCoach35(false);queueCoach35(0);paint();
+   clearCoach35(false);clearPortrait36(false);queueCoach35(0);queuePortrait36(0);paint();
    phoneCycle++;clearTimeout(phoneTimer);
    if(act==='profile'&&dialog.open)open('profile',false);
   }
@@ -1772,33 +1780,33 @@ function coachRevision35(id,n,min){
  coachCheck35(typeof id==='string'&&/^[a-f0-9]{64}$/.test(id)&&Number.isSafeInteger(n)&&n>=min);
  return id+'.'+n+'.';
 }
-async function sealNote35(phone,prevRev,value){
+async function sealNote35(phone,prevRev,value,portrait=false){
  const {id,token}=phone;
- const aad=phoneText('AYDEW note 35.'+coachRevision35(id,prevRev,0));
+ const aad=phoneText((portrait?'AYDEW note 36.':'AYDEW note 35.')+coachRevision35(id,prevRev,0));
  coachCheck35(typeof token==='string'&&/^[a-f0-9]{64}$/.test(token)&&await phoneDigest(token)===id);
  const json=JSON.stringify(value);
- coachCheck35(typeof json==='string'&&json.length<72000&&!json.includes(token));
+ coachCheck35(typeof json==='string'&&json.length<(portrait?190000:72000)&&!json.includes(token));
  const pub=await crypto.subtle.importKey('spki',coachDecode35(coachPublic35,294),{name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt']);
  coachCheck35(pub.algorithm.modulusLength===2048&&phone64(pub.algorithm.publicExponent)==='AQAB');
  const iv=crypto.getRandomValues(new Uint8Array(12)),k=crypto.getRandomValues(new Uint8Array(32));
  const plain=phoneText(token+json);
  try{
-  coachCheck35(plain.length<72000);
+  coachCheck35(plain.length<(portrait?190000:72000));
   const wrapped=await crypto.subtle.encrypt({name:'RSA-OAEP'},pub,k);
   const aes=await crypto.subtle.importKey('raw',k,'AES-GCM',false,['encrypt']);
   const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad},aes,plain);
-  const box=['AN35',prevRev,phone64(wrapped),phone64(iv),coachEncode35(cipher)].join('.');
-  coachCheck35(box.length<=96000);
+  const box=[portrait?'AN36':'AN35',prevRev,phone64(wrapped),phone64(iv),coachEncode35(cipher)].join('.');
+  coachCheck35(box.length<=(portrait?262144:96000));
   return box;
  }finally{k.fill(0);plain.fill(0)}
 }
-async function openPlan35(phone,rev,box){
- const aad='AYDEW plan 35.'+coachRevision35(phone.id,rev,0);
+async function openPlan35(phone,rev,box,portrait=false){
+ const aad=(portrait?'AYDEW plan 36.':'AYDEW plan 35.')+coachRevision35(phone.id,rev,0);
  const key=phone.privateKey;
  coachCheck35(key?.type==='private'&&!key.extractable&&key.algorithm.name==='RSA-OAEP'&&key.algorithm.hash.name==='SHA-256'&&key.algorithm.modulusLength===2048);
  coachCheck35(typeof box==='string'&&box.length<=131072);
  const parts=box.split('.'),[version,wrapped,iv,cipher,sig]=parts;
- coachCheck35(parts.length===5&&version==='AP35');
+ coachCheck35(parts.length===5&&version===(portrait?'AP36':'AP35'));
  const pub=await crypto.subtle.importKey('spki',coachDecode35(pairPublic,91),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
  coachCheck35(await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},pub,coachDecode35(sig,64),phoneText(aad+box.slice(0,box.lastIndexOf('.')))));
  const raw=await crypto.subtle.decrypt({name:'RSA-OAEP'},key,coachDecode35(wrapped,256));
@@ -1909,6 +1917,230 @@ async function updateCoach35(){
  }
 }
 
+// Private handset only. Read existing reports automatically. A new image can
+// leave the handset only via the explicit thumbnail action on the current card.
+const portraitURL36='https://xfncmvxrpdswevqwxwqj.supabase.co/rest/v1/rpc/aydew_portrait_phone',portraitSlot36='aydew.personal.portrait.36';
+let recent36=null;
+let device36='',generation36=0,checking36=null,timer36,awaiting36=null,sending36=false,lastRead36=0,connected36=false;
+function clearPortrait36(erase=true){
+ generation36++;device36='';recent36=null;clearTimeout(timer36);reports36.clear();envelopeFor36.clear();connected36=false;
+ checking36=null;awaiting36=null;sending36=false;lastRead36=0;
+ if(erase)try{localStorage.removeItem(portraitSlot36)}catch{}
+ updateRating36();
+}
+function cache36(tag){
+ let value;try{value=JSON.parse(localStorage.getItem(portraitSlot36)||'{}')}catch{}
+ return value?.tag===tag?value:{tag,rev:0};
+}
+function store36(record){
+ try{localStorage.setItem(portraitSlot36,JSON.stringify(record))}catch{}
+}
+async function rpc36(p,op,rev,box=''){
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),op==='read'?9500:16500);
+ try{
+  const response=await fetch(portraitURL36,{method:'POST',headers:{'Content-Type':'application/json',apikey:phoneAPI},
+   body:JSON.stringify({p_op:op,p_token:p.token,p_rev:rev,p_box:box}),credentials:'omit',mode:'cors',referrerPolicy:'no-referrer',
+   cache:'no-store',redirect:'error',signal:ctrl.signal});
+  if(!response.ok||+response.headers.get('content-length')>141000)throw Error('network');
+  const data=await response.json();
+  if(!data?.ok||!Number.isSafeInteger(data.rev)||data.rev<0)throw Error(['denied','stale'].includes(data?.error)?data.error:'network');
+  if(op==='read'&&(!Number.isSafeInteger(data.plan_rev)||data.plan_rev<0||data.plan_rev>data.rev||typeof data.box!=='string'||
+   typeof data.pending!=='boolean'||typeof data.seed!=='boolean'))throw Error('reply');
+  return data;
+ }finally{clearTimeout(timer)}
+}
+async function peer36(epoch){
+ if(epoch!==generation36||!phoneReady())return;
+ const db=await getAlbum(),p=(await db.phoneState()).phone;
+ if(epoch!==generation36||!p?.seq||!p?.privateKey||!p?.token)return;
+ const tag=(await phoneDigest('portraits.'+p.id)).slice(0,24);
+ if(epoch!==generation36)return;
+ if(device36&&device36!==tag){clearPortrait36(false);queuePortrait36(100);return}
+ device36=tag;
+ const active=()=>epoch===generation36&&tag===device36&&validPlan()&&s.p.adult==='yes'&&canStore;
+ const still=async()=>active()&&(await db.phoneState()).phone?.id===p.id&&active();
+ return {db,p,tag,still,active};
+}
+async function verify36(p,rev,seed,box){
+ if(!Number.isSafeInteger(rev)||!rev||rev<0||typeof seed!=='boolean')throw Error('reply');
+ const data=await openPlan35(p,seed?0:rev,box,true);
+ if(!validPacket36(data)||data.seed!==seed)throw Error('reply');
+ return data;
+}
+function acceptPacket36(packet,decoded){
+ const envelope36={rev:packet.rev,seed:packet.seed,box:packet.box};
+ for(const entry of decoded.reports)if(entry.via==='local')envelopeFor36.set(entry.hash,{entry,packet:envelope36});
+ importReports36(decoded);
+ if(card?.item)archivedRating36(card).catch(()=>{});
+}
+async function archivedRating36(c){
+ // The signed packet's exact JPEG hash must match even when the date or role matches.
+ if(!currentHash36(c)||!c.item||c.item.meta.package||c!==card)return;
+ const digest=c.digest36,g=generation36,b=c.item.blob;
+ const peer=await peer36(g);
+ if(!peer||c!==card||b!==c.item.blob)return;
+ const {db,p,still}=peer,r=report36(c);
+ if(r?.via==='local'&&r===envelopeFor36.get(digest)?.entry){
+  const packet=envelopeFor36.get(digest).packet;
+  if(c.stored36!==packet.rev){
+   await db.scoreEnvelope36(c.id,c.rev,p,packet);
+   c.stored36=packet.rev;
+  }
+  return;
+ }
+ if(r||c.stored36)return;
+ const packet=await db.scoreEnvelope36(c.id,c.rev,p);
+ if(!packet)return;
+ const data=await verify36(p,packet.rev,packet.seed,packet.box);
+ const entry=data.reports.find(x=>x.hash===digest&&x.via==='local');
+ if(!entry||!await still()||c!==card||b!==c.item.blob||report36(c))return;
+ c.stored36=packet.rev;reports36.set(digest,entry);updateRating36();
+}
+const envelopeFor36=new Map();
+async function read36(epoch){
+ const peer=await peer36(epoch);
+ if(!peer)return;
+ const {p,tag,still}=peer;
+ let old=cache36(tag);
+ if(old.box){
+  try{
+   const cached=await verify36(p,old.rev,old.seed,old.box);
+   if(!await still())return;
+   acceptPacket36(old,cached);
+  }catch{old={tag,rev:0}}
+ }else old.rev=0;
+ if(!await still())return;
+ const data=await rpc36(p,'read',old.rev);
+ if(!await still())return;
+ if(data.box&&data.plan_rev>old.rev){
+  const report=await verify36(p,data.plan_rev,data.seed,data.box);
+  if(!await still())return;
+  const latest=cache36(tag);
+  if(latest.rev>data.plan_rev&&latest.rev!==old.rev){queuePortrait36(500);return}
+  old={tag,rev:data.plan_rev,seed:data.seed,box:data.box,pending:latest.pending};
+  store36(old);acceptPacket36(old,report);
+ }
+ if(!await still())return;
+ const stored=cache36(tag);
+ if(stored.pending?.rev>data.rev){queuePortrait36(550);return}
+ const before=connected36,wasPending=awaiting36?.rev;
+ connected36=true;lastRead36=Date.now();
+ if(data.pending){
+  awaiting36=stored.pending?.rev===data.rev?stored.pending:{rev:data.rev};
+  if(!document.hidden)queuePortrait36(Date.now()-awaiting36.at>120000?22500:6000);
+ }else{
+  awaiting36=null;
+  if(stored.pending){delete stored.pending;store36(stored)}
+ }
+ if(!before||wasPending!==awaiting36?.rev)updateRating36();
+ recent36={...peer,data};return recent36;
+}
+async function syncPortrait36(){
+ if(checking36)return checking36;
+ const epoch=generation36;
+ const task=read36(epoch).catch(e=>{
+  if(epoch!==generation36)return;
+  if(e.message==='denied'){clearPortrait36();return}
+  if(!document.hidden&&(awaiting36||card?.item))queuePortrait36(16000);
+ }).finally(()=>{if(checking36===task)checking36=null});
+ checking36=task;return task;
+}
+function queuePortrait36(delay){
+ if(!phoneReady())return;
+ if(delay===undefined&&Date.now()-lastRead36<5000)return;
+ clearTimeout(timer36);
+ timer36=setTimeout(syncPortrait36,delay||0);
+}
+async function shrink36(blob){
+ const source=await toCanvas(blob);
+ const target=document.createElement('canvas'),scale=Math.min(1,640/Math.max(source.width,source.height));
+ try{
+  target.width=Math.round(source.width*scale);target.height=Math.round(source.height*scale);
+  if(Math.min(target.width,target.height)<80)throw Error('image');
+  const ctx=target.getContext('2d',{alpha:false});
+  ctx.imageSmoothingQuality='high';ctx.drawImage(source,0,0,target.width,target.height);
+  for(const quality of [.88,.76,.62]){
+   const b=await new Promise(resolve=>target.toBlob(resolve,'image/jpeg',quality));
+   if(b?.type==='image/jpeg'&&b.size>=300&&b.size<=125000)return b.arrayBuffer();
+  }
+  throw Error('image');
+ }finally{target.width=target.height=source.width=source.height=1}
+}
+const mark36=(tag,hash)=>phoneDigest('pending.'+tag+'.'+hash);
+function status36(c){
+ if(!c?.item||c.checking||c.issue||report36(c)?.values)return '';
+ if(c.sending36)return quiet(c.item.meta.package?'正在取回评分…':'已保存 · 正在传送');
+ const r=report36(c);
+ const relevant=awaiting36?.rev&&awaiting36.rev===c.pendingRev36&&currentHash36(c);
+ if(relevant)return '<div class="portraitWait36" role="status">已保存 · 评分完成后自动显示'+minor('cancel36','取消分析')+'</div>';
+ if(c.problem36)return quiet(c.problem36);
+ if(r?.via==='unavailable')return quiet('这次没能可靠地评出六项，照片已保留。');
+ return '';
+}
+async function matchPending36(c){
+ if(!c?.item||!awaiting36?.mark||!device36||!currentHash36(c))return;
+ const marker=awaiting36,b=c.item.blob;
+ if(await mark36(device36,c.digest36)===marker.mark&&marker===awaiting36&&c===card&&c.item.blob===b&&c.pendingRev36!==marker.rev){
+  c.pendingRev36=marker.rev;updateRating36();
+ }
+}
+function action36(c,ready){
+ if(c.sending36||c.pendingRev36&&awaiting36?.rev===c.pendingRev36)return '';
+ if(c.item.meta?.package&&!report36(c)?.values&&device36&&ready){
+  return minor('request36','取回六项评分');
+ }
+ if(!connected36||!ready||c.issue||report36(c)?.values)return '';
+ if(awaiting36)return primary('request36','改为分析这张')+quiet('上一张的照片会保留，等待中的评分将取消。');
+ return primary('request36','重新请求六项评分')+quiet('加密发到已连接的电脑 · 处理后清除中转图');
+}
+async function sendRating36(cancel=false){
+ const c=card,g=albumEpoch,epoch=generation36;
+ if(!c?.item||!savedView36(c,g)||chosen||c.choosing||sending36||c.saving||c.checking)return;
+ const item=c.item,live=()=>c.item===item&&epoch===generation36&&(c!==card||!chosen&&!c.choosing)&&validPlan()&&s.p.adult==='yes';
+ if(!cancel&&(!validObservation36(item.meta.frame36)||report36(c)?.values||c.issue))return;
+ sending36=true;c.sending36=true;c.problem36='';updateRating36();
+ try{
+  const hash=await identify36(c);
+  if(!hash||!live())return;
+  if(!device36&&!(await peer36(epoch)))return;
+  const context=!cancel&&recent36&&!awaiting36&&!checking36&&Date.now()-lastRead36<12000?recent36:await syncPortrait36();
+  if(!context)throw Error('offline');
+  const {tag,p,data,still,db}=context;
+  if(!live()||!await still()||!live())return;
+  const mark=await mark36(tag,hash);
+  if(cancel){
+   if(!data.pending||awaiting36?.mark!==mark||awaiting36.rev!==c.pendingRev36||!live())return;
+   recent36=null;await rpc36(p,'cancel',data.rev);
+   if(!await still())return;
+   const v=cache36(tag);if(v.pending?.rev===data.rev){delete v.pending;store36(v)}
+   awaiting36=null;c.pendingRev36=0;
+   return;
+  }
+  if((data.pending&&awaiting36?.mark===mark)||report36(c)?.values||!live())return;
+  const note={v:36,hash};
+  if(item.meta.package)note.reference=true;
+  else{
+   const bytes=await shrink36(item.blob);
+   note.small=await hex36(bytes);note.jpeg=coachEncode35(bytes);
+  }
+  const box=await sealNote35(p,data.rev,note,true);
+  if(!await still()||!live()||(await db.list()).rev!==c.rev||!live()||!phoneReady())return;
+  recent36=null;
+  const ack=await rpc36(p,'note',data.rev,box);
+  if(!await still()||ack.rev<=data.rev)return;
+  awaiting36={mark,rev:ack.rev,at:Date.now()};c.pendingRev36=ack.rev;
+  const v=cache36(tag);if(!(v.pending?.rev>ack.rev))store36({...v,pending:awaiting36});
+ }catch(e){
+  if(live())c.problem36=cancel?'还没能取消，请联网后重试。':e.message==='image'?'照片已保存，试试常规比例的照片。':'照片已保存。暂未确认送达，可以稍后再试。';
+ }finally{
+  if(epoch===generation36){
+   c.sending36=false;sending36=false;
+   if(live()&&c===card)updateRating36();
+   if(device36)queuePortrait36(1600);
+  }
+ }
+}
+
 // Shared private UI. Today's checks always refer to the task actually on screen.
 let current35=null,deferred35=null,coachStatus35='',lastDay35='',bootCoach35=false;
 function acceptCoach35(plan){
@@ -1968,6 +2200,67 @@ function syncCoachUI35(){
  addEventListener('online',wake);
  setInterval(()=>{if(!document.hidden&&stamp!==lastDay35)wake()},21000);
  queueCoach35(0);
+}
+
+// Each rating is bound to the exact stored JPEG, not a role, date or camera result.
+const rubric36=['五官协调','面部轮廓','眉眼神采','肤质观感','发型适配','个人辨识度与气质'];
+const reports36=new Map();
+const currentHash36=c=>c?.boundBlob===c?.item?.blob?c?.digest36:null;
+const report36=c=>reports36.get(currentHash36(c));
+const hex36=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+async function identify36(c){
+ const b=c?.item?.blob;
+ if(!b)return;
+ if(currentHash36(c))return c.digest36;
+ const digest=await hex36(await b.arrayBuffer());
+ if(c.item?.blob!==b)return;
+ c.boundBlob=b;c.digest36=digest;return digest;
+}
+function validReport36(r){
+ if(!r||typeof r.hash!=='string'||!/^[a-f0-9]{64}$/.test(r.hash))return false;
+ if(r.via==='unavailable')return !r.values;
+ const line=(x,n)=>typeof x==='string'&&x.length>0&&x.length<=n&&!/[\u0000-\u001F<>]/.test(x);
+ return ['review','local'].includes(r.via)&&Array.isArray(r.values)&&r.values.length===6&&
+  r.values.every(v=>Number.isInteger(v)&&v>=0&&v<=100)&&line(r.tip,120)&&
+  (r.why===undefined||Array.isArray(r.why)&&r.why.length===6&&r.why.every(x=>x===null||line(x,60)));
+}
+function validPacket36(data){
+ return data?.v===36&&Array.isArray(data.reports)&&data.reports.length>0&&data.reports.length<=10&&
+  data.reports.every(validReport36)&&new Set(data.reports.map(x=>x.hash)).size===data.reports.length;
+}
+function updateRating36(){
+ const c=card;
+ if(!c?.item||!savedView36(c,albumEpoch)||chosen||c.saving||c.checking||c.choosing)return;
+ const f=flowZone();if(!f)return;
+ const old=f.querySelector('.rubric36');if(old?.open)return;
+ render36();
+}
+function importReports36(data){
+ if(!validPacket36(data)||s.p.adult!=='yes'||!validPlan())return false;
+ const was=report36(card);
+ for(const entry of data.reports)reports36.set(entry.hash,entry);
+ if(JSON.stringify(was)!==JSON.stringify(report36(card)))updateRating36();
+ return true;
+}
+function total36(values){
+ return (Math.round(values.reduce((sum,v,i)=>sum+v*(i===5?30:14),0)/100)/10).toFixed(1);
+}
+function rating36(r,ideal){
+ const entries=r.values.map((v,i)=>'<div class="criterion36"><div><span>'+rubric36[i]+'</span><b>'+(v/10).toFixed(1)+'</b></div>'+
+  (r.why?.[i]?'<small>'+esc(r.why[i])+'</small>':'')+'</div>').join('');
+ return '<section class="rating36" aria-label="六项形象评分"><div class="scoreLine36"><span>'+(ideal?'理想造型':'形象印象')+'</span>'+
+  '<b class="total36">'+total36(r.values)+'</b><small> / 10</small></div>'+
+  '<p class="tip36">'+esc(r.tip)+'</p><details class="rubric36"><summary>查看六项</summary>'+entries+
+  '<p>前五项各占 14%　最后一项占 30%</p><p>'+(r.via==='review'?'AI 看图初评':'电脑本地模型')+' · 只评这张照片的呈现'+(ideal?'，理想造型为参考效果。':'，供个人参考。')+'</p></details></section>';
+}
+function primeRating36(c){
+ if(!isMac)queuePortrait36();
+ if(!c?.item)return;
+ identify36(c).then(async()=>{
+  if(c!==card)return;
+  if(!isMac){await matchPending36(c);await archivedRating36(c)}
+  if(c===card&&(report36(c)||!isMac&&status36(c)))updateRating36();
+ }).catch(()=>{});
 }
 
 function today(){return s.p.wake&&s.p.bed?A.wakeDay(s.p):A.key(new Date())}
@@ -2374,7 +2667,7 @@ function privacy(){
  (!isDaily?coachPrivacy35():'')+
  (!isDaily?thin('影像同步',quiet('只在你核对设备后，由电脑向一部手机发送起点照和理想照。中转服务保存最新的加密包，每次发送后保留七天。断开连接会停止后续更新，已保存的照片由你删除。')):'')+
  thin(isDaily?'日常记录':'私人入口',txt(privacyHint)+(isDaily?'':quiet('专属码包含起始资料，请勿转发。')))+
- thin('我的影像',quiet('本页保存的照片和造型分在此浏览器加密留存，直到你删除或浏览器清理。日期可见。复拍分析在本机完成。内测原任务到期不会删除你另存的照片。'))+
+ (!isDaily?thin('我的影像',quiet('原片与拍摄条件加密保存在本机。'+(isMac?'本机查看已收到的评分。':'点击分析会把缩略图加密发到已配对的电脑。「只保存」不发送。中转图在报告返回后清除，未处理的 24 小时后到期。加密报告中转七天。')+'删除本机照片不会撤销已发送的请求。')):thin('我的影像',quiet('本页保存的照片和造型分在此浏览器加密留存，直到你删除或浏览器清理。日期可见。复拍分析在本机完成。内测原任务到期不会删除你另存的照片。')))+
  (isDaily&&window.AydewGoal?.read(s)?line('clearTarget','清除七日目标',''):'')+
  line('refs','参考资料','')+button('reset','清除本机记录','ghost danger');
 }
@@ -2512,7 +2805,7 @@ function prepare({id,blob,meta={}}){
  if(data.length>maxMeta)fail('invalid');
  return {id,blob,data};
 }
-window.openAydewAlbum=async function(scope){
+window.openAydewAlbum=async function(scope,invalidated){
  if(typeof scope!=='string'||!scope.length)fail('invalid');
  if(!window.crypto?.subtle||!window.indexedDB)fail('unavailable');
  const codec=new TextEncoder(), subtle=crypto.subtle;
@@ -2521,16 +2814,19 @@ window.openAydewAlbum=async function(scope){
  // WebKit registers this document for storage events on first access.
  try{localStorage.getItem('aydew-album-change')}catch{}
  let closed=false;
- function close(){closed=true;db.close()}
+ function invalidate(){if(!closed){closed=true;invalidated?.()}}
+ function close(){invalidate();db.close()}
  db.onversionchange=close;
- db.onclose=()=>{closed=true};
+ db.onclose=invalidate;
 
  // Keep the revision test and every dependent IDB request in one transaction.
  // No crypto awaits inside a transaction (especially on mobile Safari).
  function transaction(mode,expected,action){
   return new Promise((resolve,reject)=>{
    if(closed)fail('closed');
-   const tx=db.transaction(['state','photos'],mode);
+   let tx;
+   try{tx=db.transaction(['state','photos'],mode)}
+   catch(e){if(e.name==='InvalidStateError')invalidate();throw e}
    const state=tx.objectStore('state'), photos=tx.objectStore('photos');
    let result,problem;
    tx.oncomplete=()=>resolve(result?.());
@@ -2610,11 +2906,30 @@ window.openAydewAlbum=async function(scope){
    return ()=>null;
   });
  }
+ // Keep the signed, encrypted response next to its photo. This is a cache only.
+ // Never replace the image, revision, or device record on receipt of a score.
+ async function scoreEnvelope36(id,rev,phone,packet=null){
+  checkId(id);
+  return transaction(packet?'readwrite':'readonly',rev,(current,state)=>{
+   checkLink(current,phone);
+   if(!current.phone?.seq)fail('stale');
+   const slot='score36/'+id;
+   if(packet){state.put(packet,slot);return ()=>true}
+   const result=state.get(slot);return ()=>result.result;
+  });
+ }
  function pauseLink(current){
   if(!phoneScope||!current.phone)return current;
   return {...current,phone:{...current.phone,hold:true,mark:random()}};
  }
- async function put(entries,rev,beforeWrite,transfer=null){
+ // An observation is metadata for the existing image. It can never change the pair.
+ const annotation=Symbol('annotation');
+ async function annotate36(id,frame36,rev,guard){
+  const row=await read(id);
+  if(!row||typeof guard!=='function'||!guard())fail('stale');
+  return put([{...row,meta:{...row.meta,frame36}}],rev,guard,null,annotation);
+ }
+ async function put(entries,rev,beforeWrite,transfer=null,purpose){
   if(typeof rev!=='string')fail('stale');
   if(!Array.isArray(entries)||!entries.length)fail('invalid');
   const inputs=entries.map(prepare);
@@ -2636,9 +2951,12 @@ window.openAydewAlbum=async function(scope){
    // Check again inside the final transaction, after the asynchronous encryption.
    if(beforeWrite&&!beforeWrite())fail('stale');
    if(transfer)checkLink(live,transfer.prior);
-   for(const {id,iv,box} of rows)photos.put({iv,box},id);
+   for(const {id,iv,box} of rows){
+    if(purpose!==annotation)photos.transaction.objectStore('state').delete('score36/'+id);
+    photos.put({iv,box},id);
+   }
    if(transfer)return {...live,key,phone:{...transfer.next,mark:random()}};
-   const changed=entries.some(r=>['start','ideal'].includes(r.id)&&(!r.meta?.package||r.meta.package!==live.phone?.source));
+   const changed=purpose!==annotation&&entries.some(r=>['start','ideal'].includes(r.id)&&(!r.meta?.package||r.meta.package!==live.phone?.source));
    return {...(changed?pauseLink(live):live),key};
   });
  }
@@ -2653,74 +2971,177 @@ window.openAydewAlbum=async function(scope){
  async function remove(id,rev){
   checkId(id);
   if(typeof rev!=='string')fail('stale');
-  return mutate(rev,(current,photos)=>{photos.delete(id);return {...(['start','ideal'].includes(id)?pauseLink(current):current),suppressRestore:true}});
+  return mutate(rev,(current,photos)=>{photos.delete(id);photos.transaction.objectStore('state').delete('score36/'+id);return {...(['start','ideal'].includes(id)?pauseLink(current):current),suppressRestore:true}});
  }
  function clear(){
   // Retain a fresh tombstone. No key, scores or photos survive a clear.
-  return mutate(null,(_,photos)=>{photos.clear();return {suppressRestore:true}});
+  return mutate(null,(_,photos)=>{photos.clear();photos.transaction.objectStore('state').clear();return {suppressRestore:true}});
  }
- return {list,read,put,remove,clear,close,...(phoneScope?{phoneState,changePhone}:{})};
+ return {list,read,put,remove,clear,close,annotate36,...(phoneScope?{phoneState,changePhone,scoreEnvelope36}:{})};
 };
 })();
 
-// A slow first download must not hold the diary hostage. Only the user can
-// detach a confirmed job. The snapshot revision protects newer edits and erasures.
-let backgroundShot=null;
-const photoBatch=(row,job)=>job.start?[row,{...row,id:'start'}]:[row];
-function shotStatus(text=''){
- const h=document.querySelector('header .right span');
- if(h)h.textContent=text||'我的资料';
+// The private photo flow is independent of the older, multi-view style report.
+// A save is final before analysis starts. A check belongs to one screen only.
+const backgroundShot=null;
+function endBackground(){cancelObservation36()}
+function cancelObservation36(){
+ if(card?.cancelCheck)card.cancelCheck();
 }
-function leaveAnalyzing(){
- const job=analysis?.job;
- if(!job||job.away||!albumLive(job.gen)||stamp!==today())return;
- job.away=true; backgroundShot=job;
- // An empty slot may be saved straight away. Keep any existing image until
- // we have a valid replacement score ready for the same atomic write.
- job.saved=(async()=>{
-  if(job.existing)return {rev:job.rev};
-  const album=await getAlbum();
-  return {rev:await album.put(photoBatch(job.input,job),job.rev)};
- })().catch(e=>({error:e}));
- close();offset=0;paint();window.scrollTo(0,0);shotStatus('分析中');
- job.saved.then(result=>{
-  if(backgroundShot!==job)return;
-  if(result.error){analysis?.cancel();return}
-  if(act==='profile')open('profile',false);
-  msg(job.existing?'分析中，请保留此页面。':'已存到本机，请保留此页面。');
- });
+const cameraLabels36={
+ light:{soft:'平稳',bright:'高光偏亮',dim:'暗部偏多',side:'明暗不均'},
+ tilt:{level:'基本正面',turned:'稍有侧转',tilted:'略有倾斜'},
+ distance:{good:'适中',near:'距离较近',far:'距离较远'},position:{center:'居中',off:'稍偏一侧'}
+};
+function validObservation36(r){
+ return !!r&&r.v===36&&r.state==='ready'&&Object.keys(cameraLabels36).every(k=>Object.hasOwn(cameraLabels36[k],r[k]));
 }
-async function completeAway(job,row,error){
- const saved=await job.saved;
- if(backgroundShot!==job)return;
- let text='照片已保存，稍后可再测。';
+function label36(id,meta){
+ if(validObservation36(meta?.frame36))return '已分析';
+ if(meta?.source)return '来自内测';
+ return id==='ideal'?'造型参考':id==='start'?'原片':'已留存';
+}
+function readout36(c){
+ const r=c.item?.meta?.frame36;
+ const mark=(state,html)=>'<div class="readout36" role="status" data-state="'+state+'">'+html+'</div>';
+ if(c.checking)return mark('busy','<div class="glow36"></div>'+quiet('已保存 · 正在本机分析'));
+ if(c.issue){
+  const tip={face:'没看清完整正脸。把手机拿远一点，双眼看向镜头。',group:'画面里有多张脸。请选一张单人照。',timeout:'这次分析超时了，可以稍后再试。',offline:'这次没能分析，照片还在这里。',write:'照片已保存，分析结果未写入。'}[c.issue]||'照片还在这里，稍后可重试。';
+  return mark('retry',quiet(tip));
+ }
+ if(!validObservation36(r))return '';
+ const framing=r.distance==='good'?cameraLabels36.position[r.position]:cameraLabels36.distance[r.distance];
+ const rows=[['角度',cameraLabels36.tilt[r.tilt]],['光线',cameraLabels36.light[r.light]],['取景',framing]];
+ const suggestion=r.light==='bright'?'离强光远一点，保留脸部细节。':
+  r.light==='dim'?'试试面向窗边的自然光。':r.light==='side'?'面向光源，让两侧光线接近。':
+  r.tilt==='turned'?'把脸转向镜头，方便和起点照对比。':
+  r.tilt==='tilted'?'把手机拿平，目光与镜头同高。':
+  r.distance==='near'?'下次稍微拿远一点，留出头顶和双肩。':
+  r.distance==='far'?'下次靠近一点，让五官更清晰。':
+  r.position==='off'?'下次站在画面中间，方便对比。':'下次沿用这个角度和光线，方便对比。';
+ return mark('ready','<div class="facts36">'+rows.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div>'+
+  quiet(c.id==='ideal'?'造型参考 · 以上为画面条件':suggestion));
+}
+function original36(m){
+ if(!m||!Array.isArray(m.rows))return '';
+ const complete=m.rows.length===5&&m.rows.every(realScore)&&realScore(m.total);
+ if(!m.source&&(!complete||m.version!==1))return '';
+ const rows=m.rows.slice(0,5).map((n,i)=>realScore(n)?leaf(photoDims[i],photoFmt(n)):'').join('');
+ if(!rows)return '';
+ const tag=m.source?'原内测报告 · 多视角造型':'旧版记录 · 单图造型';
+ const overall=complete?leaf('造型综合',photoFmt(m.total)):'';
+ return '<details class="archive36"><summary>'+tag+'</summary>'+overall+rows+quiet('旧版比较的是造型与描述的匹配程度，不作为颜值分。')+'</details>';
+}
+function detailPhoto(){render36();primeRating36(card)}
+function awaitingFor36(c){return !isMac&&c.pendingRev36&&awaiting36?.rev===c.pendingRev36}
+function render36(){
+ const c=card,{id,item}=c,meta=item?.meta;
+ const older=!roleKeys().includes(id),label=photoLabel(id);
+ const add=id===stamp?'拍下今天':id==='start'?'添加起点照':'添加理想照';
+ const caption=id==='ideal'?'选择一张理想造型的正面照。':id==='start'?'选择你的第一张正面照。':'看向镜头，拍到头顶和双肩。';
+ const tools=older?'':(id!=='ideal'?(item?minor('photoCam','重新拍摄','camera'):primary('photoCam',add,'camera')):'')+
+   (id==='ideal'&&!item?primary('photoPick',add):minor('photoPick',item?'从相册更换':'从相册选择'));
+ let photo='';
+ if(item){
+  if(c.preview?.blob!==item.blob)c.preview={blob:item.blob,url:photoURL(item.blob)};
+  photo='<img class="onePhoto" src="'+c.preview.url+'" alt="'+esc(label)+'">';
+ }
+ const data=validObservation36(meta?.frame36);
+ const rated=report36(c),showScore=rated?.values&&!c.checking;
+ const score=showScore?rating36(rated,id==='ideal'):'';
+ if(!isMac&&item)matchPending36(c).catch(()=>{});
+ const remote=!isMac&&item&&!c.checking&&!showScore?action36(c,data):'';
+ const action=!item||c.checking||showScore||c.sending36?'':data&&!c.issue?(!remote&&!awaitingFor36(c)?minor('analyzeSaved','重新分析'):''):primary('analyzeSaved',c.issue?'再试一次':'分析这张照片');
+ const conditions=showScore&&data?'<details class="camera36"><summary>拍摄条件</summary>'+readout36(c)+'</details>':showScore?'':readout36(c);
+ flowZone().innerHTML='<div class="photobox lens36'+(showScore?' rated36':'')+'">'+photo+score+(item?conditions:quiet(caption))+
+  (!isMac&&item?status36(c):'')+remote+
+  (item&&!c.checking&&!c.issue&&!data&&!showScore&&!remote?quiet(!isMac&&device36?(awaiting36?'分析这张将替换上一项待办，照片保留。':item.meta?.package?'从已配对的电脑取回评分。':'分析时加密发送缩略图到已配对的电脑。'):'仅在本机查看角度、光线和取景。'):'')+
+  (action?'<div class="analysis36">'+action+'</div>':'')+
+  (!c.checking&&!c.sending36?'<div class="pactions">'+tools+'</div>'+
+    (!item&&id!==stamp&&!isMac?minor('pull','取回内测影像'):'')+
+    original36(meta)+(item?button('portraitErase:'+id,'删除这张照片','ghost danger'):''):'')+'</div>';
+}
+function modelNote(){return quiet(!isMac&&device36?'分析时加密发送缩略图到已配对的电脑。只保存则不发送。'+(awaiting36?'新分析会替换等待中的评分。':''):'先存到本机，只检查拍摄条件。')}
+function leaveAnalyzing(){back()}
+function savedView36(c,g){
+ return c===card&&albumLive(g)&&act==='portrait:'+c.id&&s.p.adult==='yes'&&stamp===today();
+}
+async function runCheck36(c,g){
+ if(!savedView36(c,g)||c.checking||!c.item)return;
+ c.issue='';c.checking=true;
+ const item=c.item,rev=c.rev;
+ render36();
+ let timer,step='read';
+ const guard=()=>savedView36(c,g)&&c.item===item&&c.checking;
  try{
-  if(saved.error)throw saved.error;
-  if(error){
-   if(job.existing)text='分析中断，原照已保留。';
-  }else{
+  const expiry=new Promise((_,reject)=>{
+   c.cancelCheck=()=>reject(Error('cancel'));
+   timer=setTimeout(()=>reject(Error('timeout')),7000);
+  });
+  const r=await Promise.race([expiry,(async()=>{
+   const canvas=await toCanvas(item.blob);
+   try{
+    if(!guard())throw Error('cancel');
+    return await window.aydewPortrait36(canvas);
+   }finally{canvas.width=canvas.height=1}
+  })()]);
+  clearTimeout(timer);
+  if(!guard())return;
+  if(!validObservation36(r))throw Error('face');
+  const {light,tilt,distance,position}=r;
+  const frame36={v:36,state:'ready',light,tilt,distance,position};
+  if(JSON.stringify(item.meta.frame36)!==JSON.stringify(frame36)){
+   step='write';
+   const updated={...item,meta:{...item.meta,frame36}};
    const db=await getAlbum();
-   if(backgroundShot!==job)return;
-   await db.put(photoBatch(row,job),saved.rev);
-   text=photoLabel(row.id)+' · '+scoreTitle(row.meta);
+   if(!guard())return;
+   // This does not replace the photo, pairing, or the earlier multi-view report.
+   const next=await db.annotate36(updated.id,frame36,rev,guard);
+   if(!guard())return;
+   c.rev=next;c.item=updated;
   }
- }catch(e){text=e.message==='stale'?'照片已更改，未覆盖新记录。':photoIssue(e)}
- if(backgroundShot!==job)return;
- backgroundShot=null;shotStatus();
- if(act==='profile'||act==='roll'||act==='portrait:'+job.input.id)open(act,false);
- if(validPlan())msg(text);
+ }catch(err){
+  if(!guard())return;
+  if(err.message==='stale'){open(act,false);msg('照片已变动，已重新打开。');return}
+  c.issue=step==='write'?'write':['face','group','timeout'].includes(err.message)?err.message:'offline';
+ }finally{
+  clearTimeout(timer);c.cancelCheck=null;c.checking=false;
+  if(savedView36(c,g)){
+   detailPhoto();
+   if(!isMac&&!c.issue&&validObservation36(c.item.meta.frame36)&&(!item.meta.package||connected36))sendRating36(false);
+  }
+ }
 }
-function endBackground(){
- if(!backgroundShot)return;
- backgroundShot=null;shotStatus();analysis?.cancel();
+async function doScore(onlySave,prior){
+ const c=card,g=albumEpoch;
+ if(!c||!savedView36(c,g)||c.saving||c.checking)return;
+ if(prior)return runCheck36(c,g);
+ const row=chosen;
+ if(!row||row.id!==c.id)return;
+ c.saving=true;
+ const pending=flowZone().querySelector('.photobox');
+ for(const el of pending.querySelectorAll('button'))el.disabled=true;
+ const b=pending.querySelector('[data-action="'+(onlySave?'savePhoto':'saveScore')+'"]');
+ if(b)b.textContent='正在保存…';
+ try{
+  const db=await getAlbum();
+  if(!savedView36(c,g))return;
+  const entries=[row];
+  if(row.id===stamp&&!c.ids.includes('start'))entries.push({...row,id:'start'});
+  const next=await db.put(entries,c.rev);
+  if(!savedView36(c,g))return;
+  c.item=row;c.rev=next;c.stored36=0;c.pendingRev36=0;c.problem36='';c.ids=[...new Set([...c.ids,...entries.map(x=>x.id)])];
+  chosen=null;c.saving=false;c.issue='';dialog.scrollTop=0;
+  if(onlySave){detailPhoto();msg('已存到本机');return}
+  await runCheck36(c,g);
+ }catch(err){
+  if(!savedView36(c,g))return;
+  if(err.message==='stale'){open(act,false);msg('照片已变动，请重新确认。');return}
+  for(const el of pending.querySelectorAll('button'))el.disabled=false;
+  if(b)b.textContent='重试保存';
+  msg(photoIssue(err));
+ }finally{c.saving=false}
 }
-function offerDiary(job){
- if(!albumLive(job.gen)||analysis?.job!==job||job.away)return;
- const el=$('photoProgress')?.closest('.aconsole');
- if(!el)return;
- el.insertAdjacentHTML('afterend','<div class="leaveShot">'+quiet((job.existing?'分析成功后再更新。':'先存照片，分析在本页继续。')+'请保持页面打开。')+primary('leaveScore','先去打卡')+'</div>');
-}
-
 
 // A separate local album per entry. Never use the private pass or a receipt as a URL.
 const photoDims=['发型轮廓','穿搭层次','配色协调','体态表现','风格辨识度'];
@@ -2728,10 +3149,15 @@ const photoLabel=k=>k==='start'?'起点':k==='ideal'?'理想':k===stamp?'今天'
 const realScore=v=>Number.isFinite(v)&&v>=0&&v<=10;
 const photoFmt=v=>realScore(v)?v.toFixed(1):'';
 const roleKeys=()=>['start',stamp,'ideal'];
-const scoreTitle=m=>!m?'':realScore(m.total)?photoFmt(m.total)+' 分':realScore(m.rows?.[0])?'发型 '+photoFmt(m.rows[0]):m.rows?.some(realScore)?'查看分项':'已留存';
 let localAlbum,albumEpoch=0,albumLinks=[],card=null,cancelBridge=null,analysis=null,chosen=null,activeWorker=null;
-const getAlbum=()=>localAlbum??=window.openAydewAlbum(storage).catch(e=>{localAlbum=null;throw e});
+function getAlbum(){
+ if(localAlbum)return localAlbum;
+ const reset=()=>{if(localAlbum===pending)localAlbum=null};
+ const pending=window.openAydewAlbum(storage,reset).catch(e=>{reset();throw e});
+ return localAlbum=pending;
+}
 function disposeAlbum(){
+ if(!isDaily)cancelObservation36();
  albumEpoch++;card=null;chosen=null;
  if(!isDaily)resetPacket();
  cancelBridge?.();cancelBridge=null;
@@ -2750,6 +3176,7 @@ async function eraseAlbum(){
   if(!window.indexedDB||!window.crypto?.subtle)return true;
   const db=await getAlbum(),previous=!isDaily&&!isMac?(await db.phoneState()).phone:null;
   await db.clear();
+  if(!isDaily&&!isMac)clearPortrait36();
   if(previous)forgetPhone(previous);
   return true;
  }catch(e){msg('未能清空照片，其他资料已保留。');return false}
@@ -2758,11 +3185,12 @@ const albumPanel=()=>s.p.adult!=='yes'?'':'<section id="album" aria-label="我�
 function photoTile(id,row){
  const label=photoLabel(id),m=row?.meta;
  const pic=row?'<img '+(id==='start'&&m?.package?'class="pairStart" ':'')+'alt="'+esc(label)+'" src="'+photoURL(row.blob)+'">':svg(id===stamp?'camera':'plus');
- return button('portrait:'+id,'<span class="apic">'+pic+'</span><b>'+esc(label)+'</b><small>'+esc(backgroundShot?.input.id===id?'分析中':row?(m?.package&&!m.rows?(id==='start'?'原片':'造型预览'):scoreTitle(m)):id===stamp?'拍一张':'添加')+'</small>','atile'+(id===stamp?' center':'')+(row?' filled':''));
+ return button('portrait:'+id,'<span class="apic">'+pic+'</span><b>'+esc(label)+'</b><small>'+esc(backgroundShot?.input.id===id?'分析中':row?label36(id,m):id===stamp?'拍一张':'添加')+'</small>','atile'+(id===stamp?' center':'')+(row?' filled':''));
 }
 async function mountAlbum(){
  const el=$('album');if(!el)return;
  const gen=albumEpoch;
+ if(!isDaily&&!isMac)queuePortrait36();
  try{
   const db=await getAlbum(),snapshot=await db.list(),{ids,rev}=snapshot,keys=roleKeys();
   const rows=await Promise.all(keys.map(id=>ids.includes(id)?db.read(id):null));
@@ -2775,7 +3203,7 @@ async function mountAlbum(){
    '<div class="alink">'+(pull?minor('pull',rows[2]?'更新内测影像':'取回内测影像'):'')+
    (n?minor('roll','每日留影 · '+n):'')+'</div>'+
    (isDaily?'':'<div class="receive"></div>')+
-   (!n?quiet('每天一张，正对镜头拍到腰部。'):'');
+   (!n?quiet(isDaily?'每天一张，正对镜头拍到腰部。':'每天一张，拍到头顶和双肩。'):'');
   const linked=!isDaily&&await packetMount(el,gen,snapshot,rows);
   if(!linked&&!isDaily&&!isMac&&albumLive(gen))await restoreOnOpen(el,gen,db,snapshot);
  }catch(e){if(albumLive(gen))el.innerHTML=quiet(photoIssue(e))}
@@ -2783,9 +3211,7 @@ async function mountAlbum(){
 function flowZone(){return $('photoInside')}
 function photoScene(id,key){
  if(s.p.adult!=='yes'||(id==='pull'&&isMac))return back();
- if(id==='method')return show('造型参考分',thin('正面拍到腰部',quiet('一人入镜，头顶留白，双肩、上衣完整可见。尽量固定光线、距离和角度。'))+
-   thin('相同标准，逐次对照',quiet('本机 CLIP 模型比较照片与造型描述。前四项平均占七成，风格辨识度占三成。五项齐全才合成十分制参考分。近照通常只能看发型。'))+
-   quiet('内测初评使用多张照片。每日复拍使用一张，构图、光线和模型精度都可能造成波动。分数不代表颜值、健康或体脂。')+button('back','知道了','ghost'));
+ if(id==='method')return isDaily?photoMethod():back();
  const title={roll:'每日留影',portrait:photoLabel(key),portraitErase:'删除这张照片',pull:'取回内测影像'}[id];
  show(esc(title),'<section id="photoInside"><div class="albumwait">正在打开</div></section>');
  const g=albumEpoch;
@@ -2825,29 +3251,8 @@ async function rollOfDays(db,ids,g){
  }
  if(!dates.length)flowZone().innerHTML=quiet('拍下今天的第一张照片。');else await more();
 }
-function detailPhoto(){
- const {item,id,ids}=card;
- const meta=item?.meta||{},pic=item?'<img class="onePhoto" src="'+photoURL(item.blob)+'" alt="'+esc(photoLabel(id))+'">':'';
- const rows=meta.rows||[],data=rows.map((v,i)=>realScore(v)?'<div class="pair"><span>'+esc(photoDims[i])+'</span><i><s style="width:'+(v*10)+'%"></s></i><strong>'+photoFmt(v)+'</strong></div>':'').join('');
- const hint=meta.source?'内测原评分 · 多视角参考':data?realScore(meta.total)?(id==='ideal'?'参考图 · 造型参考分':'单张实拍 · 造型参考分'):'画面只支持部分维度':'';
- const result=data?'<div class="gradehead"><span>'+hint+'</span><b>'+photoFmt(meta.total)+'</b></div><details class="bygrade"><summary>查看分项</summary>'+data+'</details>':'';
- const older=id!==stamp&&id!=='start'&&id!=='ideal';
- const add=id===stamp?'拍下今天':id==='start'?'添加起点照':'添加理想照';
- const caption=id==='ideal'?'选一张已保存的理想造型正面照。':id==='start'?'从相册选最初的正面照，也可以现在拍。':'站远一点，镜头与眼睛平齐，尽量拍到腰部。';
- const picker=(!older?
-   (id!=='ideal'?(item?minor('photoCam','重新拍摄','camera'):primary('photoCam',add,'camera')):'')+
-   (id==='ideal'&&!item?primary('photoPick',add):minor('photoPick',item?'从相册更换':'从相册选择')):'');
- flowZone().innerHTML='<div class="photobox">'+pic+result+(!item?quiet(caption):'')+
-  (meta.package&&!data?quiet(id==='ideal'?'造型预览 · 仅作参考':'原始正面照'):'')+
-  (backgroundShot?.input.id===id?quiet('正在本机分析，请保留此页面。'):item&&!data&&!meta.source?primary('analyzeSaved','分析这张照片')+modelNote():'')+
-  '<div class="pactions">'+picker+'</div>'+
-  (!item&&id!==stamp&&!isMac?minor('pull','取回内测影像'):'')+
-  (item&&data?minor('method','评分依据'):'')+
-  (item?button('portraitErase:'+id,'删除这张照片','ghost danger'):'')+'</div>';
-}
-function modelNote(){return quiet('照片仅在本机分析。'+(isMac?'':'首次分析需下载约 89 MB 模型。'))}
 function pickPhoto(cam){
- if(!card?.id||act!=='portrait:'+card.id||chosen)return;
+ if(!card?.id||act!=='portrait:'+card.id||chosen||card.saving||card.checking)return;
  const g=albumEpoch;
  const input=document.createElement('input');
  input.type='file';input.accept='image/*';input.hidden=true;
@@ -2856,20 +3261,20 @@ function pickPhoto(cam){
  input.addEventListener('change',async()=>{
   const file=input.files?.[0];input.remove();
   if(!file||!albumLive(g))return;
-  flowZone().innerHTML=quiet('正在准备照片…');
+  card.choosing=true;flowZone().innerHTML=quiet('正在准备照片…');
   try{
    const blob=await normalize(file);
    if(!albumLive(g))return;
-   chosen={id:card.id,blob,meta:{at:Date.now()}};
+   card.choosing=false;chosen={id:card.id,blob,meta:{at:Date.now()}};
    const note=card.item?'保存后仅替换「'+photoLabel(card.id)+'」这张照片。':card.id===stamp&&!card.ids.includes('start')?'这会同时作为你的起点照。':'';
    flowZone().innerHTML='<div class="photobox"><img class="onePhoto" alt="待保存照片" src="'+photoURL(blob)+'">'+
     (note?quiet(note):'')+primary('saveScore',card.item?'替换并分析':'保存并分析')+minor('savePhoto','只保存照片')+modelNote()+'</div>';
-  }catch(e){if(albumLive(g)){detailPhoto();msg('请换一张清晰的照片，大小在 30 MB 内。')}}
+  }catch(e){if(albumLive(g)){card.choosing=false;detailPhoto();msg('请换一张清晰的照片，大小在 30 MB 内。')}}
  },{once:true});
  flowZone().appendChild(input);input.click();
 }
 async function toCanvas(file){
- if(file.size>30*1024*1024||!file.size||!/^image\/(jpe?g|png|webp|heic|heif|avif|bmp)$/i.test(file.type))throw Error('invalid');
+ if(file.size>30*1024*1024||!file.size||!(file.type?/^image\/(jpe?g|png|webp|heic|heif|avif|bmp)$/i.test(file.type):/\.(jpe?g|png|webp|heic|heif|avif|bmp)$/i.test(file.name||'')))throw Error('invalid');
  const im=new Image(),url=URL.createObjectURL(file);
  try{
   im.src=url;await im.decode();
@@ -2885,90 +3290,13 @@ async function normalize(file){
  const canvas=await toCanvas(file);
  const jpeg=q=>new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',q));
  let blob=await jpeg(.92);if(blob?.size>1_300_000)blob=await jpeg(.8);
+ canvas.width=canvas.height=1;
  if(!blob||blob.type!=='image/jpeg'||blob.size>1_300_000)throw Error('invalid');
  return blob;
 }
 
-function localScore(parts,g,job){
- return new Promise((resolve,reject)=>{
-  const id=crypto.randomUUID();
-  let worker,timeout=0;
-  const finish=(error,scores)=>{
-   if(analysis?.id!==id)return;
-   clearTimeout(timeout);
-   analysis=null;
-   if(error){worker?.terminate();activeWorker=null;reject(Error(error));return}
-   setTimeout(()=>{if(activeWorker===worker&&!analysis){worker.terminate();activeWorker=null}},45000);
-   resolve(scores);
-  };
-  const timer=()=>{clearTimeout(timeout);timeout=setTimeout(()=>finish('offline'),100000)};
-  analysis={id,job,cancel:()=>finish('cancel')};
-  setTimeout(()=>offerDiary(job),1800);
-  try{
-   worker=activeWorker??=new Worker(isMac?'./look27/worker.js':'../look27/worker.js',{name:'aydew-local'});
-   worker.onerror=e=>{e.preventDefault();finish('offline')};
-   worker.onmessage=({data:d})=>{
-    if((!job.away&&!albumLive(g))||analysis?.id!==id||id!==d.id)return;
-    if(d.total>0&&d.loaded>=0){
-     timer();
-     if(job.away){shotStatus(d.loaded>=d.total?'分析中':'载入 '+Math.floor(100*d.loaded/d.total)+'%');return}
-     photoProgress(d.loaded>=d.total?'正在分析造型':'载入模型　'+Math.floor(100*d.loaded/d.total)+'%');
-     return;
-    }
-    if(!Array.isArray(d.scores)||d.scores.length!==5||d.scores.some(n=>n!==null&&!realScore(n)))return finish('offline');
-    finish('',d.scores.map(n=>realScore(n)?Math.round(n*10)/10:null));
-   };
-   timer();const {head,body}=parts;
-   worker.postMessage({id,head,body},[head,body].filter(Boolean).map(x=>x.buffer));
-  }catch{finish('offline')}
- });
-}
-function photoProgress(text){
- const el=$('photoProgress');
- if(el)el.textContent=text;
-}
 function showProgress(text){
  flowZone().innerHTML='<div class="aconsole"><i></i><span role="status" id="photoProgress">'+esc(text)+'</span></div>'+minor('back','取消');
-}
-async function commitPhoto(row,g){
- if(!albumLive(g)||!row||row.id!==card?.id||stamp!==today())throw Error('stale');
- const entries=[row];
- if(row.id===stamp&&!card.ids.includes('start'))entries.push({...row,id:'start'});
- const rev=card.rev;
- await (await getAlbum()).put(entries,rev);
- if(!albumLive(g))return;
- open('portrait:'+row.id,false);
-}
-async function doScore(onlySave,prior){
- const g=albumEpoch,row=prior?card?.item:chosen;
- if(!row||act!=='portrait:'+row.id||!albumLive(g)||row.meta?.source)return;
- if(backgroundShot){msg('上一张还在分析，完成后可继续。');return}
- const copy={...row,meta:{...row.meta}},job={gen:g,rev:card.rev,input:row,existing:!!card.item,start:row.id===stamp&&!card.ids.includes('start')};
- showProgress(onlySave?'正在保存':'正在对齐画面');
- try{
-  if(!onlySave){
-   const canvas=await toCanvas(row.blob);
-   if(!albumLive(g))return;
-   const parts=await window.aydewFace(canvas);
-   if(!albumLive(g))return;
-   photoProgress('正在准备本机分析');
-   const r=await localScore(parts,g,job);
-   if(!job.away&&!albumLive(g))return;
-   const total=r.every(realScore)?Math.round(10*(.7*(r[0]+r[1]+r[2]+r[3])/4+.3*r[4]))/10:null;
-   copy.meta={...copy.meta,rows:r,total,version:1};
-   if(job.away)return completeAway(job,copy);
-  }
-  if(!albumLive(g))return;
-  flowZone().innerHTML=quiet('正在加密保存…');
-  await commitPhoto(copy,g);
- }catch(e){
-  if(job.away)return completeAway(job,null,e);
-  if(!albumLive(g))return;
-  flowZone().innerHTML=quiet(photoIssue(e))+
-   (e.message==='stale'?button('back','返回','ghost'):
-     (prior?primary('analyzeSaved','重试'):primary('savePhoto','只保留这张照片'))+
-      (!prior?minor('back','暂不保存'):minor('back','返回')));
- }
 }
 function pullPair(g){
  return new Promise((resolve,reject)=>{
@@ -3043,6 +3371,7 @@ async function photoMutation(a,g,el){
 function photoAction(a,v,el){
  if(!isDaily&&['pastePair','copyPair','localPair','pairFile','acceptPair'].includes(a)){usePacket(a,el);return true}
  switch(a){
+  case 'request36':case 'cancel36':if(!isDaily&&!isMac)sendRating36(a==='cancel36');return true;
   case 'leaveScore':leaveAnalyzing();return true;
   case 'photoCam':case 'photoPick':pickPhoto(a==='photoCam');return true;
   case 'saveScore':case 'analyzeSaved':case 'savePhoto':doScore(a==='savePhoto',a==='analyzeSaved');return true;
@@ -3060,7 +3389,7 @@ addEventListener('storage',e=>{
   else if(/^(pull|portrait|portraitErase|roll)(:|$)/.test(act)){stack=[];open('profile',false);msg('影像有更新，已重新打开。')}
  }
 });
-addEventListener('pageshow',e=>{if(e.persisted&&dialog.open&&/^(profile|accepting|pull|portrait|portraitErase|roll)(:|$)/.test(act)){stack=[];open('profile',false)}});
+addEventListener('pageshow',e=>{if(e.persisted&&dialog.open&&(isDaily||!act.startsWith('portrait:'))&&/^(profile|accepting|pull|portrait|portraitErase|roll)(:|$)/.test(act)){stack=[];open('profile',false)}});
 
 
 let endTimer=0,finishFrame=0,fountain=null;
