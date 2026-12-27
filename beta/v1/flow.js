@@ -342,7 +342,7 @@ function dayCamera(){
  routine.saved().then(has=>{
   if(has&&revision===at&&stage==='today'&&!busy&&!dayPick&&routine.mark(day,true)){
    directPlan();
-   if(revisit)notice('今天已留影，可在「我的资料」中查看。');
+   if(revisit)notice('今天已留影，可在「我的资料」中查看。',{photoSaved:true});
   }
  }).catch(()=>{});
 }
@@ -372,7 +372,7 @@ for(const input of [$('todayCamera'),$('todayFile')]){
    if(!live())return;
    const stored=await routine.put(photo.blob,request.day,live);
    if(live()&&routine.mark(request.day,true)){
-    directPlan();notice(stored?'今日照片已存到本机':'已保留今天的照片');
+    directPlan();notice(stored?'今日照片已存到本机':'已保留今天的照片',{photoSaved:true});
    }
   }catch(e){
    if(live())notice(!photo?'请换一张清晰的照片。':'未能存入本机，请重试或跳过。');
@@ -385,16 +385,25 @@ for(const input of [$('todayCamera'),$('todayFile')]){
   }
  };
 }
-routine.connect({hasTicket:()=>!!ticket,canStart:enabled,portrait:openPortrait,offline:()=>{
- if(stage==='plan')issue('暂时打不开计划','请联网后再试。','重试',()=>{routine.retry();directPlan()});
-}});
+let savedNotice=false;
+routine.connect({hasTicket:()=>!!ticket,canStart:enabled,portrait:openPortrait,
+ profileOpened(){if(savedNotice)dismissNotice()},
+ offline:()=>{
+  if(stage==='plan')issue('暂时打不开计划','请联网后再试。','重试',()=>{routine.retry();directPlan()});
+ }
+});
 
-function notice(text){
- clearTimeout(toast);$('notice').textContent=text;$('notice').hidden=false;
- toast=setTimeout(()=>$('notice').hidden=true,4100);
+function dismissNotice(){
+ clearTimeout(toast);savedNotice=false;
+ $('notice').hidden=true;$('notice').textContent='';
+}
+function notice(text,{photoSaved=false}={}){
+ clearTimeout(toast);savedNotice=photoSaved;
+ $('notice').textContent=text;$('notice').hidden=false;
+ toast=setTimeout(dismissNotice,4100);
 }
 function resetOverlay(){
- revision++;pick=dayPick=null;$('notice').hidden=true;if(sheet.open)sheet.close();
+ revision++;pick=dayPick=null;dismissNotice();if(sheet.open)sheet.close();
  $('sheetBody').replaceChildren();
 }
 function dialog(title,message,actions=''){
@@ -648,7 +657,7 @@ async function replaceArchive(){
  try{
   const result=await library.save(t,copy.pair,valid,copy.rev);
   if(valid()&&result.state==='saved'){
-   clearTimeout(alarm);albumCopy=null;expires=Infinity;notice('起点和理想已保存');
+   clearTimeout(alarm);albumCopy=null;expires=Infinity;notice('起点和理想已保存',{photoSaved:true});
   }
  }catch{if(valid())notice('这次没有替换，请重新确认。')}
  finally{busy=false}

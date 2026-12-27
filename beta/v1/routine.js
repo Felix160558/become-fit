@@ -160,6 +160,7 @@ window.AydewRoutine=(()=>{
   const profileButton=doc.querySelector('.nav [data-action=profile]');
   const shown=!!doc.querySelector('dialog[open]');
   header.hidden=shown;
+  if(shown&&doc.querySelector('dialog[open] #pane.profile'))actions.profileOpened?.();
   byId('profileQuick').hidden=!profileButton||profileButton.hidden;
   // Do not read the classic invitation slot to display a new beta result.
   const pull=doc.querySelector('#sheet[open] [data-action="pull"]');
@@ -241,7 +242,7 @@ window.AydewRoutine=(()=>{
     syncHeader();frame.style.visibility='visible';resolve(win);
    };
   });
-  frame.src='../daily/?v=34&view=beta';
+  frame.src='../daily/?v=38&view=beta';
   byId('shell').append(frame);
   return ready;
  }

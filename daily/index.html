@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'self' 'sha256-lHcfZw/PabEAXyb1+8GLdEqEXtO+R/kRJR83wbbxOvI=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-M7+g8CksWRub6StaIwNd/cG9Gdo1LnJYAe1VI2hctXg='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'self' 'sha256-lHcfZw/PabEAXyb1+8GLdEqEXtO+R/kRJR83wbbxOvI=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-pCeZs9G5H8C73dpnfhSioLkcMAFQpG33tXe6As95PYI='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
 <meta name="theme-color" content="#e0ebf6">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
@@ -1357,7 +1357,16 @@ function chapter35(id,k){
 function today(){return s.p.wake&&s.p.bed?A.wakeDay(s.p):A.key(new Date())}
 let stamp=today(),view=()=>A.shift(stamp,offset),day=()=>A.getDay(s,view()),list=()=>schedule(view());
 const clone=x=>JSON.parse(JSON.stringify(x));
-function msg(t){clearTimeout(notice);(dialog.open?dialog:document.body).append($('toast'));$('toast').hidden=false;$('toast').textContent=t;notice=setTimeout(()=>$('toast').hidden=true,3000)}
+let savedPhotoToast=false;
+function dismissToast(){
+ clearTimeout(notice);savedPhotoToast=false;$('toast').hidden=true;
+}
+function msg(t,{photoSaved=false}={}){
+ clearTimeout(notice);savedPhotoToast=photoSaved;
+ (dialog.open?dialog:document.body).append($('toast'));
+ $('toast').hidden=false;$('toast').textContent=t;
+ notice=setTimeout(dismissToast,3000);
+}
 function store(edit,force=false){
  if(broken&&!force){msg('记录暂时无法读取，未覆盖原记录');return false}
  const next=clone(s);edit(next);next.rev=(s.rev||0)+1;
@@ -1435,7 +1444,7 @@ const glyph=(a,id,name,cl='')=>button(a,svg(id)+'<span class="sr">'+name+'</span
 const tabs={food:'饮食',skin:'护肤',hair:'发型',move:'运动'};
 // Only the embedded beta uses a no-question starter. The standalone diary
 // and previously configured profiles keep their existing plans and safeguards.
-const beta=window.frameElement?.id==='planner'&&location.search==='?v=34&view=beta'&&
+const beta=window.frameElement?.id==='planner'&&['?v=34&view=beta','?v=38&view=beta'].includes(location.search)&&
  typeof parent.AydewWeek==='function'?parent.AydewWeek({A,svg,img,esc,button,tabs}):null;
 const basic=()=>!!beta&&!broken&&s.empty===true;
 const localPhotos=()=>s.p.adult==='yes'||basic();
@@ -1784,6 +1793,7 @@ function open(where,push=true){
  const [id,key]=where.split(':'),p=s.p;
  switch(id){
   case 'profile':{
+   if(beta&&savedPhotoToast)dismissToast();
    if(beta&&localPhotos()){
     if(!dialog.open)gallerySlot=null;
     show('我的资料',albumPanel(),'profile','profileMenu');
@@ -2286,7 +2296,7 @@ async function doScore(onlySave,prior){
   if(!savedView36(c,g))return;
   c.item=row;c.rev=next;c.ids=[...new Set([...c.ids,...entries.map(x=>x.id)])];
   chosen=null;c.saving=false;c.issue='';dialog.scrollTop=0;
-  if(onlySave){detailPhoto();msg('已存到本机');return}
+  if(onlySave){detailPhoto();msg('已存到本机',{photoSaved:true});return}
   await runCheck36(c,g);
  }catch(err){
   if(!savedView36(c,g))return;

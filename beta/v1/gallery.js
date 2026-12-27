@@ -44,14 +44,22 @@ window.AydewGallery=(root,{keys,rows,tiles,slot,focus,pick,open,history,personal
   cta.dataset.role=keys[i];
  }
  const center=i=>cards[i].offsetLeft+(cards[i].offsetWidth-strip.clientWidth)/2;
- let frame=0,settle=0,touching=false;
+ let drag=null,swiped=false,frame=0,settle=0;
+ // The highlighted tab and the release destination use the very same midpoint.
+ // At an exact tie, stay with the card where the gesture started.
+ function nearest(left){
+  let best=drag?.anchor??active;
+  for(let i=0;i<cards.length;i++){
+   if(Math.abs(left-center(i))<Math.abs(left-center(best)))best=i;
+  }
+  return best;
+ }
  function repaint(){
-  frame=0;
   if(!root.isConnected||!strip.clientWidth)return;
   const step=center(1)-center(0);
   if(!step)return;
   const progress=(strip.scrollLeft-center(0))/step;
-  const which=Math.min(2,Math.max(0,Math.round(progress)));
+  const which=nearest(strip.scrollLeft);
   if(active!==which)update(which);
   cards.forEach((card,i)=>{
    const d=Math.max(-1,Math.min(1,i-progress)),fall=Math.abs(d);
@@ -62,29 +70,76 @@ window.AydewGallery=(root,{keys,rows,tiles,slot,focus,pick,open,history,personal
    card.style.setProperty('--refract',(-d*step*.92).toFixed(1)+'px');
   });
  }
- function go(i,animated=true){
-  if(!strip.clientWidth)return;
-  strip.scrollTo({left:center(i),behavior:animated&&!reduce.matches?'smooth':'instant'});
-  if(!animated||reduce.matches)repaint();
+ function stop(){
+  win.clearTimeout(settle);
+  win.cancelAnimationFrame(frame);frame=0;
  }
- // WebKit may finish an interrupted scroll between snap points. Only
- // recenter once momentum has stopped and the finger is off the glass.
- function settleAfterScroll(){
+ function go(i,animated=true){
+  stop();
+  if(!strip.clientWidth)return;
+  const from=strip.scrollLeft,to=center(i),distance=to-from;
+  if(!animated||reduce.matches||Math.abs(distance)<1){
+   strip.scrollLeft=to;repaint();return;
+  }
+  const start=win.performance.now(),ms=Math.min(320,170+Math.abs(distance)*.55);
+  function glide(now){
+   const t=Math.max(0,Math.min(1,(now-start)/ms));
+   strip.scrollLeft=to-distance*(1-t)**3;
+   repaint();
+   frame=t<1?win.requestAnimationFrame(glide):0;
+  }
+  frame=win.requestAnimationFrame(glide);
+ }
+ // Only own horizontal drags. Keep native vertical scrolling and pinch zoom.
+ // Without pointer support the original native scroll snap stays in place.
+ if(win.PointerEvent&&win.CSS.supports('touch-action','pan-y pinch-zoom')){
+  strip.classList.add('drag-snap');
+  // Even on a wide display a single swipe can move at most one card.
+  function dragTo(x){
+   const lo=center(Math.max(0,drag.anchor-1)),hi=center(Math.min(cards.length-1,drag.anchor+1));
+   strip.scrollLeft=Math.max(lo,Math.min(hi,drag.left+drag.x-x));
+  }
+  strip.onpointerdown=e=>{
+   if(!e.isPrimary||e.button!==0)return;
+   stop();swiped=false;
+   drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:strip.scrollLeft,anchor:active};
+  };
+  strip.onpointermove=e=>{
+   if(e.pointerId!==drag?.id)return;
+   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+   if(!swiped){
+    if(Math.max(Math.abs(dx),Math.abs(dy))<6)return;
+    swiped=true;
+    if(Math.abs(dy)>=Math.abs(dx)){drag=null;go(active);return}
+    strip.setPointerCapture(e.pointerId);
+   }
+   dragTo(e.clientX);
+  };
+  function finish(e){
+   if(e.pointerId!==drag?.id)return;
+   if(swiped&&e.type==='pointerup')dragTo(e.clientX);
+   const target=nearest(strip.scrollLeft);
+   drag=null;
+   go(target);
+  }
+  strip.onpointerup=strip.onpointercancel=finish;
+  strip.onlostpointercapture=e=>{if(e.target===strip)finish(e)};
+  // A release inside a card must not launch the photo picker or open a portrait.
+  strip.addEventListener('click',e=>{
+   if(swiped&&e.detail){e.preventDefault();e.stopPropagation()}
+  },true);
+ }
+ // Trackpads and browser-driven scrolls can still stop between two cards.
+ strip.onscroll=()=>{
+  if(frame)return;
+  repaint();
+  if(drag)return;
   win.clearTimeout(settle);
   settle=win.setTimeout(()=>{
-   if(touching||!root.isConnected||!strip.clientWidth)return;
-   repaint();
-   if(Math.abs(strip.scrollLeft-center(active))>1.5)go(active);
+   if(root.isConnected&&!drag&&Math.abs(strip.scrollLeft-center(active))>1)go(active);
   },135);
- }
- strip.addEventListener('touchstart',()=>{touching=true},{passive:true});
- for(const name of ['touchend','touchcancel'])strip.addEventListener(name,e=>{
-  touching=!!e.touches.length;settleAfterScroll();
- },{passive:true});
- strip.onscroll=()=>{
-  if(!frame)frame=win.requestAnimationFrame(repaint);
-  settleAfterScroll();
  };
+
  strip.onkeydown=e=>{
   if(!['ArrowRight','ArrowLeft'].includes(e.key))return;
   e.preventDefault();go(Math.min(2,Math.max(0,active+(e.key==='ArrowRight'?1:-1))));
@@ -113,8 +168,8 @@ window.AydewGallery=(root,{keys,rows,tiles,slot,focus,pick,open,history,personal
   if(!root.isConnected)return;
   const rect=cards[0].getBoundingClientRect();
   strip.style.setProperty('--sky-y',(win.innerHeight/2-rect.top-rect.height/2).toFixed(1)+'px');
-  go(active,false);
+  drag=null;go(active,false);
  });
  observer.observe(strip);
- return ()=>{observer.disconnect();win.clearTimeout(settle);if(frame)win.cancelAnimationFrame(frame);wrap.onclick=null;more.onclick=null};
+ return ()=>{observer.disconnect();stop();wrap.onclick=null;more.onclick=null};
 };

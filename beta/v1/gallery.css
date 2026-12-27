@@ -27,6 +27,8 @@
   scroll-snap-type:x mandatory;scrollbar-width:none;touch-action:pan-x pan-y pinch-zoom;
   -webkit-overflow-scrolling:touch;
 }
+.profile .triptych.drag-snap {scroll-snap-type:none;touch-action:pan-y pinch-zoom}
+.profile .triptych.drag-snap .atile {touch-action:pan-y pinch-zoom}
 .profile .triptych::-webkit-scrollbar {display:none}
 .profile .triptych::before,.profile .triptych::after {
   content:"";display:block;flex:0 0 max(0px,calc((100% - var(--portrait-w))/2 - clamp(12px,3.7vw,21px)));
