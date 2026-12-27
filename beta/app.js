@@ -125,7 +125,7 @@ function relTime(iso){
 const localTest=relay.endpoint.startsWith('http://127.0.0.1:');
 const privacyText=()=> pilot?
  (localTest?'本机离线接口测试。只使用测试素材，不发送给 OpenAI。':
- '仅限本人已成年正脸照。照片加密中转至 AYDEW 处理端，解密后交给 OpenAI 生成一张理想照并对两张图评分。运营者可接触照片。OpenAI 可能按安全政策保留数据。')+
+ '请只选成年后的本人正脸照。照片经 Supabase 加密中转，AYDEW 在 Mac 上解密后交给 OpenAI 生成一张理想照，并给两张图评分。运营者可接触照片。OpenAI 可能按安全政策保留数据。')+
  '\n\n仅此一次。手机加密暂存原照，中转结果保留 24 小时。请用同一浏览器查看。评分仅供参考。':
  (localTest?
  '照片只在本机浏览器和本地模型之间传递。请保留终端窗口，在同一浏览器查看，关闭服务前保存结果。':
@@ -261,6 +261,8 @@ function render(){
  const p=list[index],area=$('subject'),nav=$('navigator');
  if(pilot){
   for(const key of ['count','left','right','navigator','photoTitle'])$(key).hidden=true;
+  $('options').textContent='•••';
+  $('options').setAttribute('aria-label','照片说明');
  }else text('count','0'+(index+1)+'   /   0'+list.length);
  text('photoTitle',names[index]);
  text('photoHint',tips[index]);
@@ -283,13 +285,19 @@ function render(){
   const missing=photos.findIndex(p=>!p);
   if(missing!==-1){
    const next=p?missing:index;
-   button('action','拍摄'+shots[next],()=>choose(next,true));
-   button('other','从相册选择',()=>{
+   button('action',pilot?'拍照':'拍摄'+shots[next],()=>choose(next,true));
+   button('other',pilot?'相册':'从相册选择',()=>{
     if(busy)return;
     if(index===missing||p)$('shots').click();else choose(index);
    });
   }else{
-   if(replacing){
+   if(pilot){
+    // Explicit consent in the review step. Picking a photo never submits it.
+    text('photoHint',localTest?'仅限测试图 · 模拟评分与生成，不外传。':
+      '仅限本人正脸照。AYDEW 解密后交给 OpenAI 生成理想照并评分。');
+    $('action').setAttribute('aria-describedby','photoHint');
+    button('action','我已成年，同意生成',upload);
+   }else if(replacing){
     button('action','重新上传照片',()=>ask('替换原来的影像？',
      '提交成功后只保留新影像，原影像将删除，旧任务会停止。打卡记录保留，本次占用一个内测名额。\n\n'+
      (localTest?privacyText():'只提交本人的成年照片。照片加密后经 Supabase（'+relay.region+'）中转，运营者可在 Mac 上解密处理，生成造型和六项参考报告。\n\n请用同一入口取回。未完成的任务和生成后的结果各保留 24 小时。本机加密暂存正脸照，删除任务或过期后再次打开时清除。'),
@@ -473,6 +481,7 @@ $('mat').addEventListener('touchend',e=>{
 $('back').onclick=()=>{
  if(busy)return;
  if(!photos.some(Boolean))return publicHome();
+ if(pilot){clear(photos);start();return}
  ask('返回首页？','将清除这次还没有上传的照片。','返回首页',()=>{clear(photos);publicHome()},'继续拍摄');
 };
 
