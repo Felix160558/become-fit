@@ -78,10 +78,11 @@ async function swap(t,change){
 async function confirmReceipt(t){
  if(t.confirmed)return;
  await swap(t,active=>{
+  if(batch)return {...active,confirmed:true};
   const {previous,lastAttempt,...current}=active;
   return {...current,confirmed:true};
  });
- delete t.previous;
+ if(!batch)delete t.previous;
  t.confirmed=true;changed();
 }
 async function restore(t){
@@ -90,6 +91,38 @@ async function restore(t){
  delete t.frontBox;
  changed();
  return t.previous;
+}
+// A batch proof never grants photo consent and cannot change the deadline.
+const accessSlot='batch-entry-v1';
+async function batchAccess(until,pass){
+ if(!batch||!Number.isSafeInteger(until))fail('invalid');
+ if(until<=Date.now()){
+  await store('readwrite',s=>s.delete(accessSlot));return;
+ }
+ const additionalData=enc.encode(id+':'+until);
+ if(pass){
+  const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  const iv=random(12);
+  const box=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData},key,enc.encode(JSON.stringify(pass)));
+  await store('readwrite',s=>s.put({key,iv,box},accessSlot));
+  return;
+ }
+ const row=await store('readonly',s=>s.get(accessSlot));
+ if(!row||row.key?.extractable!==false)return;
+ const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:row.iv,additionalData},row.key,row.box);
+ return JSON.parse(new TextDecoder().decode(raw));
+}
+async function delivered(t){
+ if(!batch||!t.confirmed||!t.batchPending)return;
+ await store('readwrite',s=>{
+  const q=s.get(slot);
+  q.onsuccess=()=>{
+   const row=q.result;
+   if(row?.job!==t.job||!row.confirmed){s.transaction.abort();return}
+   delete row.previous;delete row.batchPending;s.put(row,slot);s.delete(weekSlot);
+  };
+ });
+ delete t.previous;delete t.batchPending;
 }
 async function open(){
  if(!crypto.subtle||!crypto.randomUUID||!window.indexedDB)fail('storage');
@@ -101,6 +134,13 @@ async function open(){
  });
  const t=batch?await weekTicket(false):await ticket();
  if(t&&'frontBox' in t&&!fresh(t))await clearFront(t);
+ if(batch&&t?.previous?.frontBox&&!fresh(t.previous)){
+  await swap(t,a=>{
+   if(a.previous&&!fresh(a.previous))delete a.previous.frontBox;
+   return a;
+  });
+  delete t.previous.frontBox;
+ }
  try{if(t)localStorage.setItem(id,'active');else localStorage.removeItem(id)}catch{}
  return t;
 }
@@ -113,13 +153,13 @@ const weekTicket=(includeWeek=true)=>batch?store('readwrite',s=>{
  week.onsuccess=()=>{
   if(!week.result)return;
   const now=Date.now(),until=week.result.until;
-  if(photo.result||!Number.isSafeInteger(until)||until<=now||until>now+weekLife)s.delete(weekSlot);
+  if((photo.result&&!photo.result.batchPending)||!Number.isSafeInteger(until)||until<=now||until>now+weekLife)s.delete(weekSlot);
   else retained=week.result;
  };
  // Never fall back if another receipt (including a pending one) is active.
  return {get result(){return photo.result??(includeWeek?retained:undefined)}};
 }):ticket();
-async function drop(task,retire=false){
+async function drop(task,retire=false,failed=false,forget=false){
  await store('readwrite',s=>{
   const key=s.get(slot);
   key.onsuccess=()=>{
@@ -132,8 +172,15 @@ async function drop(task,retire=false){
    }
    if(row?.job!==task.job||row.owner!==task.owner)return;
    if(retire&&row.confirmed!==task.confirmed)return;
+   if(batch&&!forget&&task.batchPending&&!row.batchPending)return;
+   if(batch&&!forget&&row.batchPending){
+    if(row.confirmed!==task.confirmed||row.confirmed&&!failed)return;
+    if(!row.previous){s.delete(slot);return}
+    if(row.confirmed||row.lastAttempt===task.lastAttempt)s.put(row.previous,slot);
+    return;
+   }
    // A stale recovery must never discard a retried or confirmed replacement.
-   if(task.previous&&(row.confirmed||row.lastAttempt!==task.lastAttempt))return;
+   if(task.previous&&!batch&&(row.confirmed||row.lastAttempt!==task.lastAttempt))return;
    if(batch&&retire&&row.confirmed===true&&!row.previous){
     const {job,owner,key,confirmed}=row;
     const until=row.began+weekLife,now=Date.now();
@@ -145,6 +192,7 @@ async function drop(task,retire=false){
  });
  delete task.frontBox;
  if(!await ticket())try{localStorage.removeItem(id)}catch{}
+ if(batch)changed();
 }
 const auth=t=>({p_job:t.job,p_owner:t.owner});
 function checkJPEG(raw,limit){
@@ -154,7 +202,7 @@ function checkJPEG(raw,limit){
 async function prepare(photos,invite,previous=null,approval=null){
  if(!Array.isArray(photos)||photos.length!==(pilot?1:3))fail('invalid');
  if(pilot){
-  if(previous||approval?.consent!=='aydew-openai-portrait-1'||
+  if((previous&&(!batch||previous.unseen||!previous.confirmed))||approval?.consent!=='aydew-openai-portrait-1'||
      !/^[a-f0-9]{64}$/.test(approval.ticket)||!/^[a-f0-9]{16}$/.test(pilotId)||
      !/^[a-f0-9]{64}$/.test(invite))fail('invalid');
  }else if(approval!==null)fail('invalid');
@@ -179,18 +227,18 @@ async function prepare(photos,invite,previous=null,approval=null){
  const box=await crypto.subtle.encrypt({name:'AES-GCM',iv:localIV,additionalData:frontAAD(task)},aes,files[0]);
  files.forEach(f=>f.fill(0));
  task.frontBox={iv:localIV,box};
- const entry=previous?{p_previous:previous.job,p_previous_owner:previous.owner}:{p_invite:invite};
+ const entry=previous&&!batch?{p_previous:previous.job,p_previous_owner:previous.owner}:{p_invite:invite};
  const data={...auth(task),...entry,p_box:b64(wrapped),p_data:b64(payload)};
  if(data.p_data.length>4000000)fail('invalid');
+ if(batch)task.batchPending=true;
  if(previous){
   await swap(previous,current=>{
-   if(!current.confirmed||current.previous)return null;
+   if(!current.confirmed||current.previous||(batch&&current.unseen))return null;
    task.previous=current;
    return task;
   });
  }else await store('readwrite',s=>{
-  // Invalidate the prior identity atomically. A failed add rolls both back.
-  if(batch)s.delete(weekSlot);
+  // The prior text handle stays hidden until this job succeeds or rolls back.
   return s.add(task,slot);
  });
  const check=await ticket();
@@ -265,7 +313,7 @@ async function report(task,i=7){
     !validPortraitSide(data,'current')||!validPortraitSide(data,'ideal'))fail('invalid');
  return data;
 }
-window.vault=Object.freeze({pilot,pilotId,batch,open,ticket,weekTicket,prepare,photo,report,front,clearFront,drop,confirmReceipt,
+window.vault=Object.freeze({pilot,pilotId,batch,batchAccess,delivered,open,ticket,weekTicket,prepare,photo,report,front,clearFront,drop,confirmReceipt,
  restore,
  async viewed(t){
   if(!t.unseen)return;
@@ -273,12 +321,12 @@ window.vault=Object.freeze({pilot,pilotId,batch,open,ticket,weekTicket,prepare,p
   t.unseen=false;
  },
  async submit(data,t){
-  if(t?.job!==data.p_job||t.confirmed||t.previous?.job!==data.p_previous)fail('stale');
+  if(t?.job!==data.p_job||t.confirmed||(!batch&&t.previous?.job!==data.p_previous))fail('stale');
   if(t.previous){
    // began binds the encrypted front photo. A retry renews only the upload window.
    const lastAttempt=Date.now();
    try{
-    await swap(t,active=>!active.confirmed&&active.previous?.job===data.p_previous&&
+    await swap(t,active=>!active.confirmed&&active.previous?.job===(batch?t.previous.job:data.p_previous)&&
       active.lastAttempt===t.lastAttempt&&{...active,lastAttempt});
    }catch{fail('stale')}
    t.lastAttempt=lastAttempt;
@@ -286,12 +334,13 @@ window.vault=Object.freeze({pilot,pilotId,batch,open,ticket,weekTicket,prepare,p
    const row=await ticket();
    if(row?.job!==t.job||row.confirmed||row.previous)fail('stale');
   }
-  return rpc(t.previous?'replace':batch?'pilot_submit':'submit',data);
+  return rpc(t.previous&&!batch?'replace':batch?'pilot_submit':'submit',data);
  },
  status:t=>rpc('status',auth(t)),
  async forget(t){
   try{await rpc('forget',auth(t))}catch(e){if(!['missing','expired'].includes(e.message))throw e}
-  await drop(t);
+  if(batch)await store('readwrite',s=>{s.delete(accessSlot);if(!t.until)s.delete(weekSlot)});
+  await drop(t,false,false,true);
  }
 });
 })();

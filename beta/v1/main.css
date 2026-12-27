@@ -335,3 +335,19 @@ button:has(> .ay-caustic):active:enabled{transform:none}
     background:#fff;box-shadow:inset 0 0 0 1px currentColor;-webkit-backdrop-filter:none;backdrop-filter:none
   }
 }
+
+/* The mountain stays in place as the first four cards arrive. */
+#shell.unlocking #planner,#shell.unlocking #header{visibility:hidden!important}
+#shell.unlocking{background:#fbfaf7}
+#shell.unlocking:after{content:"";position:absolute;inset:0 0 auto;height:33%;background:linear-gradient(#dfeefacc,transparent 61%,#fbfaf7),url(../../assets/alpine.webp) center 33%/cover;pointer-events:none;z-index:1}
+#summit{position:fixed;inset:0;margin:auto;width:min(100vw,500px);height:100%;max-width:100vw;max-height:100%;color:#fff3d3;overflow:hidden;padding:0;border:0;border-radius:0;background:#0b1e32;animation:dayrise 3.05s both}
+#summit::backdrop{background:none}
+#summit #summit-close{display:block;position:absolute;inset:0;width:100%;height:100%;padding:0;margin:0;border:none;background:linear-gradient(180deg,#0e263b5c,#11213333 23%,#11213670 43%,#081827e6 75%,#061525),url(../../assets/alpine.webp) 52% 41%/cover no-repeat;color:inherit;outline:none;transform:none}
+#summit-close canvas{position:absolute;inset:0;width:100%;height:100%}
+.summit-copy{position:absolute;top:57%;left:0;width:100%;display:grid;gap:12px;place-items:center;line-height:1.55;text-align:center;animation:goldrise 1.04s .35s both;text-shadow:0 2px 14px #00172c}
+.summit-copy strong{color:#ffecb9;font-size:clamp(27px,8.4vw,37px);letter-spacing:.22em;text-indent:.22em;font-weight:520}
+.summit-copy span{font-size:16px;letter-spacing:.07em;color:#fff9e6;font-variant-numeric:tabular-nums}
+@keyframes dayrise{0%,100%{opacity:0}14%,82%{opacity:1}}
+@keyframes goldrise{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+
+body:has(#summit[open]) #header{visibility:hidden;pointer-events:none}

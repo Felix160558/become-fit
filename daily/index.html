@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'self' 'sha256-lHcfZw/PabEAXyb1+8GLdEqEXtO+R/kRJR83wbbxOvI=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-ejBBz0w2uK3BDq3SKbHOO/KpxWXcWhaYNBi6vx+cK8Q='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'self' 'sha256-lHcfZw/PabEAXyb1+8GLdEqEXtO+R/kRJR83wbbxOvI=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-6VFp97q0EXw2kXjSpTeMxzx0vx0TlDl+W0vyzXJt/FM='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
 <meta name="theme-color" content="#e0ebf6">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
@@ -29,7 +29,7 @@ input::-webkit-datetime-edit{font-family:var(--song);padding:0}input::-webkit-da
 a{text-decoration:none;color:inherit}
 button,summary{cursor:pointer;touch-action:manipulation;transition:transform .18s var(--ease),color .2s,background .35s;user-select:none;-webkit-user-select:none}
 button{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:7px;letter-spacing:.045em}
-button:active:enabled{transform:scale(.967)}button:disabled{opacity:.6}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #b57931}
+button:active:enabled:not(:where(#finale)){transform:scale(.967)}button:disabled{opacity:.6}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #b57931}
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;flex:none}
 [hidden],.sprites{display:none!important}.sr{position:absolute;overflow:hidden;white-space:nowrap;clip-path:inset(50%);width:1px;height:1px}
 b,strong,h1,h2,h3{font-weight:590;color:var(--ink)}em,i{font-style:normal}
@@ -162,7 +162,7 @@ input::-webkit-date-and-time-value{text-align:left}input::-webkit-datetime-edit{
 .dust{position:fixed;z-index:99;pointer-events:none;border-radius:50%;width:4px;height:4px;background:#ffcc64;box-shadow:0 0 5px #ffd686}
 #finale{position:fixed;z-index:101;inset:0;width:min(100%,500px);height:100%;margin:auto;background:linear-gradient(#10203738,#091c3166 45%,#061727b8 65%,#091926f0),var(--ridge) center/cover;color:#ffedca;animation:fade 2.9s var(--ease) both}
 #finale canvas{position:absolute;inset:0;width:100%;height:100%}
-#award{position:absolute;top:60%;display:block;animation:rise .8s .4s both}
+#award{position:absolute;left:0;width:100%;text-align:center;top:60%;display:block;animation:rise .8s .4s both}
 #award b{display:block;font:530 32px var(--song);letter-spacing:.2em;text-indent:.2em;color:#ffe4a9}
 #award small{display:block;margin-top:13px;font-size:14px;letter-spacing:.1em}
 @keyframes fade{0%,100%{opacity:0}18%,82%{opacity:1}}
@@ -1444,14 +1444,14 @@ const glyph=(a,id,name,cl='')=>button(a,svg(id)+'<span class="sr">'+name+'</span
 const tabs={food:'饮食',skin:'护肤',hair:'发型',move:'运动'};
 // Only the embedded beta uses a no-question starter. The standalone diary
 // and previously configured profiles keep their existing plans and safeguards.
-const beta=window.frameElement?.id==='planner'&&['?v=34&view=beta','?v=38&view=beta','?v=41&view=beta'].includes(location.search)&&
+const beta=window.frameElement?.id==='planner'&&['?v=34&view=beta','?v=38&view=beta','?v=41&view=beta','?v=42&view=beta'].includes(location.search)&&
  typeof parent.AydewWeek==='function'?parent.AydewWeek({A,svg,img,esc,button,tabs}):null;
 const basic=()=>!!beta&&!broken&&s.empty===true;
 // Only the current host can supply the checked, day-specific rows.
 const deck=beta&&parent.AydewRoutine?.week?.rows?parent.AydewRoutine.week:null;
 const selectedDay=()=>deck&&!broken?deck.rows(stamp,offset):null;
 let lastView='';
-const signature=()=>JSON.stringify([stamp,offset,selectedDay()]);
+const signature=()=>JSON.stringify([stamp,offset,selectedDay(),deck?.growth?.()]);
 const localPhotos=()=>s.p.adult==='yes'||basic();
 if(beta)window.aydewDiary=Object.freeze({
  entries:pairEntries,
@@ -1753,12 +1753,14 @@ function future(){
  }).join('')+button('week','七日回顾','ghost');
 }
 function dailyRibbon(){
- const g=window.AydewGoal?.read(s);
- return g?button('week','七日计划　'+Math.round(g.progress*100)+'%'+svg('next'),'ribbon'):'';
+ const g=deck?.growth?.()||window.AydewGoal?.read(s);
+ return g?button('week','七日计划'+svg('next'),'ribbon'):'';
 }
 function progressLine(){
+ const path=deck?.growth?.();
+ if(path)return section("七日计划",leaf("成长进度",path.value+"　→　"+path.target));
  const g=window.AydewGoal?.read(s);
- return g?section('七日计划',leaf('已完成',Math.round(g.progress*100)+'%')+leaf(g.rubric==='portrait36'?'起点与理想':'起点与理想',g.start.toFixed(1)+' → '+g.target.toFixed(1))+quiet('饮食、运动、护肤和发型各占四分之一。打卡只改变进度，照片评分单独保留。')):'';
+ return g?section('七日计划',leaf('起点与理想',g.start.toFixed(1)+' → '+g.target.toFixed(1))):'';
 }
 function week(){
  const days=A.history(s,stamp).reverse(),n=days.filter(d=>A.doneCount(s,d.date)>0).length;
@@ -2583,18 +2585,20 @@ addEventListener('pageshow',e=>{if(e.persisted&&dialog.open&&(!act.startsWith('p
 let endTimer=0,finishFrame=0,fountain=null;
 const motion=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
 function end(){
+ if(!$('finale').hidden)$('app').removeAttribute('inert');
  clearTimeout(endTimer);cancelAnimationFrame(finishFrame);fountain?.destroy();fountain=null;$('finale').hidden=true;
 }
 function celebrate(custom=false){
- if(!motion()){msg('今天的计划已完成');return}
+ if(!motion())return;
  end();const guard=stamp;
  endTimer=setTimeout(()=>{
   const tasks=selectedDay();
   const count=custom?tasks?.length:basic()?3:list().length;
   if(guard!==today()||offset||dialog.open||!count)return;
   if(custom?!tasks.every(x=>x.done):tasks||(basic()?beta.mask(s,stamp)!==7:count!==A.doneCount(s,view())))return;
-  $('award').innerHTML='<b>日日生花</b><small>今天的 '+count+' 件事，都做到了。</small>';
-  $('finale').hidden=false;
+  $('award').innerHTML='<b>日日生花</b><small>今日已完成</small>';
+  $('app').setAttribute('inert','');
+  $('finale').hidden=false;$('finale').focus({preventScroll:true});
   const t0=performance.now();try{fountain=window.SummitLight($('blossom'),47,true)}catch{}
   function frame(t){const dt=(t-t0)/2900;if(dt>=1)return end();fountain?.draw(Math.max(0,dt));finishFrame=requestAnimationFrame(frame)}
   finishFrame=requestAnimationFrame(frame);
@@ -2637,12 +2641,11 @@ document.addEventListener('click',async event=>{
   const date=stamp;
   const ok=await deck.toggle(v,date);
   if(!ok||offset||stamp!==date||today()!==date||dialog.open)return paint();
-  const tasks=selectedDay();
   paint();
   const row=$('home').querySelector('[data-module="'+v+'"]');
   if(row?.classList.contains('done')){
    row.classList.add('fresh');sparkle(row.querySelector('.seal'));
-   if(tasks?.length&&tasks.every(x=>x.done))celebrate(true);
+   // The shared journal emits one finale after the durable write.
   }
   return;
  }

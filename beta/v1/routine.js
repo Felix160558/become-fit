@@ -109,7 +109,7 @@ window.AydewRoutine=(()=>{
   }
   if(active()&&frame?.contentDocument){
    const back=returnTo?.isConnected?returnTo:frame.contentDocument.querySelector('[data-week-open]');
-   back?.focus({preventScroll:true});
+   if(matchMedia('(pointer:fine)').matches)back?.focus({preventScroll:true});
    updateHome();
   }
   returnTo=null;
@@ -144,7 +144,7 @@ window.AydewRoutine=(()=>{
    addEventListener('online',failed,{once:true});
    w.onload=()=>done(true);
    w.onerror=failed;
-   w.src='../daily/choose/index.html?v=week41';
+   w.src='../daily/choose/index.html?v=week42';
    byId('shell').append(w);
   });
   pendingWeek=pending;
@@ -195,7 +195,7 @@ window.AydewRoutine=(()=>{
  }
 
  function clearWeek(){
-  closeWeek(true);
+  latest=null;closeWeek(true);
   if(!bookLoading)bookLoading=new Promise((resolve,reject)=>{
    const s=document.createElement('script');
    s.onload=resolve;s.onerror=reject;s.src='../daily/choose/book.js';
@@ -216,7 +216,86 @@ window.AydewRoutine=(()=>{
   if(r.empty===true&&r.rev&&!r.basics&&!Object.keys(r.d||{}).length)return clearWeek();
   weekView()?.sync();
  });
- const week=Object.freeze({context:weekContext,leave:()=>closeWeek(),chapter:()=>fromChapter,
+ // Sole completion cue for selected plans. The journal sends this only
+ // after its write succeeds. A background tab never presents a second one.
+ let bloomTimer=0,cue=null;
+ const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function cancelBloom(){
+  clearTimeout(bloomTimer);
+  cue?.();cue=null;
+ }
+ function earned(date,m,first,path){
+  const opened=weekly&&!weekly.hidden;
+  cancelBloom();
+  const eligible=()=>active()&&!document.hidden&&date===day()&&
+   !!(weekly&&!weekly.hidden)===opened&&
+   (opened?weekly.contentDocument?.querySelector('#app')?.dataset.page==='home':
+    !!frame?.contentDocument?.querySelector('#home [data-action="offset:0"][aria-pressed="true"]'))&&
+   !frame?.contentDocument?.querySelector('dialog[open]')&&!document.querySelector('dialog[open]');
+  if(!eligible())return;
+  if(!still()){
+   const doc=(opened?weekly:frame).contentDocument;
+   const value=doc?.querySelector(opened?'.ascent b':'.target-line b');
+   value?.animate?.([{transform:'translateY(5px)',opacity:.35},{transform:'translateY(-1px)',color:'#aa601f',offset:.68},{transform:'none'}],{duration:520,easing:'ease-out'});
+  }
+  if(!first)return;
+  if(still())return;
+  bloomTimer=setTimeout(()=>{
+   const tasks=weekView()?.homeRows(date,0);
+   if(!eligible()||!tasks?.length||!tasks.every(t=>t.done)||still())return;
+   const finish=document.createElement('dialog');
+   finish.id='summit';
+   finish.setAttribute('aria-label','今日已完成');
+   finish.innerHTML='<button id="summit-close" type="button" aria-label="收起完成动画"><canvas aria-hidden="true"></canvas>'+
+    '<span class="summit-copy"><strong>日日生花</strong><span></span></span></button>';
+   const subtitle=finish.querySelector('.summit-copy span');
+   subtitle.textContent=path&&Number(path.today)>0?'今天 +'+path.today+'　·　累计 '+path.value:'今日已完成';
+   document.body.appendChild(finish);
+   let light,raf=0;
+   const dispose=()=>{
+    cancelAnimationFrame(raf);
+    light?.destroy();light=null;
+    if(finish.open)finish.close();
+    finish.remove();
+    if(cue===dispose)cue=null;
+   };
+   cue=dispose;
+   finish.onclick=dispose;finish.oncancel=dispose;
+   try{
+    finish.showModal();
+    light=frame.contentDocument.defaultView.SummitLight(finish.querySelector('canvas'),47,true);
+   }catch{return dispose()}
+   const start=performance.now();
+   let last=-1;
+   const animate=now=>{
+    const u=(now-start)/3050;
+    if(u>=1||!finish.open||document.hidden||!active()||still())return dispose();
+    if(u-last>1/190){light.draw(Math.max(0,u));last=u}
+    raf=requestAnimationFrame(animate);
+   };
+   raf=requestAnimationFrame(animate);
+  },330);
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelBloom()});
+ addEventListener('pagehide',cancelBloom);
+
+ // Never send photographs from this bridge. Only compact, bounded styling
+ // observations enter the encrypted weekly journal after a valid delivery.
+ let latest=null;
+ function observe(report,at){
+  if(!report?.grooming||!Number.isSafeInteger(at))return;
+  const {current:live,ideal:aim}=report.grooming;
+  if(![live,aim].every(n=>Number.isInteger(n)&&n>=0&&n<=100))return;
+  if(latest&&latest.at>at)return;
+  latest={live,aim,at};
+  weekView()?.measure?.();
+ }
+ const week=Object.freeze({
+  earned,
+  measure:prev=>window.AydewAscent?.advance(prev,latest),
+  project:(counts,done,s)=>window.AydewAscent?.map(window.AydewAscent.read(),counts,done,s),
+  growth:()=>weekView()?.growth?.()||null,
+  context:weekContext,leave:()=>closeWeek(),chapter:()=>fromChapter,
   changed:updateHome,failed:()=>actions.weekSaveError(),
   rows:(date,offset)=>weekView()?.homeRows?.(date,offset)??null,
   toggle:(m,date)=>weekView()?.tick?.(m,date)??false,
@@ -227,7 +306,7 @@ window.AydewRoutine=(()=>{
   if(!active()||!doc)return;
   attachWeek(doc);
   const profileButton=doc.querySelector('.nav [data-action=profile]');
-  const shown=!!doc.querySelector('dialog[open]');
+  const shown=!!doc.querySelector('dialog[open],#finale:not([hidden])');
   header.hidden=shown;
   if(shown&&doc.querySelector('dialog[open] #pane.profile'))actions.profileOpened?.();
   byId('profileQuick').hidden=!profileButton||profileButton.hidden;
@@ -246,6 +325,16 @@ window.AydewRoutine=(()=>{
   html,body,body *,body *::before,body *::after,input::placeholder,textarea::placeholder{font-family:var(--text-song)!important}
   #app .nav,.links{display:none!important}
   #app{max-width:none;width:100%}
+  .target-line{display:flex;align-items:baseline;justify-content:center;gap:9px;font-size:13px;letter-spacing:.06em;color:#486375;line-height:1.35;margin:8px auto}
+  .target-line b{font-size:22px;letter-spacing:.01em;font-weight:500;color:#9b561b;font-variant-numeric:tabular-nums}
+  .target-line i{align-self:center;margin-top:4px;width:21%;height:1px;background:#b0bfc6}
+  .target-line u{display:block;position:relative;height:100%;background:#bd7f34}
+  .target-line u:after{content:'';position:absolute;right:-3px;top:-2.5px;width:6px;height:6px;border-radius:50%;background:#bf8038;box-shadow:0 0 6px #d1a258}
+  .target-line{flex-wrap:wrap;row-gap:2px}.target-line small{flex:0 0 100%;text-align:center;font-size:12px;color:#506774}
+  .target-line span{font-size:17px;letter-spacing:.02em}
+  .week-task em{font-style:normal;color:#955217;padding-left:6px;font-size:13px;white-space:nowrap}
+  #home .overview:has(.target-line){height:auto;flex-wrap:wrap;flex-direction:column}
+  #home .overview .target-line{width:100%}
   #home .week-launch{
    display:flex;justify-content:center;align-items:center;gap:10px;min-height:45px;
    margin:6px auto 14px;padding:0 27px;border:0;border-radius:28px;letter-spacing:.09em;
@@ -297,7 +386,7 @@ window.AydewRoutine=(()=>{
    if(source.sheet)adopt();else source.addEventListener('load',adopt,{once:true});
   }
   if(hasDew||!doc.querySelector('meta[name="aydew-daily-release"]'))return;
-  const script=doc.createElement('script');script.src=new URL('v1/glass.js?v=41',location.href);
+  const script=doc.createElement('script');script.src=new URL('v1/glass.js?v=42',location.href);
   doc.head.appendChild(script);
  }
  function safeInsets(){
@@ -325,25 +414,45 @@ window.AydewRoutine=(()=>{
     syncHeader();frame.style.visibility='visible';resolve(win);
    };
   });
-  frame.src='../daily/?v=41&view=beta';
+  frame.src='../daily/?v=42&view=beta';
   byId('shell').append(frame);
   return ready;
  }
- function show(){
+ // Only the deliberate action on a portrait opens the four chapters.
+ // The hidden diary stays mounted for the album and the user's day.
+ let revealing=false;
+ function show(unlock=false){
+  if(revealing&&!unlock)return;
   const pending=mount();
+  if(unlock){
+   revealing=true;
+   byId('shell').classList.add('unlocking');
+   ensureWeek();
+  }
   frame.hidden=false;syncHeader();
-  pending.then(win=>{
+  pending.then(async win=>{
    if(pending!==ready||!active())return;
-   if(!win)return actions.offline();
-   primeWeek();
+   try{
+    if(!win)return actions.offline();
+    if(!unlock)return primeWeek();
+    const start=win.document.querySelector('[data-week-open]')||win.document.getElementById('home');
+    if(start)await openWeek(start);
+   }finally{
+    if(unlock&&pending===ready){
+     revealing=false;
+     byId('shell').classList.remove('unlocking');
+    }
+   }
   });
  }
  function hide(){
+  revealing=false;cancelBloom();byId('shell').classList.remove('unlocking');
   closeWeek();
   if(frame)frame.hidden=true;
   byId('profileQuick').hidden=true;
  }
  function retry(){
+  revealing=false;byId('shell').classList.remove('unlocking');
   closeWeek(true);
   observer?.disconnect();album?.close();album=null;frame?.remove();frame=null;ready=null;
   show();
@@ -390,5 +499,5 @@ window.AydewRoutine=(()=>{
   byId('profileQuick').onclick=()=>frame?.contentDocument?.querySelector('.nav [data-action=profile]')?.click();
   addEventListener('resize',safeInsets);
  }
- return Object.freeze({week,installed,day,mark,handled,wasPhoto,seen,remember,connect,show,hide,retry,put,saved,eligible,dayKey,diaryKey,book});
+ return Object.freeze({week,observe,installed,day,mark,handled,wasPhoto,seen,seenHere:()=>read(seenKey)==='1',remember,connect,show,hide,retry,put,saved,eligible,dayKey,diaryKey,book});
 })();

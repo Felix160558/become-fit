@@ -22,7 +22,7 @@
     if(e.type==='pointerdown' && (e.button!==0 || !e.isPrimary))return;
     const button=e.target.closest?.('button,a[href],summary,[role=button]');
     // The entrance and photo actions have their own image-refraction layers.
-    if(!button || button.matches('.ay-enter,.photo-actions button,:disabled,[aria-disabled=true],#film') ||
+    if(!button || button.matches('.ay-enter,.photo-actions button,:disabled,[aria-disabled=true],#film,#finale,#summit-close') ||
        button.closest('[inert],[hidden]') || (key && e.key===' ' && button.matches('a')))return;
     if(e.type==='click' && running.has(button))return;
     clear(button);

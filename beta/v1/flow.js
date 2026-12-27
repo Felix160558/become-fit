@@ -298,13 +298,23 @@ const param=new URLSearchParams(location.search),hash=new URLSearchParams(locati
 const id=param.get('pilot'),until=Number(param.get('until'))*1000;
 const validLink=vault?.batch&&/^[a-f0-9]{16}$/.test(id)&&Number.isSafeInteger(until)&&until>0;
 const entry='aydew-pilot-entry-'+id;
-const clean=location.pathname+'?v=32&pilot='+id+'&batch=1&until='+until/1000;
+const clean=location.pathname+'?v=42&pilot='+id+'&batch=1&until='+until/1000;
 const proof=o=>/^[a-f0-9]{64}$/.test(o?.invite)&&/^[a-f0-9]{64}$/.test(o?.permit);
 let pass={invite:hash.get('join'),permit:hash.get('ticket')};
-if(location.hash)history.replaceState(null,'',validLink?clean:location.pathname);
+// For the installation QR only, keep its fragment through Add to Home
+// Screen. A fragment is never sent to Pages. Clear on first entry or as
+// soon as the standalone window boots, before accepting any photograph.
+const strip=()=>{if(location.hash)history.replaceState(null,'',validLink?clean:location.pathname)};
+if(validLink && param.get('home')==='1'&&!window.AydewRoutine.installed&&proof(pass)&&until>Date.now()){
+ document.addEventListener('pointerdown',strip,{capture:true,once:true});
+ document.addEventListener('keydown',strip,{capture:true,once:true});
+}else strip();
 if(validLink)try{
- if(proof(pass))sessionStorage.setItem(entry,JSON.stringify(pass));
- else if(!hash.toString())pass=JSON.parse(sessionStorage.getItem(entry)||'{}');
+ if(proof(pass))sessionStorage.setItem(entry,JSON.stringify({...pass,until}));
+ else if(!hash.toString()){
+  const saved=JSON.parse(sessionStorage.getItem(entry)||'{}');
+  if(saved.until===until||(!('until' in saved)&&proof(saved)))pass=saved;
+ }
 }catch{}
 const routine=window.AydewRoutine;
 const library=window.AydewLibrary;
@@ -322,6 +332,16 @@ const isActivity=()=>stage==='today'||stage==='plan';
 const enabled=()=>validLink&&proof(pass)&&Date.now()<until;
 const signedTask=()=>ticket&&!ticket.unseen&&ticket.confirmed;
 
+// Retaking is a capture visit, not a deletion. Keep the receipt until admission.
+let retake=null;
+function clearAccess(){
+ pass=null;try{sessionStorage.removeItem(entry)}catch{}
+}
+function startOver(){
+ if(busy||ticket&&!signedTask())return;
+ if(!enabled())return dialog('请打开原内测链接','请用完整链接进入，再从「更多」选择生成理想照。');
+ clearTimeout(alarm);++serial;retake=ticket;mode='face';openCapture();
+}
 function showDay(){
  clearTimeout(alarm);++serial;
  revisit=false;releaseBody();mode='face';launchDay=routine.day();
@@ -436,7 +456,7 @@ async function deleteWeek(){
  try{
   const current=await vault.weekTicket();
   if(!current?.until||current.job!==target)return notice('本机记录已更新');
-  await vault.forget(current);
+  await vault.forget(current);clearAccess();
   notice('已删除文字计划资格');
  }catch{notice('未确认删除，请联网重试。')}
  finally{busy=false}
@@ -444,7 +464,7 @@ async function deleteWeek(){
 function privacy(){
  weekToDelete=null;
  dialog('隐私与数据',local?'仅使用测试素材，不发送给 OpenAI。':
- '「今日拍照」只在本机留影并检查光线和取景。身材照只在当前页预览。\n\n「生成理想照」仅限成年本人。确认授权并选定照片后，正脸照经 Supabase 加密中转，由 AYDEW 在 Mac 解密后发给 OpenAI 生成一张理想照，并对两张照片评分。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n处理完成后清除中转输入，结果在中转保留 24 小时。起点、理想照和评分会加密保存在当前浏览器的「我的资料」里，可分别删除。清除网站数据或设备回收存储会丢失本机记录。');
+ '「今日拍照」默认只在本机留影并检查光线和取景。另选「用今日照生成」并同意后才发送照片。身材照只在当前页预览。\n\n「生成理想照」仅限成年本人。确认授权并选定照片后，正脸照经 Supabase 加密中转，由 AYDEW 在 Mac 解密后发给 OpenAI 生成一张理想照，并对两张照片评分。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n处理完成后清除中转输入，结果在中转保留 24 小时。起点、理想照和评分会加密保存在当前浏览器的「我的资料」里，可分别删除。清除网站数据或设备回收存储会丢失本机记录。');
  if(!validLink||!vault.weekTicket)return;
  const at=revision;
  vault.weekTicket().then(t=>{
@@ -461,13 +481,14 @@ function menu(){
  const choices=[
   stage==='today'&&b('useFile','从相册选择'),
   isActivity()&&ticket&&b('portraitHome',ticket.unseen?'查看生成进度':'查看我的影像'),
-  isActivity()&&!ticket&&enabled()&&b('initial','生成理想照'),
+  (isActivity()||stage==='pair'||stage==='issue')&&(!ticket||signedTask())&&b('initial',ticket?'重新拍摄理想照':'生成理想照'),
+  stage==='plan'&&enabled()&&routine.eligible()&&routine.wasPhoto()&&(!ticket||signedTask())&&b('useToday','用今日照生成'),
   stage==='pair'&&albumCopy?.pair&&b('archive','存入我的资料'),
   pair&&stage==='pair'&&b('save','保存理想照'),
   stage!=='plan'&&b('plan','七日计划'),
   stage==='plan'&&routine.eligible()&&b('visitToday',routine.wasPhoto()?'今日照片':'今日拍照'),
   b('info','隐私与数据'),
-  ticket&&!isActivity()&&b('delete','删除本次任务')
+  ticket&&!retake&&!isActivity()&&b('delete','删除本次任务')
  ];
  const expiry=pair&&expires!==Infinity?'尚未存入本机，可取回至 '+new Date(expires).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+'。':'';
  dialog('AYDEW',expiry,choices.filter(Boolean).join(''));
@@ -511,20 +532,21 @@ function render(){
 }
 function to(next){
  if(next!=='capture')portraitAgreed=false;
+ if(next!=='capture'&&next!=='body')retake=null;
  resetOverlay();stage=next;render();
 }
 function issue(title,copy,btn,action){
  clearTimeout(alarm);problem={title,copy,btn,action};to('issue');
 }
 function openCapture(){
- if(ticket)return resume();
+ if(ticket&&ticket!==retake)return resume();
  if(!validLink||Date.now()>=until)return issue('暂时无法生成','已生成的影像可在原浏览器中查看。','七日计划',openPlan);
  if(!proof(pass))return issue('请打开原链接','完整链接或原二维码都可以。','七日计划',openPlan);
  try{sessionStorage.setItem(entry+'-seen','1')}catch{}
  to('capture');
 }
 function change(k){
- if(busy||ticket)return;
+ if(busy||ticket&&ticket!==retake)return;
  releaseBody();mode=k;openCapture();
  ui.querySelector('.capture')?.classList.add('ay-shift');
 }
@@ -549,6 +571,7 @@ function back(){
  if(stage==='today')return skipDay();
  if(busy||stage==='waiting')return menu();
  if(stage==='body'){releaseBody();return openCapture()}
+ if(stage==='capture'&&retake)return directPlan();
  if(stage==='pair'){
   if(view==='current'){view='ideal';return drawPair()}
   return menu();
@@ -578,12 +601,12 @@ function meter(n,title){
  try{sculpture?.update(n)}catch{sculpture?.stop();sculpture=null;ui.querySelector('.waiting').classList.add('no-gl')}
 }
 function choose(which,agreed=false){
- if(busy||ticket||stage!=='capture'||!validLink)return;
+ if(busy||ticket&&ticket!==retake||stage!=='capture'||!validLink)return;
  if(Date.now()>=until)return openCapture();
  if(mode==='face'&&!local&&!portraitAgreed){
   if(!agreed){
    const camera=which==='camera';
-   dialog('生成理想照','仅限成年本人。照片会发给 OpenAI 评分和出图。',
+   dialog('生成理想照','仅限成年本人。选好照片即发给 OpenAI 评分和出图。'+(retake?'收到新照后，可再确认是否替换资料里的照片。':''),
     b(camera?'allowCamera':'allowLibrary',camera?'同意并拍照':'同意并选图','face-permit'));
    sheet.querySelector('.dim').textContent='取消';
    return;
@@ -595,11 +618,50 @@ function choose(which,agreed=false){
  const input=$(which);
  pick={input,mode,revision,approved:local||portraitAgreed};input.value='';input.click();
 }
+async function enqueuePortrait(blob,prior){
+ retake=null;discard();
+ meter(2,'正在加密照片');
+ const job=await vault.prepare([blob],pass.invite,prior,{ticket:pass.permit,consent:'aydew-openai-portrait-1'});
+ ticket=job.task;pending=job.data;
+}
+// Saving a diary photo cannot call this path. The consent is bound to the
+// exact album revision, day, receipt and visible sheet the person opened.
+async function useToday(){
+ const t=ticket,day=routine.day(),stamp=revision;
+ const allowed=()=>stage==='plan'&&routine.eligible()&&routine.wasPhoto()&&enabled()&&
+   day===routine.day()&&t===ticket&&(!ticket||signedTask())&&!document.hidden;
+ if(busy||!allowed())return;
+ let db,rev;
+ try{
+  db=await routine.book();const snap=await db.list();
+  if(stamp!==revision||!allowed())return;
+  if(!snap.ids.includes(day))return notice('今天还没有照片');
+  rev=snap.rev;
+ }catch{return notice('暂时无法读取本机相册')}
+ dialog('用今日照生成？','仅限成年本人。将今日照片发给 OpenAI 评分和生成理想照。',b('allowToday','同意并生成','face-permit')+b('dismiss','取消'));
+ const at=revision,btn=sheet.querySelector('[data-do="allowToday"]');
+ btn.addEventListener('click',async e=>{
+  e.stopPropagation();
+  if(busy||!sheet.open||at!==revision||!allowed()){sheet.close();return}
+  sheet.close();busy=true;let image,queued=false;
+  try{
+   const row=await db.read(day);
+   image=await prepare(row.blob);
+   if((await db.list()).rev!==rev||at!==revision||!allowed())return notice('照片已更新，请重新确认。');
+   clearTimeout(alarm);++serial;mode='face';
+   await enqueuePortrait(image.blob,t);queued=true;
+  }catch{
+   if(stage==='waiting'){ticket=await vault.ticket().catch(()=>t);showDay()}
+   notice('未能提交，请重试。');
+  }finally{free(image?.url);busy=false}
+  if(queued)await send();
+ },{once:true});
+}
 for(const input of [$('camera'),$('library')]){
  input.oncancel=()=>{if(pick?.input===input)pick=null};
  input.onchange=async()=>{
   const stamp=pick,file=input.files?.[0];input.value='';pick=null;
-  const current=()=>stamp?.input===input&&stamp.mode===mode&&stamp.revision===revision&&stage==='capture'&&!ticket;
+  const current=()=>stamp?.input===input&&stamp.mode===mode&&stamp.revision===revision&&stage==='capture'&&(!ticket||ticket===retake);
   if(!file||busy||!current())return;
   busy=true;
   let image;
@@ -611,9 +673,7 @@ for(const input of [$('camera'),$('library')]){
    }
    free(image.url);
    if(!stamp.approved||!proof(pass)||Date.now()>=until)return openCapture();
-   meter(2,'正在加密照片');
-   const job=await vault.prepare([image.blob],pass.invite,null,{ticket:pass.permit,consent:'aydew-openai-portrait-1'});
-   ticket=job.task;pending=job.data;
+   await enqueuePortrait(image.blob,retake);
   }catch(e){
    if(!image){notice(e.message||'这张照片暂时无法打开，请重新选择。');return}
    const existing=await vault.ticket().catch(()=>null);
@@ -640,7 +700,8 @@ async function send(){
  try{
   if(t!==ticket)return;
   if(['denied','invalid','quota','busy'].includes(error)){
-   await vault.drop(t);ticket=pending=null;
+   await vault.drop(t);ticket=await vault.ticket();pending=null;
+   if(ticket)return issue('未能提交照片','原有影像已保留。','七日计划',directPlan);
    if(error==='busy')issue('暂时无法生成','照片未提交，请稍后重试。','返回拍照',openCapture);
    else issue(error==='quota'?'暂时无法生成':'未能提交照片','照片未提交，请打开最新链接。','七日计划',openPlan);
    return;
@@ -672,12 +733,14 @@ async function receive(t,state,s){
   a=await loadPhoto(raw);z=await loadPhoto(photo);
   const owns=async()=>valid()&&(await vault.ticket())?.job===t.job&&valid();
   if(!await owns())return;
+  if(t.batchPending){await vault.delivered(t);if(!await owns())return}
   const pair={raw,photo,score};
   const saved=await library.save(t,pair,valid).catch(()=>({state:'error'}));
   if(!await owns())return;
   meter(100,'理想照已送达');await delay(reduced.matches?50:655);
   if(!await owns())return;
   expires=Date.parse(state.expires);front=a;ideal=z;report=score;a=z=null;view='ideal';
+  routine.observe(score,t.began);
   if(saved.state==='saved')expires=Infinity;
   else if(raw)albumCopy={pair};
   if(routine.day(new Date(t.began))===routine.day())routine.mark();
@@ -740,7 +803,7 @@ async function resume(){
    discard();releaseBody();pending=null;ticket=t;
    if(!t){mode='face';return openCapture()}
   }
-  if(!t)return;
+  if(!t||retake===ticket&&ticket?.job===t.job)return;
   mode='face';
   if(isActivity()){ui.hidden=false;return}
   if(report&&expires===Infinity){ui.hidden=false;return}
@@ -754,6 +817,12 @@ async function resume(){
   if(s!==serial)return;
   if(result.status==='done'){await receive(t,result,s);return}
   if(result.status==='failed'){
+   if(t.batchPending){
+    await vault.drop(t,false,true);
+    if(s!==serial)return;
+    ticket=await vault.ticket();pending=null;discard();
+    issue('本次未完成','没有收到完整的理想照和评分。不会自动重试。','七日计划',directPlan);return;
+   }
    await vault.clearFront(t).catch(()=>{});
    if(s===serial)issue('本次未完成','没有收到完整的理想照和评分。不会自动重试。','重新拍照',
     ()=>dialog('重新拍照？','移除这次未完成的任务，回到拍摄页。',b('erase','返回拍摄页')));
@@ -777,9 +846,10 @@ async function resume(){
    if(s!==serial)return;
    if(actual===undefined)return schedule(4000);
    if(actual?.job!==t.job||actual.confirmed!==t.confirmed)return schedule(100);
-   await vault.drop(t,t.confirmed===true);
+   await vault.drop(t,t.confirmed===true,!!t.batchPending);
    if(s!==serial)return;
-   discard();ticket=pending=null;
+   discard();ticket=await vault.ticket();pending=null;
+   if(ticket)return issue('任务已结束','原有影像已保留。','七日计划',directPlan);
    if(t.confirmed)return issue('任务已结束','影像已过期、已删除或未能提交。','七日计划',directPlan);
    return issue('任务已结束','影像已过期、已删除或未能提交。',enabled()?'返回拍照':'七日计划',enabled()?openCapture:directPlan);
   }
@@ -801,12 +871,12 @@ function drawPair(changed=false){
  b('score',fmt(report[view])+'<small> / 10</small>','total')+'</div>'+
  '<div class="lines" role="group" aria-label="六项评分"></div>'+
  '<div class="nexts">'+(front?b('compare',compareMark+(goal?'对照原照':'查看理想照'),'minor'):b('save','保存理想照','minor'))+
- b('plan','解锁七日计划'+svg('arrow'),'pill')+'</div></div>';
+ b('plan','解锁更好的自己'+svg('arrow'),'pill')+'</div></div>';
  const image=ui.querySelector('.portrait img');
  image.alt=goal?'AI 生成的理想照':'本人原照';
  image.src=goal?ideal:front;
  ui.querySelector('.portrait').setAttribute('aria-label','放大'+image.alt);
- ui.querySelector('[data-do="plan"]').setAttribute('aria-label','解锁七日计划');
+ ui.querySelector('[data-do="plan"]').setAttribute('aria-label','解锁更好的自己');
  ui.querySelector('.total').setAttribute('aria-label','查看评分依据，'+fmt(report[view])+' 分');
  const lines=ui.querySelector('.lines');
  for(const [i,row] of report.rows.entries()){
@@ -819,30 +889,33 @@ function drawPair(changed=false){
  }
 }
 function sameGoal(){
- const old=window.AydewGoal?.read();
- return report&&old?.rubric==='portrait36'&&old.start===report.current&&old.target===report.ideal;
+ const old=window.AydewGoal?.range?.();
+ return report&&old?.rubric==='portrait36'&&((!old.anchor&&!report.grooming)||(old.source||old.anchor)===ticket?.began)&&old.start===report.current&&old.target===report.ideal;
 }
 function openPlan(confirmed=false){
  if(busy||stage==='plan')return;
  if(stage==='today')return skipDay();
  if(stage==='capture'||stage==='body')routine.mark();
  if(stage==='pair'&&report&&expires===Infinity&&!sameGoal()&&window.AydewGoal){
-  if(!confirmed&&AydewGoal.read())return dialog('更新计划目标？','改用这组照片的评分，保留原有打卡。',b('switchGoal','更新目标')+b('keepGoal','保留原目标'));
-  if(!AydewGoal.set(report.current,report.ideal,'portrait36'))return notice('无法保存目标，请检查本机存储。');
+  if(!confirmed&&AydewGoal.read())return dialog('更新计划目标？','改用这组照片的评分，保留打卡和造型进度。',b('switchGoal','更新目标')+b('keepGoal','保留原目标'));
+  if(!AydewGoal.set(report.current,report.ideal,'portrait36',ticket?.began))return notice('无法保存目标，请检查本机存储。');
  }
  planScreen();
 }
+let revealFour=false;
 function planScreen(){
+ revealFour=stage==='pair';
+ if(revealFour)routine.observe(report,ticket?.began);
  previous=stage;++serial;clearTimeout(alarm);to('plan');
 }
 function drawPlan(){
- ui.replaceChildren();ui.hidden=true;routine.show();
+ ui.replaceChildren();ui.hidden=true;const unlock=revealFour;revealFour=false;routine.show(unlock);
 }
 async function erase(){
  const t=ticket;if(!t||busy)return;
  busy=true;clearTimeout(alarm);++serial;
  try{
-  await vault.forget(t);
+  await vault.forget(t);clearAccess();
   if(sameGoal())window.AydewGoal.clear();
   discard();ticket=pending=null;mode='face';openCapture();notice('本次任务已删除');
  }catch{notice('未确认删除，请联网重试。');schedule(7000)}
@@ -861,7 +934,8 @@ function act(action){
  if(action==='useFile')return todayChooser('todayFile');
  if(action==='skip')return skipDay();
  if(action==='visitToday')return visitToday();
- if(action==='initial'){mode='face';return openCapture()}
+ if(action==='initial')return startOver();
+ if(action==='useToday')return useToday();
  if(action==='portraitHome')return openPortrait();
  if(action==='info')return privacy();
  if(action==='deleteWeek'&&weekToDelete)return dialog('删除文字计划资格？','删除后无法再用本次资格生成 AI 计划。已保存的计划、相册和打卡记录保留。',b('eraseWeek','确认删除'));
@@ -967,6 +1041,10 @@ window.addEventListener('storage',e=>{
   if(warm||routine.installed)return showDay();
   return issue('需要本机存储','请用Safari 打开原链接。','重试',()=>location.reload());
  }
+ try{
+  if(enabled())await vault.batchAccess(until,pass);
+  else if(!hash.toString()||Date.now()>=until)pass=await vault.batchAccess(until);
+ }catch{}
  if(ticket){
   routine.remember();
   // Only resume work the user hasn't seen. A previous result remains
@@ -974,6 +1052,11 @@ window.addEventListener('storage',e=>{
   if(!signedTask())return resume();
   if(routine.day(new Date(ticket.began))===launchDay)routine.mark(launchDay);
   showDay();recoverAlbum();return;
+ }
+ // Safari may copy the intro cookie into a brand new Home Screen app
+ // without its encrypted album. An installation link must still reach capture.
+ if(routine.installed&& param.get('home')==='1'&&hash.get('join')&&enabled()&&warm&&!routine.seenHere()){
+  routine.remember();return openCapture();
  }
  if(warm||earlier||routine.installed&&!proof(pass)){
   routine.remember();return showDay();

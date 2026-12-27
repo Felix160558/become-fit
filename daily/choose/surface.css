@@ -188,3 +188,121 @@ details p{text-align:center}
 .embedded .tiles:not(:has(small)) .tile b{margin-bottom:.5em}
 .embedded .tile:has(small) b{margin-bottom:.06em}
 .embedded .sticky:has(button.cta) {padding-bottom:max(5px,var(--week-floor,0px))}
+
+.ascent{display:flex;justify-content:center;align-items:baseline;gap:10px;margin:9px 0 0;color:#415a6a;font-size:14px;letter-spacing:.055em}
+.ascent b{font-size:clamp(22px,6.7cqw,27px);color:#98551b;letter-spacing:0;font-variant-numeric:tabular-nums;font-weight:510}
+.ascent span:last-child{font-size:18px;letter-spacing:.01em}
+.ascent svg{width:24%;align-self:center;transform:translateY(3px);stroke:#bbcacd;stroke-width:2;overflow:visible}
+.ascent svg :is(path:nth-child(2),circle){stroke:#bb7936;fill:#bb7936}
+.embedded .tile .gain{font-size:15px;color:#95521b;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.embedded .cover:has(.ascent) .tiles{margin-top:clamp(17px,3.4svh,30px)}
+.embedded .cover:has(.ascent) .tile{padding-bottom:6%;aspect-ratio:.93}
+.embedded .cover:has(.ascent) .tile::before{bottom:22%}
+.embedded .cover:has(.ascent) .tile b{margin:0;font-size:clamp(17px,5.2cqw,21px)}
+@media(max-height:745px){
+ .embedded .cover:has(.ascent){padding-top:15svh}
+ .embedded .cover:has(.ascent) .tile{aspect-ratio:1.03}
+ .embedded .cover:has(.ascent) .tiles{margin:16px auto 3px;gap:11px}
+ .ascent{margin-top:5px}
+}
+@media(max-height:615px){
+ .embedded .cover:has(.ascent) .tile{aspect-ratio:1.075}
+ .embedded .tile .gain{font-size:13px}
+ .embedded .cover:has(.ascent) .tile b{font-size:16px}
+ .embedded .cover:has(.ascent) .tile:before{bottom:26%}
+}
+
+/* Exactly one entry per chapter, even when every plan is active. */
+.embedded .arranged .tiles{display:flex;flex-direction:column;gap:clamp(9px,1.55svh,16px);margin-top:clamp(15px,3svh,28px)}
+.embedded .arranged .entry{
+ position:relative;padding:0 6px 0 0;min-height:clamp(72px,11.1svh,106px);gap:1px;
+ background:linear-gradient(125deg,#ffffff73,#ffffffb5);border:1px solid #fffd;
+ border-radius:23px;box-shadow:var(--dew-shadow),0 9px 24px #27485a06;
+}
+.embedded .arranged .item-link{
+ display:flex;align-items:center;justify-content:flex-start;gap:clamp(8px,3vw,15px);align-self:stretch;
+ line-height:1.46;padding:8px 0 8px 8px;border-radius:23px;min-width:0;
+}
+.arranged .item-link span{flex:1;min-width:0}
+.arranged .item-link small{font-size:clamp(12px,3.6cqw,14px);color:#506978;letter-spacing:.01em}
+.arranged .item-link b{font-size:clamp(15px,4.8cqw,18px);display:block;margin:3px 0 0;letter-spacing:.015em}
+.arranged .entry.done b{text-decoration-color:#c38e4e}
+.arranged .token{
+ display:block;background:url(../art/morning.webp) var(--x,0%) var(--y,0%)/200% 200%;
+ width:clamp(53px,19cqw,78px);aspect-ratio:1;flex:none;border-radius:18px;
+ -webkit-mask-image:radial-gradient(ellipse closest-side,#000 62%,transparent);mask-image:radial-gradient(ellipse closest-side,#000 62%,transparent);
+}
+.arranged .entry .gain{color:#944d18;font:inherit;margin-left:.66em;letter-spacing:.025em;white-space:nowrap}
+.arranged .slot .item-link span{display:flex;align-items:center;gap:10px;padding-right:10px}
+.arranged .slot .item-link svg{margin-left:auto;color:#577384;width:18px}
+.arranged .slot .item-link b{font-size:19px;letter-spacing:.09em;margin-top:0}
+.arranged .slot .item-link small{margin-left:auto}
+.arranged .tick{align-self:stretch;width:46px;min-height:46px;height:auto}
+.arranged .tick[aria-pressed='true'] i{background:linear-gradient(130deg,#e2b370,#a96223);border:0;box-shadow:0 2px 8px #9e682228}
+.arranged .tick i{width:26px;height:26px}
+@media(max-height:745px){
+ .embedded #sky{height:calc(var(--safe) + 28svh)}
+ .embedded .arranged .entry{min-height:clamp(70px,12.2svh,91px)}
+ .arranged .token{width:clamp(47px,15cqw,57px)}
+ .arranged .item-link b{font-size:15px}
+ .embedded .arranged .item-link{gap:8px}
+ .arranged .tick{width:44px}
+}
+@media(max-width:359px){
+ .arranged .item-link b{font-size:14px}
+ .arranged .item-link small{font-size:12px}
+ .arranged .entry .gain{display:inline-block}
+ .arranged .token{width:41px}
+ .embedded .arranged .item-link{gap:6px;padding-left:4px}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ .embedded .arranged .entry{background:white;border-color:#68838e}
+}
+
+/* Leave the last target clear of the home indicator on short screens.
+   In the embedded view its safe-area values come from the outer window. */
+@media(max-height:745px){
+  .embedded .cover:not(.arranged) .tiles{
+    max-width:min(100%,calc((100svh - var(--safe) - var(--week-floor,0px) - 129px - 13.1svh) * 1.02));
+    margin-top:14px;
+    gap:12px;
+  }
+  .embedded .cover:not(.arranged) .tile{aspect-ratio:1.05}
+}
+@media(max-height:620px){
+  .embedded[data-page=home] #sky{background-position:center,center 29%}
+  .embedded .cover{padding-top:12.5svh}
+  .embedded .cover.arranged .tiles{gap:8px;margin-top:2.45svh}
+  .embedded .arranged .entry{min-height:clamp(56px,11.4svh,70px)}
+  .embedded .arranged .item-link{padding-block:5px}
+  .arranged .token{width:clamp(35px,7.3svh,45px)}
+  .arranged .item-link b{font-size:14px}
+  .arranged .item-link small{font-size:12px}
+}
+
+/* The journal redraws the list. Only the control carrying the current press
+   may glow. Previously checked rows must stay still across that redraw. */
+.embedded .arranged .tick[aria-pressed=true]:not(:has(> ay-glass)) i{animation:none}
+
+/* Keep the number and both sources on one visual axis. */
+.embedded .ascent{flex-wrap:wrap;row-gap:1px;line-height:1.42}
+.embedded .ascent span:last-of-type{font-size:17px;font-variant-numeric:tabular-nums}
+.embedded .ascent small{flex:0 0 100%;text-align:center;letter-spacing:.025em;font-size:12px;line-height:1.65;color:#496473;font-variant-numeric:tabular-nums}
+.embedded .cover:not(.arranged):has(.ascent) .tiles{
+ max-width:min(100%,calc((100svh - var(--safe) - var(--week-floor,0px) - 196px - 17svh) * .93))
+}
+@media(max-height:785px){
+ .embedded .cover:has(.ascent){padding-top:13svh}
+ .embedded .cover:has(.ascent) .tiles{margin-top:13px;gap:10px}
+ .embedded .cover:not(.arranged):has(.ascent) .tile{aspect-ratio:1.045}
+ .embedded .cover:not(.arranged):has(.ascent) .tiles{max-width:min(100%,calc((100svh - var(--safe) - var(--week-floor,0px) - 167px - 13svh) * 1.04))}
+}
+@media(max-height:630px){
+ .embedded .cover:has(.ascent){padding-top:11svh}
+ .embedded .cover .ascent{margin-top:2px}
+ .embedded .cover:has(.ascent) .tiles{gap:7px;margin-top:9px}
+ .embedded .cover h1{font-size:24px}
+ .embedded .arranged:has(.ascent) .entry{min-height:clamp(54px,10.7svh,65px)}
+ .embedded .arranged:has(.ascent) .item-link{padding-block:3px}
+ .embedded .cover .tile:has(small) small{font-size:12px}
+}

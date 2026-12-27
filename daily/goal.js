@@ -70,7 +70,7 @@ function read(state){
  if(g.rubric==='portrait36')result.rubric=g.rubric;
  return result;
 }
-function set(start,target,rubric){
+function set(start,target,rubric,anchor){
  if(!score(start)||!score(target))return null;
  try{
   const raw=window.localStorage.getItem(key);
@@ -78,6 +78,12 @@ function set(start,target,rubric){
   const date=db.today(),base=counts(db.get(date)),state=current(),base27=ticks(state,date);
   const record={start,target,date,base,base27};
   if(rubric==='portrait36')record.rubric=rubric;
+  if(Number.isSafeInteger(anchor)&&anchor>0){
+   // Updating a portrait pair does not restart an existing styling range.
+   const first=load(raw)?.anchor;
+   record.anchor=Number.isSafeInteger(first)&&first>0&&first<=anchor?first:anchor;
+   record.source=anchor;
+  }
   window.localStorage.setItem(key,JSON.stringify(record));
   return read(state);
  }catch{return null}
@@ -85,7 +91,10 @@ function set(start,target,rubric){
 function clear(){
  try{window.localStorage.removeItem(key);return true}catch{return false}
 }
-window.AydewGoal=Object.freeze({set,clear,read,includes:iso=>{
+window.AydewGoal=Object.freeze({set,clear,read,range:()=>{
+ const g=goal();
+ return g&&{date:g.date,start:g.start,target:g.target,rubric:g.rubric,anchor:g.anchor,source:g.source};
+},includes:iso=>{
  const g=goal();
  return !!g&&iso>=g.date&&iso<=db.today();
 },key});
