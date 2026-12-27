@@ -30,3 +30,69 @@
 #sheet .sheetText{white-space:pre-line}
 #sheet .largePhoto{display:block}
 @media (prefers-reduced-motion:reduce){#progressBar i{transition:none}}
+/* Extend the image under the status bar. Only the controls respect the cut-out. */
+html,body{background:#061321}
+:root{--song-stack:Song,"Songti SC",STSong,"Noto Serif CJK SC",SimSun,serif}
+html,body,body *,body *::before,body *::after,::placeholder{font-family:var(--song-stack)!important}
+body:has(#shell:not([data-stage=intro],[data-stage=arrival])){background:#f5fafc}
+#safeInsets{position:absolute;visibility:hidden;pointer-events:none;padding-top:var(--top);padding-bottom:var(--bot)}
+#shell.installed{position:fixed;inset:0;margin:auto;height:100%;height:100dvh}
+#shell.installed #film #movie{object-fit:cover}
+#shell.installed:not([data-stage=intro],[data-stage=arrival])::after{
+ content:"";position:absolute;inset:0 0 auto;z-index:3;pointer-events:none;
+ height:calc(var(--top) * 1.95);
+ background:linear-gradient(180deg,#375775ad 0%,#6889a86e 36%,#c1dae723 69%,transparent);
+}
+#sheet{max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 36px);overflow:auto}
+#shell.installed #arrival .ay-brand{top:calc(var(--top) + clamp(16px,3cqh,28px))}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#shell[data-stage=today] .light{background:linear-gradient(180deg,#f9fdff 0%,#fff 38%,#f7fcfe 66%,#daecee 91%,#d6eef5)}
+#shell[data-stage=today] .light:before{content:none}
+#shell[data-stage=today] .light:after{
+ background:url("./C.webp") 62% 80% / 145% auto no-repeat;
+ --tide:linear-gradient(168deg,transparent 59%,#0002 66%,#0006 78%,#000e 97%);
+ filter:saturate(.87) hue-rotate(9deg);
+}
+[data-stage=today] #back:disabled{opacity:1;pointer-events:none;padding:0}
+[data-stage=today] #back svg{display:none}
+[data-stage=today] header:after{
+ content:"今日拍照";position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;
+ font-size:clamp(18px,5cqw,22px);letter-spacing:.14em;text-indent:.14em;font-weight:560;
+}
+#shell[data-stage=today] #scene{
+ --base:clamp(60px,10.1cqh,95px);
+ --bh:clamp(56px,16.6cqw,74px)
+}
+#scene .diary-camera{padding-bottom:calc(var(--bh) + var(--base) + 1.5cqh)}
+#scene .diary-camera .frame{height:min(111cqw,54cqh,calc(100% - 36px));aspect-ratio:3/4;border-radius:clamp(24px,7.4cqw,36px)}
+.diary-camera .reference{display:block;width:100%;height:100%;object-fit:cover}
+.diary-camera .label{font-size:13px;padding-bottom:4cqw;letter-spacing:.14em}
+#shell #scene .diary-camera .bar.photo-actions{
+ left:50%;right:auto;bottom:var(--base);width:var(--bh);
+ grid-template-columns:1fr;transform:translateX(-50%);height:var(--bh)
+}
+#shell #scene .diary-camera .photo-actions .pill{padding:0;width:var(--bh);height:var(--bh);border-radius:50%;isolation:isolate}
+#shell #scene .diary-camera .photo-actions .pill svg{width:44%;height:44%}
+.diary-camera .skip{
+ position:absolute;bottom:clamp(8px,calc(var(--base)*.5 - 23px),36px);height:44px;
+ min-width:96px;left:50%;translate:-50% 0;
+ color:#334f61;font-size:clamp(15px,4cqw,18px);letter-spacing:.24em;text-indent:.24em;
+}
+.diary-camera .pill:disabled{animation:breathe 1.2s ease-in-out infinite alternate}
+@keyframes breathe{from{opacity:.5}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.diary-camera .pill:disabled{animation:none}}
+#planner{position:absolute;inset:0;z-index:1;width:100%;height:100%;border-radius:0;background:#e8f1fa}
+[data-stage=plan] #header{left:5%;right:5%;top:calc(var(--top) + 1.15cqh);height:46px}
+[data-stage=plan] #header:before{
+ content:"";position:absolute;z-index:-1;pointer-events:none;inset:calc(-1*var(--top) - 12px) -12% -14px;
+ background:linear-gradient(#d3e5f3b8,#dfeaf3c4 55%,transparent);
+}
+[data-stage=plan] #header:after{left:50%;right:auto;transform:translateX(-50%);white-space:nowrap;text-indent:.15em}
+[data-stage=plan] #more{visibility:visible}
+#profileQuick{position:absolute;right:37px;width:44px;height:44px}
+#profileQuick svg{stroke-width:1.45}
+@container (max-height:515px){
+ #shell[data-stage=today] #scene{--base:44px;--bh:46px}
+ #scene .diary-camera .skip{bottom:0;height:42px}
+ #scene .diary-camera .frame{height:calc(100% - 14px)}
+}

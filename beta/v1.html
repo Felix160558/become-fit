@@ -4,17 +4,19 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f6f8fb">
+<meta name="theme-color" content="#061321">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="AYDEW">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' blob: data:;media-src 'self';font-src 'self';connect-src https://xfncmvxrpdswevqwxwqj.supabase.co;frame-src 'self';base-uri 'none';object-src 'none';form-action 'none'">
-<title>AYDEW · 内测版本1.0</title>
-<meta name="aydew-version" content="1.0">
+<title>AYDEW · 内测 1.1</title>
+<meta name="aydew-version" content="1.1">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link rel="icon" href="../apple-touch-icon.png">
-<link rel="preload" href="v1/song.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="v1/main.css?v=32">
+<link rel="preload" href="v1/song.woff2?v=33" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="v1/main.css?v=33">
 <link rel="stylesheet" href="v1/capture.css?v=32">
 <script defer src="config.js?v=21"></script>
 <script defer src="transport.js?v=31"></script>
@@ -22,8 +24,10 @@
 <script defer src="../daily/plan.js?v=14"></script>
 <script defer src="../daily/goal.js?v=28"></script>
 <script defer src="v1/glass.js?v=32"></script>
-<script defer src="v1/flow.js?v=32"></script>
-<link rel="stylesheet" href="v1/portrait.css?v=32">
+<script defer src="v1/routine.js?v=33"></script>
+<script defer src="v1/flow.js?v=33"></script>
+<link rel="stylesheet" href="v1/portrait.css?v=33">
+<link id="diaryGlass" rel="stylesheet" href="v1/day.css?v=32" media="not all">
 </head>
 <body>
 <svg aria-hidden="true" class="defs"><defs>
@@ -33,11 +37,13 @@
 </defs></svg>
 <main id="shell" data-mode="face" data-stage="intro">
  <div class="light"></div>
+ <span aria-hidden="true" id="safeInsets"></span>
  <section class="ay-arrival" id="arrival" hidden>
   <img class="ay-brand" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MjYiIGhlaWdodD0iODQiIHZpZXdCb3g9IjAgMCA0MjYgODQiPgogPGRlZnM+CiAgPGxpbmVhckdyYWRpZW50IGlkPSJzdW4iIHgyPSIuODMiIHkyPSIxIj48c3RvcCBzdG9wLWNvbG9yPSIjRkZFNDkyIi8+PHN0b3Agb2Zmc2V0PSIuNzIiIHN0b3AtY29sb3I9IiNGRkMyMzUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNGRkFEMjUiLz48L2xpbmVhckdyYWRpZW50PgogPC9kZWZzPgogPGcgZmlsbC1ydWxlPSJldmVub2RkIj4KICA8cGF0aCBmaWxsPSJ1cmwoI3N1bikiIGQ9Ik0xIDc4IDM2IDVRMzggMSA0MiAxSDU1UTU5IDEgNjEgNUw5NSA3OFE5NyA4MyA5MiA4M0g3OFE3NSA4MyA3MyA3OUw2NCA1NyAyNiA2OCAyMSA4MFEyMCA4MyAxNiA4M0g0US0xIDgzIDEgNzhaTTM0IDUxIDU4IDQ0IDQ4IDE5WiIvPgogIDxwYXRoIGZpbGw9IiNFMjkwMjMiIGQ9Ik00OCAxOSA5MyA4MiA3OCA4M1E3NSA4MyA3MyA3OVoiLz4KICA8cGF0aCBmaWxsPSIjZmZmOWVmIiBkPSJNODIgNlE3OSAxIDg1IDFIOTlRMTAzIDEgMTA1IDVMMTIyIDMxIDEzOSA1UTE0MSAxIDE0NSAxSDE1OVExNjQgMSAxNjEgNkwxMzIgNTBWNzlRMTMyIDgzIDEyOCA4M0gxMTZRMTEyIDgzIDExMiA3OVY1MFoKICBNMTY3IDZRMTY3IDEgMTcyIDFIMTk4QzI1NCAxIDI1NCA4MyAxOTggODNIMTcyUTE2NyA4MyAxNjcgNzhaTTE4NiAxOFY2NkgxOTdDMjI4IDY2IDIyOCAxOCAxOTcgMThaCiAgTTI0OSA2UTI0OSAxIDI1NCAxSDMwMlEzMDYgMSAzMDYgNVYxNFEzMDYgMTggMzAyIDE4SDI2OFYzM0gyOTlRMzAzIDMzIDMwMyAzN1Y0NVEzMDMgNDkgMjk5IDQ5SDI2OFY2NkgzMDVRMzA5IDY2IDMwOSA3MFY3OVEzMDkgODMgMzA1IDgzSDI1NFEyNDkgODMgMjQ5IDc4WgogIE0zMTAgNlEzMDggMSAzMTQgMUgzMjVRMzI5IDEgMzMwIDZMMzQ0IDU0IDM2MCA1UTM2MSAxIDM2NSAxSDM3MVEzNzUgMSAzNzYgNUwzOTMgNTQgNDA2IDZRNDA3IDEgNDExIDFINDIyUTQyNyAxIDQyNSA2TDQwMiA3OVE0MDEgODMgMzk3IDgzSDM4OFEzODQgODMgMzgyIDc5TDM2OCAzOCAzNTQgNzlRMzUzIDgzIDM0OSA4M0gzMzlRMzM1IDgzIDMzNCA3OVoiLz4KIDwvZz4KPC9zdmc+Cg==" alt="AYDEW" draggable="false">
   <button class="ay-enter" id="enter">遇见更好的自己</button>
  </section>
  <header hidden id="header">
+  <button hidden id="profileQuick" aria-label="我的资料"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c.5-4.2 3.5-6.3 8-6.3s7.5 2.1 8 6.3"/></svg></button>
   <button id="back" aria-label="返回"><svg viewBox="0 0 12 22"><path d="m10 3-8 8 8 8"/></svg><img src="../assets/wordmark-day.svg" alt="AYDEW" width="70"></button>
   <img class="capture-brand" src="../assets/wordmark-day.svg" alt="AYDEW" width="88" draggable="false">
   <nav id="tabs" aria-label="拍摄项目"><button id="face" aria-pressed="true">颜值</button><button id="body" aria-pressed="false">身材</button></nav>
@@ -49,6 +55,8 @@
  </section>
  <div id="notice" hidden role="status" aria-live="polite"></div>
  <input hidden id="camera" type="file" accept="image/*" capture="user">
+ <input hidden id="todayCamera" type="file" accept="image/*" capture="user">
+ <input hidden id="todayFile" type="file" accept="image/*">
  <input hidden id="library" type="file" accept="image/*">
 </main>
 <dialog id="sheet" aria-labelledby="sheetTitle"><section id="sheetBody"></section></dialog>

@@ -52,7 +52,7 @@ bindEntry($('enter'),still,()=>{
    $('arrival').inert=true;
    crossing=setTimeout(endCrossing,340);
  }
- mode='face';openCapture();
+ mode='face';afterCover();
  if(fade && ui.animate){
    for(const layer of [$('header'),ui])layer.animate([{opacity:0},{opacity:1}],
      {duration:235,delay:190,easing:'ease-out',fill:'backwards'});
@@ -294,12 +294,106 @@ if(validLink)try{
  if(proof(pass))sessionStorage.setItem(entry,JSON.stringify(pass));
  else if(!hash.toString())pass=JSON.parse(sessionStorage.getItem(entry)||'{}');
 }catch{}
+const routine=window.AydewRoutine;
+const theme=document.querySelector('meta[name="theme-color"]');
+let revisit=false,launchDay=routine.day(),dayPick=null,replayReturn=null;
+const isActivity=()=>stage==='today'||stage==='plan';
+const enabled=()=>validLink&&proof(pass)&&Date.now()<until;
+const signedTask=()=>ticket&&!ticket.unseen&&ticket.confirmed;
+
+function showDay(){
+ clearTimeout(alarm);++serial;
+ revisit=false;releaseBody();mode='face';launchDay=routine.day();
+ if(!routine.eligible()||routine.handled())return directPlan();
+ to('today');
+}
+function directPlan(){
+ previous='today';++serial;clearTimeout(alarm);to('plan');
+}
+function openPortrait(){
+ if(!ticket)return openCapture();
+ if(report&&expires>Date.now()){view='ideal';to('pair');schedule(60000);return}
+ discard();meter(7,'正在确认进度');resume();
+}
+function replay(){
+ if(busy||stage==='waiting')return;
+ replayReturn=stage==='plan'?'plan':stage==='today'?'today':stage==='pair'?'pair':null;
+ clearTimeout(alarm);++serial;releaseBody();mode='face';to('intro');
+}
+function afterCover(){
+ const returnTo=replayReturn;replayReturn=null;
+ if(returnTo==='pair')return openPortrait();
+ if(returnTo==='plan')return to('plan');
+ if(returnTo==='today'||!enabled())return showDay();
+ if(ticket)return openPortrait();
+ openCapture();
+}
+function dayCamera(){
+ const day=launchDay,at=revision;
+ ui.innerHTML='<div class="surface capture diary-camera">'+
+   '<div class="frame"><img class="reference" alt="正脸拍摄示例"><span class="label">示例</span></div>'+
+   '<div class="bar photo-actions"><button type="button" class="pill" aria-label="今日拍照" aria-describedby="onDevice" data-do="shoot">'+svg('take')+'</button></div>'+
+   '<span id="onDevice" class="sr">只在本机留存</span>'+b('skip','跳过','skip')+'</div>';
+ ui.querySelector('.reference').src='v1/'+(guide.face.example?'F':'M')+'.webp';
+ if(!water.src)water.src='v1/C.webp';
+ bindPhotoGlass(ui.querySelector('[data-do=shoot]'));
+ // A photo from My Profile also counts. No read or upload of the image is necessary.
+ routine.saved().then(has=>{
+  if(has&&revision===at&&stage==='today'&&!busy&&!dayPick&&routine.mark(day,true)){
+   directPlan();
+   if(revisit)notice('今天已留影，可在「我的资料」中查看。');
+  }
+ }).catch(()=>{});
+}
+function skipDay(){
+ if(busy||stage!=='today')return;
+ if(!routine.mark(launchDay))return showDay();
+ dayPick=null;directPlan();
+}
+function todayChooser(which){
+ if(stage!=='today'||busy)return;
+ if(launchDay!==routine.day()||!routine.eligible()||(!revisit&&routine.handled()))return showDay();
+ const input=$(which);
+ dayPick={input,at:revision,day:launchDay};input.value='';input.click();
+}
+for(const input of [$('todayCamera'),$('todayFile')]){
+ input.oncancel=()=>{if(dayPick?.input===input)dayPick=null};
+ input.onchange=async()=>{
+  const request=dayPick,file=input.files?.[0];input.value='';dayPick=null;
+  const live=()=>stage==='today'&&request?.input===input&&request.at===revision&&request.day===routine.day()&&(revisit||!routine.handled());
+  if(!file||busy||!live())return;
+  busy=true;
+  for(const button of ui.querySelectorAll('button'))button.disabled=true;
+  const long=setTimeout(()=>{if(live())notice('正在存入今日记录')},950);
+  let photo;
+  try{
+   photo=await prepare(file);
+   if(!live())return;
+   const stored=await routine.put(photo.blob,request.day,live);
+   if(live()&&routine.mark(request.day,true)){
+    directPlan();notice(stored?'今日照片已存到本机':'已保留今天的照片');
+   }
+  }catch(e){
+   if(live())notice(!photo?'请换一张清晰的照片。':'未能存入本机，请重试或跳过。');
+  }finally{
+   clearTimeout(long);free(photo?.url);busy=false;
+   if(stage==='today'){
+    for(const button of ui.querySelectorAll('button'))button.disabled=false;
+    if(launchDay!==routine.day()||routine.handled())showDay();
+   }
+  }
+ };
+}
+routine.connect({replay,hasTicket:()=>!!ticket,portrait:openPortrait,offline:()=>{
+ if(stage==='plan')issue('暂时打不开计划','请联网后再试。','重试',()=>{routine.retry();directPlan()});
+}});
+
 function notice(text){
  clearTimeout(toast);$('notice').textContent=text;$('notice').hidden=false;
  toast=setTimeout(()=>$('notice').hidden=true,4100);
 }
 function resetOverlay(){
- revision++;pick=null;$('notice').hidden=true;if(sheet.open)sheet.close();
+ revision++;pick=dayPick=null;$('notice').hidden=true;if(sheet.open)sheet.close();
  $('sheetBody').replaceChildren();
 }
 function dialog(title,message,actions=''){
@@ -311,13 +405,25 @@ function dialog(title,message,actions=''){
 }
 function privacy(){
  dialog('照片与隐私',local?'仅使用测试素材，不发送给 OpenAI。':
- '只选成年后的本人正脸。拍照确认或选好即授权提交。正脸经 Supabase 加密中转，由 AYDEW 在 Mac 解密后发给 OpenAI 生成一张理想照，并对两张照片评分。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n本机加密暂存原照。处理完成后清除中转输入，结果保留 24 小时。请在原浏览器查看，可从「更多」删除本次任务。身材照只在当前页预览。');
+ '「今日拍照」仅在本机留影并检查光线和取景，不上传。可在「我的资料」中删除。\n\n「生成理想照」只选成年后的本人正脸。拍照确认或选好即授权提交。正脸经 Supabase 加密中转，由 AYDEW 在 Mac 解密后发给 OpenAI 生成一张理想照，并对两张照片评分。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n本机加密暂存原照。处理完成后清除中转输入，结果保留 24 小时。请在原浏览器查看，可从「更多」删除本次任务。身材照只在当前页预览。');
 }
 function menu(){
+ if(busy)return;
+ if(report&&Date.now()>=expires)discard();
  const pair=!!report;
- const links=(pair?b('save','保存理想照'):'')+(ticket&&!busy?b('delete','删除本次任务'):'')+
-  (stage!=='plan'?b('plan','七日计划'):'')+b('info','照片与隐私')+(!ticket&&!busy?b('replay','重播开场'):'');
- dialog('AYDEW · 内测 1.0',pair?'请在 '+new Date(expires).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' 前保存理想照。':'',links);
+ const choices=[
+  stage==='today'&&b('useFile','从相册选择'),
+  isActivity()&&ticket&&b('portraitHome',ticket.unseen?'查看生成进度':'查看我的影像'),
+  isActivity()&&!ticket&&enabled()&&b('initial','生成理想照'),
+  pair&&stage==='pair'&&b('save','保存理想照'),
+  stage!=='plan'&&b('plan','七日计划'),
+  stage==='plan'&&routine.eligible()&&b('visitToday',routine.wasPhoto()?'今日照片':'今日拍照'),
+  stage!=='waiting'&&stage!=='issue'&&b('replay','重播开场'),
+  b('info','照片与隐私'),
+  ticket&&!isActivity()&&b('delete','删除本次任务')
+ ];
+ const expiry=pair?'请在 '+new Date(expires).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' 前保存理想照。':'';
+ dialog('AYDEW · 内测 1.1',expiry,choices.filter(Boolean).join(''));
 }
 function free(url){if(url)URL.revokeObjectURL(url)}
 function discard(){
@@ -329,6 +435,11 @@ function render(){
  shell.dataset.mode=mode;shell.dataset.stage=stage;
  $('arrival').hidden=stage!=='arrival'&&!$('arrival').classList.contains('ay-crossing');
  const cover=stage==='intro'||stage==='arrival';
+ theme.content=cover?'#061321':stage==='plan'?'#d6e7f3':'#f5fafc';
+ if(stage!=='plan')routine.hide();
+ $('back').disabled=stage==='today';
+ $('back').setAttribute('aria-label',stage==='today'?'AYDEW':'返回');
+ shell.classList.toggle('installed',routine.installed);
  $('header').hidden=ui.hidden=cover;
  $('tabs').hidden=stage!=='capture';
  for(const k of ['face','body'])$(k).setAttribute('aria-pressed',String(mode===k));
@@ -336,6 +447,7 @@ function render(){
  if(!$('film').classList.contains('out')){$('film').hidden=true;movie.pause()}
  if(stage==='arrival'){endCrossing();ui.replaceChildren();return}
  if(stage==='capture')return capture();
+ if(stage==='today')return dayCamera();
  if(stage==='body'){
   ui.innerHTML='<div class="surface review"><div class="frame"><img alt="本次身材预览"></div><p class="note">仅本机查看 · 本轮只分析正脸</p><div class="bar choose">'+b('again','重选','pill')+b('face','返回颜值','pill')+'</div></div>';
   ui.querySelector('img').src=bodyPreview;return;
@@ -367,13 +479,25 @@ function change(k){
  releaseBody();mode=k;openCapture();
  ui.querySelector('.capture')?.classList.add('ay-shift');
 }
+function visitToday(){
+ if(!routine.eligible())return;
+ if(routine.handled()&&routine.wasPhoto()){
+  const doc=$('planner')?.contentDocument,button=doc?.querySelector('.nav [data-action=profile]');
+  if(button&&!button.hidden){button.click();return}
+ }
+ launchDay=routine.day();
+ revisit=true;
+ to('today');
+}
 function back(){
  if(sheet.open)return sheet.close();
  if(stage==='plan'){
-  if(ticket&&(!report||Date.now()>=expires)){meter(7,'正在确认进度');return resume()}
-  if(previous==='capture')return openCapture();
-  return to(previous);
+  if(['waiting','pair'].includes(previous)&&ticket)return openPortrait();
+  if(previous==='capture'&&enabled())return openCapture();
+  if(!routine.eligible())return menu();
+  return visitToday();
  }
+ if(stage==='today')return skipDay();
  if(busy||stage==='waiting')return menu();
  if(stage==='body'){releaseBody();return openCapture()}
  if(stage==='pair'){
@@ -483,6 +607,7 @@ async function receive(t,state,s){
   meter(100,'理想照已送达');await delay(reduced.matches?50:540);
   if(!await owns())return;
   expires=Date.parse(state.expires);front=a;ideal=z;report=score;a=z=null;view='ideal';
+  if(routine.day(new Date(t.began))===routine.day())routine.mark(routine.day(),true);
   to('pair');schedule(60000);
   vault.viewed(t).catch(()=>{});
  }finally{free(a);free(z)}
@@ -501,7 +626,7 @@ async function resume(){
   }
   if(!t)return;
   mode='face';
-  if(stage==='plan'){ui.hidden=false;return}
+  if(isActivity()){ui.hidden=false;return}
   if(report&&expires<=Date.now()){discard();meter(7,'正在确认进度')}
   if(!report&&stage!=='waiting')meter(7,'正在确认进度');
   const result=await vault.status(t);
@@ -534,7 +659,7 @@ async function resume(){
    if(actual===undefined)return schedule(4000);
    if(actual?.job!==t.job||actual.confirmed!==t.confirmed)return schedule(100);
    await vault.drop(t);discard();ticket=pending=null;
-   return issue('任务已结束','影像已过期、已删除或未能提交。','返回拍照',openCapture);
+   return issue('任务已结束','影像已过期、已删除或未能提交。',enabled()?'返回拍照':'七日计划',enabled()?openCapture:directPlan);
   }
   if(report&&Date.now()<expires){ui.hidden=false;schedule(15000);return}
   discard();
@@ -572,7 +697,9 @@ function sameGoal(){
 }
 function openPlan(confirmed=false){
  if(busy||stage==='plan')return;
- if(report&&!sameGoal()&&window.AydewGoal){
+ if(stage==='today')return skipDay();
+ if(stage==='capture'||stage==='body')routine.mark();
+ if(stage==='pair'&&report&&!sameGoal()&&window.AydewGoal){
   if(!confirmed&&AydewGoal.read())return dialog('更新计划目标？','使用本次两张照片的参考分，原有打卡记录保留。',b('switchGoal','更新目标')+b('keepGoal','保留原目标'));
   if(!AydewGoal.set(report.current,report.ideal,'portrait36'))return notice('无法保存目标，请检查本机存储。');
  }
@@ -582,18 +709,7 @@ function planScreen(){
  previous=stage;++serial;clearTimeout(alarm);to('plan');
 }
 function drawPlan(){
- const frame=document.createElement('iframe');frame.id='planner';frame.title='七日计划';frame.referrerPolicy='no-referrer';
- frame.onload=()=>{
-  const doc=frame.contentDocument;
-  if(!doc||!doc.querySelector('meta[name="aydew-daily-release"]'))return;
-  const style=doc.createElement('style');style.textContent='.ay-seat{position:relative}.nav .brand,.links{display:none!important}';
-  doc.head.append(style);
-  if(doc.querySelector('script[src*="assets/dew.js"]'))return;
-  const skin=doc.createElement('link');skin.rel='stylesheet';skin.href=new URL('v1/day.css?v=32',location.href);
-  const script=doc.createElement('script');script.src=new URL('v1/glass.js?v=32',location.href);
-  doc.head.append(skin,script);
- };
- frame.src='../daily/?v=28';ui.replaceChildren(frame);
+ ui.replaceChildren();ui.hidden=true;routine.show();
 }
 async function erase(){
  const t=ticket;if(!t||busy)return;
@@ -610,7 +726,13 @@ function act(action){
  if(sheet.open)sheet.close();
  if(action==='camera'||action==='library')return choose(action);
  if(action==='again'||action==='face')return change(action==='face'?'face':mode);
- if(action==='replay'&&!ticket){releaseBody();mode='face';return to('intro')}
+ if(action==='replay')return replay();
+ if(action==='shoot')return todayChooser('todayCamera');
+ if(action==='useFile')return todayChooser('todayFile');
+ if(action==='skip')return skipDay();
+ if(action==='visitToday')return visitToday();
+ if(action==='initial'){mode='face';return openCapture()}
+ if(action==='portraitHome')return openPortrait();
  if(action==='info')return privacy();
  if(action==='resolve')return problem?.action();
  if(action==='plan')return openPlan();
@@ -647,37 +769,76 @@ ui.addEventListener('touchend',e=>{
 },{passive:true});
 function hidePrivate(){
  ++serial;clearTimeout(alarm);
- if(report){ui.hidden=true;resetOverlay()}
+ if(report&&stage==='pair'){ui.hidden=true;resetOverlay()}
 }
-function wake(){
- if(!validLink||document.hidden||busy)return;
- if(stage==='plan')ui.hidden=false;
- if(stage==='waiting'||stage==='pair'||ticket||stage==='capture')resume();
+function wake(foreground=false){
+ if(document.hidden||busy||stage==='boot'||stage==='intro')return;
+ if((pick||dayPick)&&launchDay===routine.day())return;
+ if(foreground&&!replayReturn&&!ticket?.unseen&&stage!=='waiting'){
+  if(launchDay!==routine.day()||stage==='today'&&!revisit&&routine.handled()){
+   dayPick=null;return showDay();
+  }
+  if(stage==='capture'||stage==='arrival'||stage==='body')return showDay();
+  if(stage==='pair'&&routine.handled())return directPlan();
+ }
+ if(isActivity()){
+  if(report&&Date.now()>=expires)discard();
+  if(stage==='plan')routine.show();
+  return;
+ }
+ if(validLink&&(stage==='waiting'||stage==='pair'||ticket||stage==='capture'))resume();
 }
-document.addEventListener('visibilitychange',()=>document.hidden?hidePrivate():wake());
+document.addEventListener('visibilitychange',()=>document.hidden?hidePrivate():wake(true));
 window.addEventListener('pagehide',()=>{
- hidePrivate();pick=null;revision++;
+ hidePrivate();pick=dayPick=null;revision++;
  if(bodyPreview){releaseBody();if(stage==='body')change('body')}
 });
-window.addEventListener('pageshow',e=>{if(e.persisted)wake()});
-window.addEventListener('online',wake);
+window.addEventListener('pageshow',e=>{if(e.persisted)wake(true)});
+window.addEventListener('online',()=>wake());
 window.addEventListener('storage',e=>{
- if(!e.key||e.key==='aydew-receipt-change'||e.key==='aydew-pilot-v1-'+id){
+ if(e.key===routine.dayKey||e.key==='aydew-album-change'||e.key===routine.diaryKey){
+  if(!document.hidden&&stage==='today'&&!busy&&!dayPick){
+   if(routine.handled()||!routine.eligible())directPlan();
+   else if(e.key==='aydew-album-change')showDay();
+  }
+  return;
+ }
+ if(validLink&&(!e.key||e.key==='aydew-receipt-change'||e.key==='aydew-pilot-v1-'+id)){
+  if(isActivity()){
+   if(report){discard();resetOverlay()}
+   vault.ticket().then(t=>{if(isActivity()&&!busy)ticket=t}).catch(()=>{});
+   return;
+  }
   if(report){ui.hidden=true;resetOverlay()}
   if(!document.hidden&&!busy)resume();
  }
 });
 (async()=>{
- if(!validLink)return issue('请使用完整内测链接','从朋友发来的链接或二维码打开。','七日计划',openPlan);
- try{
-  ticket=await vault.open();
-  if(ticket)return resume();
-  if(!proof(pass)||Date.now()>=until)return openCapture();
-  let warm=false;
-  try{warm=sessionStorage.getItem(entry+'-seen')==='1'}catch{}
-  if(warm||reduced.matches){still.src='../assets/alpine.webp?v=4';return openCapture()}
-  to('intro');
- }catch{issue('需要本机存储','请用普通浏览窗口打开原内测链接。','重试',()=>location.reload())}
+ const warm=routine.seen();
+ let earlier=false;
+ try{earlier=sessionStorage.getItem(entry+'-seen')==='1'}catch{}
+ if(!validLink){
+  if(routine.installed||warm){routine.remember();return showDay()}
+  return issue('请使用完整内测链接','从朋友发来的链接或二维码打开。','七日计划',openPlan);
+ }
+ try{ticket=await vault.open()}catch{
+  if(warm||routine.installed)return showDay();
+  return issue('需要本机存储','请用普通浏览窗口打开原内测链接。','重试',()=>location.reload());
+ }
+ if(ticket){
+  routine.remember();
+  // Only resume work the user hasn't seen. A previous result remains
+  // accessible from More, without forcing another round trip at launch.
+  if(!signedTask())return resume();
+  if(routine.day(new Date(ticket.began))===launchDay)routine.mark(launchDay);
+  return showDay();
+ }
+ if(warm||earlier||routine.installed&&!proof(pass)){
+  routine.remember();return showDay();
+ }
+ if(!enabled())return openCapture();
+ routine.remember();
+ if(reduced.matches){still.src='../assets/alpine.webp?v=4';return openCapture()}
+ to('intro');
 })();
-
 })();
