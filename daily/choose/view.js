@@ -75,7 +75,7 @@ function refreshDay(){
   if(dates[m]&&!session.retained(dates[m],stamp)){delete dates[m];delete answers[m]}
  }
  if(!answers.food&&!answers.move)adult=undefined;
- for(const k of Object.keys(history))if(!session.retained(k,stamp)){
+ for(const k of Object.keys(history))if(k!==saving?.date&&!session.retained(k,stamp)){
   if(session.age(k,stamp)>=7)session.carry(bank,history[k].done);
   delete history[k];
  }
@@ -133,7 +133,7 @@ function measure(redraw=true){
 function growth(){
  if(!beta||!ready)return null;
  const counts={...bank};
- for(const [k,h] of Object.entries(history))if(k<stamp)session.carry(counts,h.done);
+ for(const [k,h] of Object.entries(history))if(k<stamp)session.carry(counts,k===saving?.date?saving.previous:h.done);
  const done=ids.filter(m=>saving?.m===m&&saving.date===stamp?saving.wasDone:history[stamp]?.done?.includes(m));
  return host.project?.(counts,done,look)||null;
 }
@@ -344,7 +344,7 @@ async function toggleDaily(m){
   return false;
  }
  busy=true;
- const token=saving={m,wasDone,date};
+ const token=saving={m,wasDone,date,previous:history[date]?.done||[]};
  set(!wasDone);
  try{
   const allDone=!wasDone&&ids.every(x=>!chosen.has(x)||!current(x)||completed.has(x));
@@ -353,10 +353,20 @@ async function toggleDaily(m){
   record.done=wasDone?previous.filter(x=>x!==m):[...new Set([...previous,m])];
   if(first)record.bloom=true;
   const ok=await stash();
-  if(saving!==token||stamp!==date)return false;
+  if(saving!==token)return false;
   if(!ok){
    history[date].done=previous;
    if(first)history[date].bloom=false;
+  }
+  if(stamp!==date){
+   // The previous date settled while the new day was already visible.
+   // Publish only committed credit. Never toggle or celebrate on the new day.
+   saving=null;
+   if(page==='home')home(true);else host.changed?.();
+   if(!ok)host.failed?.();
+   return false;
+  }
+  if(!ok){
    set(wasDone);snapshot();
    if(window.frameElement?.hidden)host.failed?.();
    else note('这次未能保存，请重试。');
