@@ -1,0 +1,61 @@
+/* Reflected sky on the upper rim, and a cool, thicker lower edge. */
+:root{
+  --dew-sky:linear-gradient(116deg,#fffdf1a1 1%,#f3feff36 32%,#d7f3fc21 66%,#f8ffffa3),
+    linear-gradient(178deg,#d2ebf66b,#95bfd360 66%,#8fc1cf6b);
+  --dew-clear:linear-gradient(126deg,#ffffffe0,#ffffff4a 52%,#ffffff9e);
+  --dew-sun:linear-gradient(126deg,#fffaf0c4,#fff0cc59 40%,#f6d39775 85%,#fff7df9e);
+  --dew-shadow:inset 0 .95px 1px 0 #fff,inset 1.5px 0 1.5px #ffffffbc,
+    inset -1px -1px .6px #ffffffda,inset 0 -2.5px 4px #669fb62e,
+    inset 0 2px 7px #ffffff91,0 0 0 .65px #57839829,0 2px 4px #22465d0a,0 8px 18px #375d7312;
+}
+/* Glass stays within the touched control. Opposite edges pick up the light. */
+.ay-seat{position:relative}
+:is(button,a,summary,[role=button]) > .ay-caustic{
+  display:block;position:absolute;inset:0;z-index:4;isolation:isolate;overflow:hidden;
+  width:auto;height:auto;max-width:none;min-height:0;margin:0;padding:0;align-self:auto;
+  border:0;border-radius:inherit;pointer-events:none;user-select:none;
+  background:radial-gradient(ellipse 90px 58px at var(--ax) var(--ay),#fffbe94a,#e6fcff17 57%,transparent);
+  box-shadow:inset 0 1px 1px #fff8,inset 0 -1px 2px #87bfd542;
+}
+.ay-caustic:before{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:
+    radial-gradient(ellipse 41% 20% at var(--ax) 0%,#fffdf1e3,#fffef04a 43%,transparent),
+    radial-gradient(ellipse 44% 19% at calc(100% - var(--ax)) 100%,#dbf6ffd6,#d2f7ff42 42%,transparent);
+  box-shadow:inset 0 1px 3px #ffffff4d,inset 0 -2px 3px #85c0d434;
+  animation:ay-glint .4s ease-in-out both;
+}
+@keyframes ay-glint{
+  0%{transform:translateX(var(--glide)) scale(1.01,.92);opacity:.72}
+  39%{transform:translateX(calc(var(--glide)*-.54)) scale(1.012,1.012);opacity:1}
+  75%{transform:scale(1,.985)}
+  100%{transform:none;opacity:.8}
+}
+@media(prefers-reduced-motion:reduce){
+  .ay-caustic{display:none!important}
+  button:active:not(:disabled),.ay-arrival .ay-enter:active{transform:none}
+}
+/* Only the gesture's own spring compresses the surface. */
+:is(button,a.ay-enter):has(> .ay-caustic):active:not(:disabled){transform:none}
+body button:is(.primary,.ghost,.undo,.chip,.gold),.checkDevice button.digits{
+  -webkit-backdrop-filter:blur(9px) saturate(1.22);backdrop-filter:blur(9px) saturate(1.22);
+  background:var(--dew-clear);box-shadow:var(--dew-shadow);border-color:transparent;
+}
+body button.primary,body button.gold:enabled,.checkDevice button.digits{background:var(--dew-sky);color:#132f40}
+body button.undo,button.chip.chosen{background:var(--dew-sun);color:#774518}
+button.chip.chosen{border-color:#c28a42a1}
+button.primary.danger{background:linear-gradient(142deg,#fff1ebdf,#eaac936a);color:#802414}
+button:is(.subtle,.inline,.right,.method,.counter){border-radius:25px}
+@media (prefers-contrast:more),(prefers-reduced-transparency:reduce){
+  body button:is(.primary,.ghost,.undo,.chip,.gold),.checkDevice button.digits{border:1px solid currentColor;background-color:white}
+  button.chip.chosen{background:#ffe5b7}
+}
+/* The checklist keeps its round tap target. Ink and gold still distinguish completion. */
+.check .seal{
+  background:radial-gradient(ellipse at 34% 8%,#fff 4%,#fbfefd87 30%,transparent 63%),linear-gradient(145deg,#d0e5ec78,#fff9,#bbd6e224);
+  border:1px solid #809ca9aa;box-shadow:inset 0 1px 2px white,inset 0 -2px 3px #84adbf33,0 2px 5px #44687812
+}
+.done .check .seal,.check.done .seal{
+  color:#744213;border-color:#c58e4fa3;background:var(--dew-sun);
+  box-shadow:inset 0 1px 1px #fff9ec,inset 0 -3px 3px #cb853d2b,0 2px 7px #bd793f1f
+}
