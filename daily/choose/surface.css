@@ -1,6 +1,5 @@
-@font-face{font-family:Song;src:url(../song.woff2) format("woff2");font-weight:400 650;font-display:swap}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-:root{color-scheme:light;--ink:#17364b;--sub:#486170;--muted:#546c78;--paper:#fbfaf7;--line:#45657b25;--accent:#956126;--ease:cubic-bezier(.17,.78,.2,1);font:500 16px/1.55 'Songti SC',STSong,Song,"Noto Serif CJK SC",SimSun,serif;-webkit-text-size-adjust:100%;color:var(--ink);background:#edf2f5}
+:root{color-scheme:light;--ink:#17364b;--sub:#486170;--muted:#546c78;--paper:#fbfaf7;--line:#45657b25;--accent:#956126;--ease:cubic-bezier(.17,.78,.2,1);font:500 16px/1.55 var(--song-stack,Song,"Songti SC",STSong,"Noto Serif CJK SC",SimSun,serif);-webkit-text-size-adjust:100%;color:var(--ink);background:#edf2f5}
 body{min-height:100svh;display:flex;justify-content:center;background:linear-gradient(141deg,#dce9f6,#fbf7ed 52%,#dfeaf0)}
 button,summary{font:inherit;color:inherit;letter-spacing:.04em;border:0;background:none;touch-action:manipulation;cursor:pointer;-webkit-user-select:none;user-select:none}
 button{display:flex;align-items:center;justify-content:center;border-radius:100px;min-height:44px;position:relative}

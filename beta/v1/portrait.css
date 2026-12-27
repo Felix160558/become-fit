@@ -1,4 +1,15 @@
-/* Keep the submission notice in the glass buttons' lower margin. */
+/* Cloud use is explained in More and agreed to before the first selection. */
+#sheet:has(.face-permit){width:min(88vw,344px);padding:24px 22px 18px}
+#sheetBody:has(.face-permit){
+ display:grid;grid-template-columns: .8fr 1.3fr;column-gap:10px;align-items:center
+}
+#sheetBody:has(.face-permit) :is(h2,.sheetText){grid-column:1/-1}
+#sheetBody:has(.face-permit) h2{margin-bottom:8px;letter-spacing:.08em;font-weight:550}
+#sheetBody:has(.face-permit) .sheetText{margin-bottom:18px;line-height:1.72;text-wrap:pretty}
+#sheetBody:has(.face-permit) button{min-height:46px;margin:0;border:0;border-radius:30px;font-size:15px}
+#sheetBody:has(.face-permit) .dim{grid-area:3/1;background:none;box-shadow:none}
+#sheetBody .face-permit{grid-area:3/2;color:white;background:linear-gradient(130deg,#31576a,#173c51)}
+/* Only body preview and local mock mode retain an inline status. */
 .use-hint {
  position:absolute;left:3%;right:3%;bottom:calc((var(--base) - 18px) * .52);
  color:#344e60;line-height:18px;font-size:clamp(11px,3cqw,13px);text-align:center;
@@ -25,7 +36,6 @@
 .result .line em{display:inline-flex;align-items:center;gap:14px}
 .result .line em:after{content:'';width:6px;height:6px;margin:0 5px 2px 0;border-bottom:1px solid currentColor;border-right:1px solid currentColor;transform:rotate(45deg)}
 .result .line:active{opacity:.65}
-.result .tag{font-size:clamp(12px,3.4cqw,15px)}
 .result .total{min-height:44px;align-items:baseline}
 #sheet .sheetText{white-space:pre-line}
 #sheet .largePhoto{display:block}

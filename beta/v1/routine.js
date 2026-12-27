@@ -117,7 +117,7 @@ window.AydewRoutine=(()=>{
    if(seq===attempt)show();
   };
   w.onerror=()=>{clearTimeout(timer);fail()};
-  w.src='../daily/choose/index.html?v=week1';
+  w.src='../daily/choose/index.html?v=week2';
   byId('shell').append(w);
  }
  function attachWeek(doc){
@@ -170,12 +170,10 @@ window.AydewRoutine=(()=>{
    pull.onclick=()=>actions.portrait();
   }else if(pull&&!pull.hidden&&(!read('aydew-beta-v1')||!profile()))pull.hidden=true;
  }
- const fontURL=new URL('v1/song.woff2?v=34',location.href).href;
  function placeStyle(doc){
   // The diary CSP allows inline styles, but rejects injected stylesheet links.
   const style=doc.createElement('style');
-  style.textContent=`@font-face{font-family:AydewText;src:url("${fontURL}") format('woff2');font-weight:400 650;font-display:swap}
-  :root{--text-song:AydewText,"Songti SC",STSong,"Noto Serif CJK SC",SimSun,serif;--song:var(--text-song);--sans:var(--text-song);--figures:var(--text-song)}
+  style.textContent=`:root{--text-song:var(--song-stack,"AYDEW Song","Songti SC",STSong,"Noto Serif CJK SC",SimSun,serif);--song:var(--text-song);--sans:var(--text-song);--figures:var(--text-song)}
   html,body,body *,body *::before,body *::after,input::placeholder,textarea::placeholder{font-family:var(--text-song)!important}
   #app .nav,.links{display:none!important}
   #app{max-width:none;width:100%}
@@ -203,8 +201,9 @@ window.AydewRoutine=(()=>{
   .hero .nav .brand{display:none}`;
   doc.head.appendChild(style);
   const hasDew=!!doc.querySelector('script[src*="assets/dew.js"]');
-  for(const id of hasDew?['galleryStyle']:['diaryGlass','galleryStyle']){
+  for(const id of ['songStyle',...(hasDew?[]:['diaryGlass']),'galleryStyle']){
    const source=byId(id);
+   if(!source)continue;
    const adopt=()=>{
     if(!source.sheet||doc!==frame?.contentDocument)return;
     const skin=doc.createElement('style');

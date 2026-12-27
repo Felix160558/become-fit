@@ -1,6 +1,5 @@
-@font-face{font-family:Song;src:url(./song.woff2?v=34) format("woff2");font-weight:400 650;font-display:swap}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
-:root{color-scheme:light;--ink:#162f43;--soft:#476471;--ease:cubic-bezier(.25,.8,.19,1);font:500 16px/1.55 Song,'Songti SC',STSong,'Noto Serif CJK SC',serif;color:var(--ink);-webkit-text-size-adjust:100%;background:#eff3f4}
+:root{color-scheme:light;--ink:#162f43;--soft:#476471;--ease:cubic-bezier(.25,.8,.19,1);font:500 16px/1.55 var(--song-stack,Song,'Songti SC',STSong,'Noto Serif CJK SC',serif);color:var(--ink);-webkit-text-size-adjust:100%;background:#eff3f4}
 body{min-height:100vh;min-height:100dvh;overflow:hidden;display:grid;place-items:center}
 button{position:relative;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;background:none;border:0;color:inherit;font:inherit;letter-spacing:.075em;min-height:44px;touch-action:manipulation;transition:opacity .4s,transform .23s var(--ease),color .4s;user-select:none}
 button:active{transform:scale(.962)}button:disabled{opacity:.45;cursor:default}button:focus-visible,[tabindex]:focus-visible{outline:2px solid #2a7684;outline-offset:2px}
@@ -124,7 +123,7 @@ h1{font-size:clamp(21px,6.1cqw,28px);font-weight:560;letter-spacing:.09em;line-h
   height:clamp(54px,calc(var(--dawn-width)*.15),66px);min-height:0;
   padding:0;border:0;border-radius:99px;
   color:#fff6e4;letter-spacing:.205em;text-indent:.205em;
-  font-family:Song,'Songti SC',STSong,'Noto Serif CJK SC',serif;
+  font-family:inherit;
   font-size:clamp(17px,calc(var(--dawn-width)*.0485),22px);font-weight:500;line-height:1.4;
   text-shadow:0 1px 7px #00132392;white-space:nowrap;text-decoration:none;
   background:linear-gradient(117deg,#f5d8a820 0%,#e8eeec06 48%,#b9d9ee0a 100%),linear-gradient(175deg,#c5d8e51a,#132d4380 92%);

@@ -60,6 +60,7 @@ bindEntry($('enter'),still,()=>{
 });
 function capture(){
  const c=guide[mode],face=mode==='face';
+ const hint=face?(local?'仅限测试素材 · 选好即模拟生成':''):'仅在本机预览 · 不上传或评分';
  const picks=`<button type="button" class="pill" data-do="camera" aria-label="拍照">${svg('take')}</button>
  <button type="button" class="pill" data-do="library" aria-label="相册">${svg('album')}</button>`;
  const alt=face?'正脸，目视镜头':'正面站立，从头到脚完整入镜';
@@ -68,11 +69,11 @@ function capture(){
  <div class="dots"><button aria-label="示例一" data-i="0"></button><button aria-label="示例二" data-i="1"></button></div>`;
  ui.innerHTML=`<div class="surface capture">${sample}
 
- <div class="bar photo-actions">${picks}</div><div id="useHint" class="use-hint"></div></div>`;
+ <div class="bar photo-actions">${picks}</div>${hint?'<div id="useHint" class="use-hint">'+hint+'</div>':''}</div>`;
  if(!water.src)water.src='v1/C.webp';
- $('useHint').textContent=face?(local?'仅限测试素材 · 选好即模拟生成':'仅限成年本人 · 选好即授权发送给 OpenAI 评分和出图'):'仅在本机预览 · 不上传或评分';
  ui.querySelectorAll('.photo-actions button').forEach(el=>{
-   el.setAttribute('aria-describedby','useHint');
+   if(hint)el.setAttribute('aria-describedby','useHint');
+   else if(!portraitAgreed)el.setAttribute('aria-haspopup','dialog');
    bindPhotoGlass(el);
  });
  $('camera').setAttribute('capture',face?'user':'environment');
@@ -279,6 +280,8 @@ async function prepare(f){
 const {vault,relay}=window;
 const local=relay?.endpoint?.startsWith('http://127.0.0.1:');
 const guide={face:{example:0},body:{example:0}};
+// Consent is scoped to this capture visit. It never follows another device or session.
+let portraitAgreed=false;
 let mode='face',stage='boot',pick=null,revision=0,busy=false;
 let ticket=null,pending=null,front=null,ideal=null,report=null,expires=0,bodyPreview=null;
 let alarm,toast,previous='capture',serial=0,queuedUntil=0,view='ideal',problem=null;
@@ -413,9 +416,31 @@ function dialog(title,message,actions=''){
  const copy=$('sheetBody').querySelector('p');copy.textContent=message;copy.hidden=!message;
  sheet.showModal();$('sheetTitle').focus({preventScroll:true});
 }
+let weekToDelete=null;
+async function deleteWeek(){
+ const target=weekToDelete;weekToDelete=null;
+ if(!target||busy)return;
+ busy=true;
+ try{
+  const current=await vault.weekTicket();
+  if(!current?.until||current.job!==target)return notice('本机记录已更新');
+  await vault.forget(current);
+  notice('已删除文字计划资格');
+ }catch{notice('未确认删除，请联网重试。')}
+ finally{busy=false}
+}
 function privacy(){
- dialog('照片与隐私',local?'仅使用测试素材，不发送给 OpenAI。':
- '「今日拍照」只在本机留影并检查光线和取景。身材照只在当前页预览。\n\n「生成理想照」只选成年后的本人正脸。拍照确认或选好即授权提交。正脸经 Supabase 加密中转，由 AYDEW 在 Mac 解密后发给 OpenAI 生成一张理想照，并对两张照片评分。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n处理完成后清除中转输入，结果在中转保留 24 小时。起点、理想照和评分会加密保存在当前浏览器的「我的资料」里，可分别删除。清除网站数据或设备回收存储会丢失本机记录。');
+ weekToDelete=null;
+ dialog('隐私与数据',local?'仅使用测试素材，不发送给 OpenAI。':
+ '「今日拍照」只在本机留影并检查光线和取景。身材照只在当前页预览。\n\n「生成理想照」仅限成年本人。确认授权并选定照片后，正脸照经 Supabase 加密中转，由 AYDEW 在 Mac 解密后发给 OpenAI 生成一张理想照，并对两张照片评分。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n处理完成后清除中转输入，结果在中转保留 24 小时。起点、理想照和评分会加密保存在当前浏览器的「我的资料」里，可分别删除。清除网站数据或设备回收存储会丢失本机记录。');
+ if(!validLink||!vault.weekTicket)return;
+ const at=revision;
+ vault.weekTicket().then(t=>{
+  if(!t?.until||!sheet.open||revision!==at)return;
+  weekToDelete=t.job;
+  $('sheetBody').querySelector('p').textContent+='\n\n影像到期后，文字计划资格可从原任务开始保留至第七天，实际以服务端为准。';
+  $('sheetBody').lastElementChild.insertAdjacentHTML('beforebegin',b('deleteWeek','删除文字计划资格'));
+ }).catch(()=>{});
 }
 function menu(){
  if(busy)return;
@@ -429,7 +454,7 @@ function menu(){
   pair&&stage==='pair'&&b('save','保存理想照'),
   stage!=='plan'&&b('plan','七日计划'),
   stage==='plan'&&routine.eligible()&&b('visitToday',routine.wasPhoto()?'今日照片':'今日拍照'),
-  b('info','照片与隐私'),
+  b('info','隐私与数据'),
   ticket&&!isActivity()&&b('delete','删除本次任务')
  ];
  const expiry=pair?(expires===Infinity?'起点与理想已保存在本机。':'本机尚未保存这组影像。中转至 '+new Date(expires).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+'。'):'';
@@ -473,6 +498,7 @@ function render(){
  }
 }
 function to(next){
+ if(next!=='capture')portraitAgreed=false;
  resetOverlay();stage=next;render();
 }
 function issue(title,copy,btn,action){
@@ -525,7 +551,7 @@ for(const k of ['face','body'])$(k).onclick=()=>{if(stage==='capture'&&mode!==k)
 let sculpture=null;
 function meter(n,title){
  if(stage!=='waiting'){
-  resetOverlay();stage='waiting';render();
+  portraitAgreed=false;resetOverlay();stage='waiting';render();
   ui.innerHTML='<div class="surface waiting"><div class="sculpture" aria-hidden="true"><canvas class="mist"></canvas><div class="soft-gem"></div><canvas class="jade"></canvas><canvas class="shine"></canvas></div><div class="meter"><span id="progressValue" hidden aria-hidden="true"></span><div id="progressBar" role="progressbar" aria-label="照片进度" aria-valuemin="0" aria-valuemax="100"><i></i></div><p class="note" role="status" aria-atomic="true"></p></div></div>';
   const stageNode=ui.querySelector('.waiting');
   try{sculpture=window.AydewJade.mount(stageNode,reduced.matches)}
@@ -538,11 +564,23 @@ function meter(n,title){
  if(node.textContent!==title)node.textContent=title;
  try{sculpture?.update(n)}catch{sculpture?.stop();sculpture=null;ui.querySelector('.waiting').classList.add('no-gl')}
 }
-function choose(which){
+function choose(which,agreed=false){
  if(busy||ticket||stage!=='capture'||!validLink)return;
  if(Date.now()>=until)return openCapture();
+ if(mode==='face'&&!local&&!portraitAgreed){
+  if(!agreed){
+   const camera=which==='camera';
+   dialog('生成理想照','仅限成年本人。选定的照片将发送给 OpenAI 评分和出图。',
+    b(camera?'allowCamera':'allowLibrary',camera?'同意并拍照':'同意并选图','face-permit'));
+   sheet.querySelector('.dim').textContent='取消';
+   return;
+  }
+  portraitAgreed=true;
+  for(const btn of ui.querySelectorAll('.photo-actions button'))btn.removeAttribute('aria-haspopup');
+ }
+ // Keep the native iOS picker in the original click, including the consent action.
  const input=$(which);
- pick={input,mode,revision};input.value='';input.click();
+ pick={input,mode,revision,approved:local||portraitAgreed};input.value='';input.click();
 }
 for(const input of [$('camera'),$('library')]){
  input.oncancel=()=>{if(pick?.input===input)pick=null};
@@ -559,7 +597,7 @@ for(const input of [$('camera'),$('library')]){
     releaseBody();bodyPreview=image.url;to('body');return;
    }
    free(image.url);
-   if(!proof(pass)||Date.now()>=until)return openCapture();
+   if(!stamp.approved||!proof(pass)||Date.now()>=until)return openCapture();
    meter(2,'正在加密照片');
    const job=await vault.prepare([image.blob],pass.invite,null,{ticket:pass.permit,consent:'aydew-openai-portrait-1'});
    ticket=job.task;pending=job.data;
@@ -726,7 +764,10 @@ async function resume(){
    if(s!==serial)return;
    if(actual===undefined)return schedule(4000);
    if(actual?.job!==t.job||actual.confirmed!==t.confirmed)return schedule(100);
-   await vault.drop(t);discard();ticket=pending=null;
+   await vault.drop(t,t.confirmed===true);
+   if(s!==serial)return;
+   discard();ticket=pending=null;
+   if(t.confirmed)return issue('任务已结束','影像已过期、已删除或未能提交。','七日计划',directPlan);
    return issue('任务已结束','影像已过期、已删除或未能提交。',enabled()?'返回拍照':'七日计划',enabled()?openCapture:directPlan);
   }
   if(report&&Date.now()<expires){ui.hidden=false;schedule(15000);return}
@@ -740,22 +781,19 @@ function drawPair(changed=false){
  if(expires<=Date.now())return resume();
  if(!front)view='ideal';
  const goal=view==='ideal',tag=goal?'理想的你':'现在的你';
- const copy=goal?'AI 造型预览':'本人实拍';
  const compareMark='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M8 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3M16 5h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-3"/></svg>';
  ui.innerHTML='<div class="scroll result'+(changed?' comparing':'')+'" data-view="'+view+'">'+
  b('enlarge','<img alt="'+tag+'" draggable="false">','portrait')+
- '<div class="summary"><h1>'+tag+'</h1><span class="tag">'+copy+'</span>'+
+ '<div class="summary"><h1>'+tag+'</h1>'+
  b('score',fmt(report[view])+'<small> / 10</small>','total')+'</div>'+
  '<div class="lines" role="group" aria-label="AI 影像参考分 · 轻点分项查看建议"></div>'+
  '<div class="nexts">'+(front?b('compare',compareMark+(goal?'对照原照':'查看理想照'),'minor'):b('save','保存理想照','minor'))+
- b('plan','开启七日计划'+svg('arrow'),'pill')+'</div></div>';
+ b('plan','解锁理想的你'+svg('arrow'),'pill')+'</div></div>';
  const image=ui.querySelector('.portrait img');
- image.onload=()=>{
-  const ratio=image.naturalWidth/image.naturalHeight;
-  if(ratio<.61||ratio>.97)image.classList.add('uncropped');
- };
+ image.alt=goal?'AI 生成的理想照':'本人原照';
  image.src=goal?ideal:front;
- ui.querySelector('.portrait').setAttribute('aria-label','放大'+tag);
+ ui.querySelector('.portrait').setAttribute('aria-label','放大'+image.alt);
+ ui.querySelector('[data-do="plan"]').setAttribute('aria-label','解锁理想的你，开启七日计划');
  ui.querySelector('.total').setAttribute('aria-label','查看评分依据，'+fmt(report[view])+' 分');
  const lines=ui.querySelector('.lines');
  for(const [i,row] of report.rows.entries()){
@@ -799,6 +837,10 @@ async function erase(){
 }
 function act(action){
  if(!action||skipClick)return;
+ if(action==='allowCamera'||action==='allowLibrary'){
+  if(!sheet.open||mode!=='face'||stage!=='capture'||!sheet.querySelector('.face-permit[data-do="'+action+'"]'))return;
+  sheet.close();return choose(action==='allowCamera'?'camera':'library',true);
+ }
  if(sheet.open)sheet.close();
  if(action==='camera'||action==='library')return choose(action);
  if(action==='again'||action==='face')return change(action==='face'?'face':mode);
@@ -809,6 +851,8 @@ function act(action){
  if(action==='initial'){mode='face';return openCapture()}
  if(action==='portraitHome')return openPortrait();
  if(action==='info')return privacy();
+ if(action==='deleteWeek'&&weekToDelete)return dialog('删除文字计划资格？','删除后无法再用本次资格生成 AI 计划。已保存的计划、相册和打卡记录保留。',b('eraseWeek','确认删除'));
+ if(action==='eraseWeek')return deleteWeek();
  if(action==='resolve')return problem?.action();
  if(action==='plan')return openPlan();
  if(action==='switchGoal')return openPlan(true);
@@ -826,7 +870,7 @@ function act(action){
  if(action==='save'){
   const a=document.createElement('a');a.href=ideal;a.download='AYDEW.jpg';document.body.appendChild(a);a.click();a.remove();return;
  }
- if(action==='score')return dialog('评分依据',report.method+'\n\n实拍 '+fmt(report.current)+'　→　理想 '+fmt(report.ideal));
+ if(action==='score')return dialog('评分依据','理想照由 AI 生成，仅作造型参考。\n'+report.method+'\n\n实拍 '+fmt(report.current)+'　→　理想 '+fmt(report.ideal));
  if(/^row[0-5]$/.test(action)){
   const row=report.rows[+action.slice(-1)];
   dialog(row.name,'实拍 '+fmt(row.current)+'　→　理想 '+fmt(row.ideal)+'\n\n'+row.tip);

@@ -99,19 +99,47 @@ async function open(){
   request.onsuccess=()=>resolve(request.result);
   request.onerror=request.onblocked=()=>reject(Error('storage'));
  });
- const t=await ticket();
+ const t=batch?await weekTicket(false):await ticket();
  if(t&&'frontBox' in t&&!fresh(t))await clearFront(t);
  try{if(t)localStorage.setItem(id,'active');else localStorage.removeItem(id)}catch{}
  return t;
 }
-async function drop(task){
+// The batch alone can retire an expired portrait into a text-only handle.
+// No new database or authority: the server checks the owner on every request.
+const weekSlot='week-auth-v1',weekLife=7*86400000;
+const weekTicket=(includeWeek=true)=>batch?store('readwrite',s=>{
+ const photo=s.get(slot),week=s.get(weekSlot);
+ let retained;
+ week.onsuccess=()=>{
+  if(!week.result)return;
+  const now=Date.now(),until=week.result.until;
+  if(photo.result||!Number.isSafeInteger(until)||until<=now||until>now+weekLife)s.delete(weekSlot);
+  else retained=week.result;
+ };
+ // Never fall back if another receipt (including a pending one) is active.
+ return {get result(){return photo.result??(includeWeek?retained:undefined)}};
+}):ticket();
+async function drop(task,retire=false){
  await store('readwrite',s=>{
   const key=s.get(slot);
   key.onsuccess=()=>{
    const row=key.result;
-   if(row?.job!==task.job)return;
+   if(batch&&!retire){
+    const saved=s.get(weekSlot);
+    saved.onsuccess=()=>{
+     if(saved.result?.job===task.job&&saved.result.owner===task.owner)s.delete(weekSlot);
+    };
+   }
+   if(row?.job!==task.job||row.owner!==task.owner)return;
+   if(retire&&row.confirmed!==task.confirmed)return;
    // A stale recovery must never discard a retried or confirmed replacement.
    if(task.previous&&(row.confirmed||row.lastAttempt!==task.lastAttempt))return;
+   if(batch&&retire&&row.confirmed===true&&!row.previous){
+    const {job,owner,key,confirmed}=row;
+    const until=row.began+weekLife,now=Date.now();
+    if(Number.isSafeInteger(until)&&until>now&&until<=now+weekLife)s.put({job,owner,key,confirmed,until},weekSlot);
+    else s.delete(weekSlot);
+   }
    s.delete(slot);
   };
  });
@@ -160,7 +188,11 @@ async function prepare(photos,invite,previous=null,approval=null){
    task.previous=current;
    return task;
   });
- }else await store('readwrite',s=>s.add(task,slot));
+ }else await store('readwrite',s=>{
+  // Invalidate the prior identity atomically. A failed add rolls both back.
+  if(batch)s.delete(weekSlot);
+  return s.add(task,slot);
+ });
  const check=await ticket();
  if(check?.job!==job||check.key?.type!=='secret'||check.key.extractable)fail('storage');
  try{localStorage.setItem(id,'active')}catch{}
@@ -233,7 +265,7 @@ async function report(task,i=7){
     !validPortraitSide(data,'current')||!validPortraitSide(data,'ideal'))fail('invalid');
  return data;
 }
-window.vault=Object.freeze({pilot,pilotId,batch,open,ticket,prepare,photo,report,front,clearFront,drop,confirmReceipt,
+window.vault=Object.freeze({pilot,pilotId,batch,open,ticket,weekTicket,prepare,photo,report,front,clearFront,drop,confirmReceipt,
  restore,
  async viewed(t){
   if(!t.unseen)return;

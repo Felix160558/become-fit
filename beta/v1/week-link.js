@@ -115,7 +115,7 @@ function setup(){
 }
 async function receipt(host,signal,prior){
  ensure(signal);
- const t=await host.vault.ticket();
+ const t=await (host.vault.weekTicket||host.vault.ticket)();
  ensure(signal);
  if(!t||t.confirmed!==true||typeof t.job!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(t.job)||
   typeof t.owner!=='string'||!/^[a-f0-9]{64}$/.test(t.owner)||t.key?.type!=='secret'||t.key.extractable!==false||

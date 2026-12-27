@@ -144,6 +144,7 @@ function open(m){
  if(beta){
   if(blocked(m))return readOnly(m);
   prefill(m);
+  if(!pending[m]&&endedAccess(jobs[m]?.error))abort(m);
   if(!jobs[m]&&resumeOriginal(m))day=0;
  }
  if(jobs[m]){day=0;return result()}
@@ -207,7 +208,7 @@ function hold(info){
  draw('hold',sub(Q.goals[id],title,message)+btn('home','先看其他项目'+arrow,'cta')+link('edit.'+key,'修改刚才的选择'));
 }
 let reviewSeq=0,approved='';
-function phoneReview(info,rows){
+function phoneReview(info,rows,keep){
  const m=id,seq=++reviewSeq,previous=plans[m],job=jobs[m];
  approved='';
  const old=previous&&same(previous.facts,info.facts);
@@ -218,7 +219,7 @@ function phoneReview(info,rows){
   const target=view.querySelector('.sticky');
   if(target)target.innerHTML=label+'<p class="caption">'+esc(caption)+'</p>'+second;
  };
- draw('review',sub(Q.goals[m]+'　·　确认偏好','按这样安排，好吗？','点任意一行都能改。')+'<section class="summary">'+rows+'</section><div class="sticky"></div>');
+ draw('review',sub(Q.goals[m]+'　·　确认偏好','按这样安排，好吗？','点任意一行都能改。')+'<section class="summary">'+rows+'</section><div class="sticky" aria-live="polite"></div>',keep);
  if(job)return render(btn('continue','回到本次安排'+arrow,'cta'),'不会重复提交');
  if(old&&previous.source==='live')return render(btn('continue','查看本次安排'+arrow,'cta'),'已保存在这台设备');
  if(completed.has(m))return render(btn('continue','查看已完成的安排'+arrow,'cta'),'今天已打勾，撤销完成后才能替换。');
@@ -230,7 +231,7 @@ function phoneReview(info,rows){
   if(page!=='review'||seq!==reviewSeq||id!==m||JSON.stringify(active(m).facts)!==signature)return;
   if(!ok){
    const localButton=old?btn('continue','查看本机计划'+arrow,'cta'):local();
-   return render(localButton,'AI 暂未连接。本机按选择安排，无需上传。',link('review','重新检查连接'));
+   return render(localButton,'AI 暂不可用。已保留选择，无需重传照片。',link('review','重新检查连接'));
   }
   approved=signature;
   render(btn('plan','同意并生成七日'+Q.goals[m]+'计划'+arrow,'cta warm'),
@@ -253,14 +254,17 @@ function phoneMake(local){
  job.date=stamp;jobs[m]=job;pending[m]={date:stamp,request:job.request};
  return receive(m,job,false);
 }
+const endedAccess=code=>['http-403','http-410','expired','quota','denied','missing'].includes(code);
+const finalError=code=>endedAccess(code)||['locked','http-409','http-422','incomplete','unavailable','invalid','storage'].includes(code);
 function phoneFailure(job,art,keep){
- const code=job.error,missing=['http-403','http-410','locked','http-409','http-422','incomplete','expired','quota','unavailable','denied','invalid','missing'].includes(code);
+ const code=job.error,missing=finalError(code);
  const title=code==='paused'?'上次的安排还没取回':missing?'这次没能生成计划':'连接中断了';
- const text=plans[id]?'原计划和打卡都已保留。':'选择还在，可以先用本机计划。';
+ const text=plans[id]?'原计划和打卡都已保留。':missing?'已保留选择，无需重传照片。':'选择还在，可以先用本机计划。';
  draw('result',art+'<section class="reading"><h2>'+title+'</h2><p class="copy">'+text+'</p></section>'+
  (!missing?btn('resume','查看原进度'+arrow,'cta'):'')+
  (plans[id]?btn('previous','回到原计划',missing?'cta':'text'):'')+
- btn('local','使用本机计划',missing&&!plans[id]?'cta':'text')+link('review','调整我的选择'),keep);
+ btn('local','使用本机计划',missing&&!plans[id]?'cta':'text')+
+ (missing?link('recheck','重新检查连接'):link('review','调整我的选择')),keep);
 }
 function launchPhone(){
  app.classList.add('embedded');
@@ -270,23 +274,29 @@ function launchPhone(){
  journal.init();
  function show(){
   if(!ready||refreshDay())return;
-  if(page==='review')review();
+  if(page==='review')review(true);
   if(page==='home')home();
  }
  function rootEvents(){
   window.AydewWeekView=Object.freeze({show,sync:refreshDay});
-  addEventListener('pageshow',refreshDay);
-  addEventListener('online',()=>{if(ready&&page==='review')review()});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDay()});
+  // Refresh eligibility after returning from verification. This path only
+  // sends the module to the host, never the answers or a generation request.
+  const checkAgain=()=>{
+   if(!ready||document.hidden||window.frameElement?.hidden||refreshDay())return;
+   if(page==='review')review(true);
+  };
+  addEventListener('pageshow',e=>{if(e.persisted)checkAgain()});
+  addEventListener('online',checkAgain);
+  document.addEventListener('visibilitychange',checkAgain);
  }
 }
 
-function review(){
+function review(keep=false){
  const info=active();
  if(info.state!=='ready')return resume();
  const rows=Q.questions[id].filter(q=>Object.hasOwn(info.facts,q.key)).map(q=>
   btn('edit.'+q.key,'<span>'+Q.label(id,q.key)+'</span><b>'+esc(q.choices[info.facts[q.key]])+'</b>'+right,'pickrow')).join('');
- if(beta)return phoneReview(info,rows);
+ if(beta)return phoneReview(info,rows,keep);
  const known=plans[id]||jobs[id];
  const label=known?'查看本次安排':(stream.live?'同意并生成七日':'生成七日')+Q.goals[id]+'计划';
  const caption=known?'沿用这次选择':stream.live?'仅提交本项选择，由 OpenAI 生成文字。照片不发送。':stream.demo?'离线演示　·　示例可修改，不扣费':'本地规则示例　·　不扣费';
@@ -335,7 +345,13 @@ async function receive(m,job,replay){
   delete jobs[m];install(m,plan);refresh();
  }catch(e){
   if(!valid())return;
-  job.error=e.message||'incomplete';job.cards=[];if(m===id)day=0;refresh();
+  job.error=e.message||'incomplete';job.cards=[];if(m===id)day=0;
+  // A definitive refusal cannot be resumed after a relaunch. Keep the
+  // questionnaire and previous plan. A network failure still keeps its ID.
+  if(beta&&endedAccess(job.error)&&pending[m]?.request.requestId===job.request.requestId){
+   delete pending[m];stash();
+  }
+  refresh();
  }finally{clearTimeout(timer)}
 }
 function progress(job){
@@ -414,7 +430,13 @@ function act(el){
  if(cmd==='open')open(v);
  if(cmd==='choose')choose(v);
  if(cmd==='edit')revisit(v);
- if(cmd==='review')review();
+ if(cmd==='review')review(beta&&page==='review');
+ if(cmd==='recheck'&&beta&&finalError(jobs[id]?.error)){
+  // A definitive rejection used to loop from the review back to itself.
+  // A dropped connection must instead resume using the original request.
+  abort(id);delete pending[id];stash();
+  return review();
+ }
  if(cmd==='home')home();
  if(cmd==='plan')make();
  if(cmd==='diary'&&beta)return leavePhone();
