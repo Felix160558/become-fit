@@ -424,7 +424,7 @@ function menu(){
   ticket&&!isActivity()&&b('delete','删除本次任务')
  ];
  const expiry=pair?(expires===Infinity?'起点与理想已保存在本机。':'本机尚未保存这组影像。中转至 '+new Date(expires).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+'。'):'';
- dialog('AYDEW · 内测 1.2',expiry,choices.filter(Boolean).join(''));
+ dialog('AYDEW · 内测 1.3',expiry,choices.filter(Boolean).join(''));
 }
 function free(url){if(url)URL.revokeObjectURL(url)}
 function discard(){
@@ -432,6 +432,7 @@ function discard(){
 }
 function releaseBody(){free(bodyPreview);bodyPreview=null}
 function render(){
+ if(stage!=='waiting'&&sculpture){sculpture.stop();sculpture=null}
  for(const dispose of photoCleanup.splice(0))dispose();
  shell.dataset.mode=mode;shell.dataset.stage=stage;
  $('arrival').hidden=stage!=='arrival'&&!$('arrival').classList.contains('ay-crossing');
@@ -512,15 +513,21 @@ function back(){
 $('back').onclick=back;
 $('more').onclick=menu;
 for(const k of ['face','body'])$(k).onclick=()=>{if(stage==='capture'&&mode!==k)change(k)};
+let sculpture=null;
 function meter(n,title){
  if(stage!=='waiting'){
   resetOverlay();stage='waiting';render();
-  ui.innerHTML='<div class="surface waiting"><div class="meter"><div class="figure"><span id="progressValue"></span><small>%</small></div><div id="progressBar" role="progressbar" aria-label="照片进度" aria-valuemin="0" aria-valuemax="100"><i></i></div><p class="note" role="status"></p></div></div>';
+  ui.innerHTML='<div class="surface waiting"><div class="sculpture" aria-hidden="true"><canvas class="mist"></canvas><div class="soft-gem"></div><canvas class="jade"></canvas><canvas class="shine"></canvas></div><div class="meter"><span id="progressValue" hidden aria-hidden="true"></span><div id="progressBar" role="progressbar" aria-label="照片进度" aria-valuemin="0" aria-valuemax="100"><i></i></div><p class="note" role="status" aria-atomic="true"></p></div></div>';
+  const stageNode=ui.querySelector('.waiting');
+  try{sculpture=window.AydewJade.mount(stageNode,reduced.matches)}
+  catch{stageNode.classList.add('no-gl')}
  }
  $('progressValue').textContent=n;
  $('progressBar').setAttribute('aria-valuenow',n);
  $('progressBar').firstElementChild.style.transform='scaleX('+n/100+')';
- ui.querySelector('.note').textContent=title;
+ const node=ui.querySelector('.note');
+ if(node.textContent!==title)node.textContent=title;
+ try{sculpture?.update(n)}catch{sculpture?.stop();sculpture=null;ui.querySelector('.waiting').classList.add('no-gl')}
 }
 function choose(which){
  if(busy||ticket||stage!=='capture'||!validLink)return;
@@ -608,7 +615,7 @@ async function receive(t,state,s){
   const pair={raw,photo,score};
   const saved=await library.save(t,pair,valid).catch(()=>({state:'error'}));
   if(!await owns())return;
-  meter(100,'理想照已送达');await delay(reduced.matches?50:540);
+  meter(100,'理想照已送达');await delay(reduced.matches?50:655);
   if(!await owns())return;
   expires=Date.parse(state.expires);front=a;ideal=z;report=score;a=z=null;view='ideal';
   if(saved.state==='saved')expires=Infinity;
@@ -719,20 +726,26 @@ async function resume(){
   schedule(9500);
  }
 }
-function drawPair(){
+function drawPair(changed=false){
  if(!report)return;
  if(expires<=Date.now())return resume();
  if(!front)view='ideal';
  const goal=view==='ideal',tag=goal?'理想的你':'现在的你';
  const copy=goal?'AI 造型预览':'本人实拍';
- ui.innerHTML='<div class="scroll result"><div class="hero">'+
- b('enlarge','<img alt="'+tag+'">','portrait')+
- '<div><div class="tag">'+copy+'</div><h1>'+tag+'</h1>'+
- b('score',fmt(report[view])+'<small> / 10</small>','total')+'</div></div>'+
- '<div class="lines"></div><p class="note">AI 影像参考分 · 轻点分项查看建议</p>'+
- '<div class="nexts">'+b('plan','开启七日计划'+svg('arrow'),'pill')+
- (front?b('compare',goal?'对照原照':'查看理想照','minor'):b('save','保存理想照','minor'))+'</div></div>';
- ui.querySelector('.portrait img').src=goal?ideal:front;
+ const compareMark='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M8 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3M16 5h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-3"/></svg>';
+ ui.innerHTML='<div class="scroll result'+(changed?' comparing':'')+'" data-view="'+view+'">'+
+ b('enlarge','<img alt="'+tag+'" draggable="false">','portrait')+
+ '<div class="summary"><h1>'+tag+'</h1><span class="tag">'+copy+'</span>'+
+ b('score',fmt(report[view])+'<small> / 10</small>','total')+'</div>'+
+ '<div class="lines" role="group" aria-label="AI 影像参考分 · 轻点分项查看建议"></div>'+
+ '<div class="nexts">'+(front?b('compare',compareMark+(goal?'对照原照':'查看理想照'),'minor'):b('save','保存理想照','minor'))+
+ b('plan','开启七日计划'+svg('arrow'),'pill')+'</div></div>';
+ const image=ui.querySelector('.portrait img');
+ image.onload=()=>{
+  const ratio=image.naturalWidth/image.naturalHeight;
+  if(ratio<.61||ratio>.97)image.classList.add('uncropped');
+ };
+ image.src=goal?ideal:front;
  ui.querySelector('.portrait').setAttribute('aria-label','放大'+tag);
  ui.querySelector('.total').setAttribute('aria-label','查看评分依据，'+fmt(report[view])+' 分');
  const lines=ui.querySelector('.lines');
@@ -740,6 +753,8 @@ function drawPair(){
   const line=document.createElement('button');line.className='line';line.dataset.do='row'+i;
   const name=document.createElement('span'),value=document.createElement('em');
   name.textContent=row.name;value.textContent=fmt(row[view]);
+  line.setAttribute('aria-label',row.name+' '+value.textContent+' 分，查看建议');
+  line.setAttribute('aria-haspopup','dialog');
   line.append(name,value);lines.append(line);
  }
 }
@@ -794,7 +809,7 @@ function act(action){
  if(action==='delete'&&ticket)return dialog('删除本次任务？','清除中转记录、本机回执和本次计划目标。「我的资料」内的照片、评分和打卡记录保留，照片可在那里单独删除。',b('erase','确认删除'));
  if(action==='erase')return erase();
  if(!report)return;
- if(action==='compare') {view=view==='ideal'?'current':'ideal';return drawPair()}
+ if(action==='compare'&&front) {view=view==='ideal'?'current':'ideal';return drawPair(true)}
  if(action==='enlarge'){
   dialog(view==='ideal'?'理想的你':'现在的你','','<img class="largePhoto" alt="放大影像">'+(view==='ideal'?b('save','保存理想照'):''));
   sheet.querySelector('.largePhoto').src=view==='ideal'?ideal:front;return;
@@ -816,7 +831,8 @@ ui.addEventListener('touchend',e=>{
  if(!touch||!front||stage!=='pair')return;
  const dx=e.changedTouches[0].clientX-touch.clientX,dy=e.changedTouches[0].clientY-touch.clientY;
  if(Math.abs(dx)>45&&Math.abs(dx)>1.5*Math.abs(dy)){
-  view=dx>0?'current':'ideal';drawPair();
+  const next=dx>0?'current':'ideal';
+  if(view!==next){view=next;drawPair(true)}
  }
  touch=null;
 },{passive:true});

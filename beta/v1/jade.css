@@ -1,0 +1,71 @@
+/* One sculpture and one real status. The glow moves without advancing the job. */
+#shell[data-stage=waiting] .light{background:linear-gradient(179deg,#f6f9fc,#fcfbf7 57%,#eaf5f4)}
+#shell[data-stage=waiting] .light:before{
+ background:
+ radial-gradient(ellipse at 27% 33%,#fff2cf94,transparent 42%),
+ radial-gradient(ellipse at 69% 43%,#abedee7a,transparent 53%),
+ linear-gradient(170deg,#f8fafaab,#fcfdf9c2 41%,#f4fcfa3b 70%,#ffffff70);
+}
+#shell[data-stage=waiting] .light:after{
+ --tide:linear-gradient(165deg,transparent 32%,#0001 54%,#0004 74%,#0007 95%);
+}
+#shell[data-stage=waiting]:has(.shallows:not([hidden])) .light:after{opacity:0}
+.waiting .shallows{
+ position:absolute;z-index:-1;left:0;right:0;bottom:calc(-1 * var(--bot));width:100%;
+ height:61cqh;pointer-events:none
+}
+#shell[data-stage=waiting] .waiting{
+ --flare:0;--side:min(107cqw,calc(100cqh - var(--top) - var(--bot) - 212px),530px);
+ isolation:isolate;overflow:visible;justify-content:center;gap:0;padding-bottom:min(14.5cqh,121px);
+}
+.sculpture{
+ width:var(--side);height:var(--side);flex-shrink:0;position:relative;pointer-events:none;
+ transform:translateZ(0);isolation:isolate;
+}
+.sculpture:before{
+ content:"";position:absolute;inset:2% -12% -2%;pointer-events:none;
+ background:radial-gradient(ellipse closest-side,#fff9dcb5,transparent);
+ transform:translateY(calc(var(--drift,0)*1px));
+}
+.sculpture canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.sculpture .jade{inset:50% auto auto 50%;width:52.5%;height:52.5%;transform:translate(-50%,-50%)}
+.sculpture .soft-gem{
+ position:absolute;left:28%;top:22.5%;width:44%;height:44%;
+ opacity:0;border-radius:50%;
+ background:radial-gradient(ellipse at 27% 18%,white,transparent 14%),
+ radial-gradient(ellipse at 56% 86%,#e5fff0,transparent 33%),
+ radial-gradient(ellipse at 43% 37%,#b2ecd9,#327f7c 51%,#216364 67%,#bbfff9 75%);
+ box-shadow:0 0 25px #bef5e0,inset 0 0 10px white;
+}
+.no-gl .soft-gem{opacity:1}.no-gl .jade{visibility:hidden}
+/* A single hairline. The true stage remains available to VoiceOver. */
+.waiting .meter{
+ position:relative;z-index:1;flex:none;width:clamp(158px,49cqw,258px);
+ transform:translateZ(0);backface-visibility:hidden;isolation:isolate;
+ margin-top:clamp(-19px,-1.9cqh,-6px)
+}
+.waiting #progressBar{
+ width:100%;height:1px;border-radius:1px;position:relative;margin:0 auto;
+ background:rgba(37,91,96,.21);overflow:hidden
+}
+.waiting #progressBar i{
+ border-radius:inherit;
+ background:linear-gradient(90deg,#255762,#277571 71%,#569483 90%,#ce9d4a);
+ transition:transform .82s cubic-bezier(.16,.7,.28,1)
+}
+.waiting .meter .note{
+ position:absolute;white-space:nowrap;margin:0;padding:0;inset:0 auto auto 0;
+ width:1px;height:1px;overflow:hidden;clip-path:inset(50%);border:0
+}
+.waiting.complete #progressBar i{transition-duration:.17s}
+.waiting:after{content:"";position:absolute;inset:-40vh -8vw;z-index:2;pointer-events:none;
+ background:radial-gradient(ellipse at 44% 44%,#fffbe7 5%,#fffefa 20%,#f5ffff 52%,#fff);opacity:var(--flare)}
+#shell[data-stage=pair] .result{animation:from-light .58s cubic-bezier(.19,.7,.18,1)}
+@keyframes from-light{from{opacity:0;transform:translateY(8px);filter:brightness(1.18)}to{opacity:1;transform:none;filter:none}}
+@container(max-height:630px){
+ #shell[data-stage=waiting] .waiting{padding-bottom:12cqh;--side:min(106cqw,calc(100cqh - var(--top) - var(--bot) - 178px))}
+}
+@media(prefers-reduced-motion:reduce){
+ #shell[data-stage=pair] .result,.waiting{animation:none!important}
+ .waiting #progressBar i{transition:none!important}
+}
