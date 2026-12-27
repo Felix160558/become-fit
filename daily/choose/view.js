@@ -157,7 +157,7 @@ function draw(next,html,keep=false){
  exit.textContent=page==='home'?'重置':page==='ask'?'Later':'四项';
  exit.setAttribute('aria-label',page==='home'?'重置本周安排':page==='ask'?'Later':'全部项目');
  if(page==='review'&&beta&&host.more){
-  exit.textContent='⋯';
+  exit.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h.01M12 12h.01M21 12h.01" stroke-width="3.25"/></svg>';
   exit.setAttribute('aria-label','更多');
   exit.setAttribute('aria-haspopup','dialog');
  }else exit.removeAttribute('aria-haspopup');
