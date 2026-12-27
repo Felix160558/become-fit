@@ -90,43 +90,76 @@ window.AydewGallery=(root,{keys,rows,tiles,slot,focus,pick,open,history,personal
   }
   frame=win.requestAnimationFrame(glide);
  }
- // Only own horizontal drags. Keep native vertical scrolling and pinch zoom.
- // Without pointer support the original native scroll snap stays in place.
- if(win.PointerEvent&&win.CSS.supports('touch-action','pan-y pinch-zoom')){
+ // A finger keeps its Touch identifier even when WebKit hands scrolling
+ // to the browser and cancels the associated pointer. Never drive it twice.
+ if(win.PointerEvent||'ontouchstart' in win){
   strip.classList.add('drag-snap');
-  // Even on a wide display a single swipe can move at most one card.
-  function dragTo(x){
-   const lo=center(Math.max(0,drag.anchor-1)),hi=center(Math.min(cards.length-1,drag.anchor+1));
-   strip.scrollLeft=Math.max(lo,Math.min(hi,drag.left+drag.x-x));
-  }
-  strip.onpointerdown=e=>{
-   if(!e.isPrimary||e.button!==0)return;
+  function start(p,id,touch){
    stop();swiped=false;
-   drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:strip.scrollLeft,anchor:active};
+   drag={id,touch,x:p.clientX,y:p.clientY,left:strip.scrollLeft,anchor:active};
+  }
+  function horizontal(p){
+   if(swiped)return true;
+   const dx=p.clientX-drag.x,dy=p.clientY-drag.y;
+   if(Math.max(Math.abs(dx),Math.abs(dy))<6)return false;
+   swiped=true;
+   if(Math.abs(dy)>=Math.abs(dx)){drag=null;go(active);return false}
+   return true;
+  }
+  function dragTo(p){
+   const lo=center(Math.max(0,drag.anchor-1)),hi=center(Math.min(cards.length-1,drag.anchor+1));
+   strip.scrollLeft=Math.max(lo,Math.min(hi,drag.left+drag.x-p.clientX));
+  }
+  function finish(p){
+   // Cancel events may carry (0,0). Settle the last visible position instead.
+   if(p&&horizontal(p))dragTo(p);
+   if(!drag)return;
+   const target=nearest(strip.scrollLeft);
+   drag=null;go(target);
+  }
+  function cancel(){
+   swiped=true;if(drag)finish();
+  }
+  strip.addEventListener('touchstart',e=>{
+   if(e.touches.length!==1)return cancel();
+   const p=e.touches[0];start(p,p.identifier,true);
+  },{passive:true});
+  strip.addEventListener('touchmove',e=>{
+   if(!drag?.touch)return;
+   const p=e.touches[0];
+   if(e.touches.length!==1||p.identifier!==drag.id)return cancel();
+   if(!horizontal(p)||!e.cancelable)return;
+   // Preserve vertical scrolling and pinch. When the UA is already
+   // scrolling, its scroll events drive repaint instead of a second delta.
+   e.preventDefault();dragTo(p);
+  },{passive:false});
+  strip.addEventListener('touchend',e=>{
+   if(!drag?.touch)return;
+   const p=e.changedTouches[0];
+   if(e.touches.length||!p||p.identifier!==drag.id)return cancel();
+   finish(p);
+  },{passive:true});
+  strip.addEventListener('touchcancel',cancel,{passive:true});
+  strip.onpointerdown=e=>{
+   if(!e.isPrimary||e.button!==0||drag?.touch)return;
+   start(e,e.pointerId,false);
   };
   strip.onpointermove=e=>{
-   if(e.pointerId!==drag?.id)return;
-   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-   if(!swiped){
-    if(Math.max(Math.abs(dx),Math.abs(dy))<6)return;
-    swiped=true;
-    if(Math.abs(dy)>=Math.abs(dx)){drag=null;go(active);return}
-    strip.setPointerCapture(e.pointerId);
-   }
-   dragTo(e.clientX);
+   if(drag?.touch||e.pointerId!==drag?.id)return;
+   const first=!swiped;
+   if(!horizontal(e))return;
+   if(first)try{strip.setPointerCapture(e.pointerId)}catch{}
+   dragTo(e);
   };
-  function finish(e){
-   if(e.pointerId!==drag?.id)return;
-   if(swiped&&e.type==='pointerup')dragTo(e.clientX);
-   const target=nearest(strip.scrollLeft);
-   drag=null;
-   go(target);
-  }
-  strip.onpointerup=strip.onpointercancel=finish;
-  strip.onlostpointercapture=e=>{if(e.target===strip)finish(e)};
-  // A release inside a card must not launch the photo picker or open a portrait.
+  strip.onpointerup=strip.onpointercancel=e=>{
+   if(drag?.touch||e.pointerId!==drag?.id)return;
+   if(e.type==='pointerup')finish(e);else cancel();
+  };
+  strip.onlostpointercapture=e=>{
+   if(e.target===strip&&!drag?.touch&&e.pointerId===drag?.id)cancel();
+  };
   strip.addEventListener('click',e=>{
-   if(swiped&&e.detail){e.preventDefault();e.stopPropagation()}
+   if(swiped&&(e.detail||e.pointerType==='touch')){e.preventDefault();e.stopPropagation()}
   },true);
  }
  // Trackpads and browser-driven scrolls can still stop between two cards.
@@ -168,7 +201,7 @@ window.AydewGallery=(root,{keys,rows,tiles,slot,focus,pick,open,history,personal
   if(!root.isConnected)return;
   const rect=cards[0].getBoundingClientRect();
   strip.style.setProperty('--sky-y',(win.innerHeight/2-rect.top-rect.height/2).toFixed(1)+'px');
-  drag=null;go(active,false);
+  if(!drag)go(active,false);
  });
  observer.observe(strip);
  return ()=>{observer.disconnect();stop();wrap.onclick=null;more.onclick=null};
