@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'self' 'sha256-lHcfZw/PabEAXyb1+8GLdEqEXtO+R/kRJR83wbbxOvI=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-6VFp97q0EXw2kXjSpTeMxzx0vx0TlDl+W0vyzXJt/FM='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'self' 'sha256-lHcfZw/PabEAXyb1+8GLdEqEXtO+R/kRJR83wbbxOvI=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-rZBQNpcwyOuJKtZvKy3IEckTnEMYqbrKlDpvmKWNt8M='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
 <meta name="theme-color" content="#e0ebf6">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
@@ -1444,7 +1444,7 @@ const glyph=(a,id,name,cl='')=>button(a,svg(id)+'<span class="sr">'+name+'</span
 const tabs={food:'饮食',skin:'护肤',hair:'发型',move:'运动'};
 // Only the embedded beta uses a no-question starter. The standalone diary
 // and previously configured profiles keep their existing plans and safeguards.
-const beta=window.frameElement?.id==='planner'&&['?v=34&view=beta','?v=38&view=beta','?v=41&view=beta','?v=42&view=beta'].includes(location.search)&&
+const beta=window.frameElement?.id==='planner'&&['?v=34&view=beta','?v=38&view=beta','?v=41&view=beta','?v=42&view=beta','?v=45&view=beta'].includes(location.search)&&
  typeof parent.AydewWeek==='function'?parent.AydewWeek({A,svg,img,esc,button,tabs}):null;
 const basic=()=>!!beta&&!broken&&s.empty===true;
 // Only the current host can supply the checked, day-specific rows.
@@ -1792,7 +1792,7 @@ function refs(){
 function privacy(){
  return thin('本机记录',txt('能打开此应用的人也可以查看本机记录。'))+
  thin('日常记录',txt(privacyHint))+
- thin('我的影像',quiet('照片和报告在本机加密保存，日期可见。每日留影仅在本机检查拍摄条件。清理网站数据会移除本机副本和取图凭证。'))+
+ thin('我的影像',quiet('照片和报告在本机加密保存，日期可见。'+(beta?'每日留影默认仅存本机。仅限成年本人，点「OpenAI 评分」或「保存并评分 · OpenAI」后，照片经加密中转，在 Mac 解密后发给 OpenAI 评分。':'每日留影仅在本机检查拍摄条件。')+'清理网站数据会移除本机副本和取图凭证。'))+
  (isDaily&&window.AydewGoal?.read(s)?line('clearTarget','清除七日目标',''):'')+
  line('refs','参考资料','')+button('reset','清除本机记录','ghost danger');
 }
@@ -2052,6 +2052,19 @@ window.openAydewAlbum=async function(scope,invalidated){
    const result=state.get(slot);return ()=>result.result;
   });
  }
+ // An independent, non-exportable receipt per daily exposure. Keep paired
+ // device annotations in their original slot. add() serializes two tabs.
+ async function dayTicket(id,rev,task,drop=false){
+  checkId(id);
+  if(!beta||!/^\d{4}-\d{2}-\d{2}$/.test(id))fail('invalid');
+  return transaction(task?'readwrite':'readonly',rev,(_,state)=>{
+   const slot='day45/'+id;
+   if(task&&!drop){state.add(task,slot);return ()=>task}
+   const q=state.get(slot);
+   if(drop)q.onsuccess=()=>{if(q.result?.job===task.job)state.delete(slot)};
+   return ()=>q.result;
+  });
+ }
  function pauseLink(current){
   if(!phoneScope||!current.phone)return current;
   return {...current,phone:{...current.phone,hold:true,mark:random()}};
@@ -2086,7 +2099,10 @@ window.openAydewAlbum=async function(scope,invalidated){
    if(beforeWrite&&!beforeWrite())fail('stale');
    if(transfer)checkLink(live,transfer.prior);
    for(const {id,iv,box} of rows){
-    if(purpose!==annotation)photos.transaction.objectStore('state').delete('score36/'+id);
+    if(purpose!==annotation){
+     const state=photos.transaction.objectStore('state');
+     state.delete('score36/'+id);state.delete('day45/'+id);
+    }
     photos.put({iv,box},id);
    }
    if(transfer)return {...live,key,phone:{...transfer.next,mark:random()}};
@@ -2105,13 +2121,13 @@ window.openAydewAlbum=async function(scope,invalidated){
  async function remove(id,rev){
   checkId(id);
   if(typeof rev!=='string')fail('stale');
-  return mutate(rev,(current,photos)=>{photos.delete(id);photos.transaction.objectStore('state').delete('score36/'+id);return {...(['start','ideal'].includes(id)?pauseLink(current):current),suppressRestore:true}});
+  return mutate(rev,(current,photos)=>{photos.delete(id);photos.transaction.objectStore('state').delete('score36/'+id);photos.transaction.objectStore('state').delete('day45/'+id);return {...(['start','ideal'].includes(id)?pauseLink(current):current),suppressRestore:true}});
  }
  function clear(){
   // Retain a fresh tombstone. No key, scores or photos survive a clear.
   return mutate(null,(_,photos)=>{photos.clear();photos.transaction.objectStore('state').clear();return {suppressRestore:true}});
  }
- return {list,read,put,remove,clear,close,annotate36,...(phoneScope?{phoneState,changePhone,scoreEnvelope36}:{})};
+ return {list,read,put,remove,clear,close,annotate36,...(beta?{dayTicket}:{}),...(phoneScope?{phoneState,changePhone,scoreEnvelope36}:{})};
 };
 })();
 
@@ -2121,6 +2137,16 @@ function total36(values){
  return (Math.round(values.reduce((sum,v,i)=>sum+v*(i===5?30:14),0)/100)/10).toFixed(1);
 }
 function rating36(r,ideal){
+ if(beta){
+  const cells=r.values.map((v,i)=>'<div class="criterion36"><b>'+(v/10).toFixed(1)+'</b><span>'+rubric36[i]+'</span></div>').join('');
+  const tips=rubric36.map((name,i)=>r.why?.[i]?'<p><b>'+name+'</b>　'+esc(r.why[i])+'</p>':'').join('');
+  return '<section class="rating36 compact45" aria-label="六项形象评分">'+
+    '<div class="scoreLine36"><b class="total36">'+total36(r.values)+'</b><small> / 10</small></div>'+
+    '<div class="axes45">'+cells+'</div>'+
+    (tips?'<details class="rubric36"><summary>建议</summary>'+tips+'</details>':'')+
+    '<details class="rubric36"><summary>评分方法</summary><p>前五项各占 14%，最后一项占 30%。仅评照片呈现。'+(ideal?'理想照由 AI 生成。':'')+'</p></details></section>';
+ }
+
  const entries=r.values.map((v,i)=>'<div class="criterion36"><div><span>'+rubric36[i]+'</span><b>'+(v/10).toFixed(1)+'</b></div>'+
   (r.why?.[i]?'<small>'+esc(r.why[i])+'</small>':'')+'</div>').join('');
  return '<section class="rating36" aria-label="六项形象评分"><div class="scoreLine36"><span>'+(ideal?'理想造型':'形象印象')+'</span>'+
@@ -2188,7 +2214,7 @@ function label36(id,m){
  const r=report36({item:{meta:m}});
  if(r)return total36(r.values)+' 分';
  if(m?.rows?.length===5&&m.rows.every(realScore)&&realScore(m.total)&&(m.source||m.version===1))return '旧版 '+photoFmt(m.total);
- if(validObservation36(m?.frame36))return '已分析';
+ if(validObservation36(m?.frame36))return beta?'已留存':'已分析';
  if(m?.source)return '已保存';
  return id==='ideal'?'造型参考':id==='start'?'原片':'已留存';
 }
@@ -2207,8 +2233,12 @@ function render36(){
  if(item&&c.preview?.blob!==item.blob)c.preview={blob:item.blob,url:photoURL(item.blob)};
  const photo=item?'<img class="onePhoto" src="'+c.preview.url+'" alt="'+esc(name)+'">':'';
  const report=report36(c),score=report?rating36(report,id==='ideal'):'',hasFrame=validObservation36(m?.frame36);
- const action=!item||c.checking?'':c.issue?primary('analyzeSaved','再试一次'):hasFrame?minor('analyzeSaved','重新检查'):report?minor('analyzeSaved','检查拍摄条件'):primary('analyzeSaved','检查拍摄条件');
- const conditions=hasFrame&&report&&!c.issue&&!c.checking?'<details class="camera36"><summary>拍摄条件</summary>'+readout36(c)+'</details>':readout36(c);
+ const dayPanel=beta&&item&&(id===stamp||c.receipt);
+ const dayAction=!dayPanel||report?'':c.checking?'<div role="status" class="glow36" aria-label="正在评分"></div>':
+    (c.dayError?quiet(c.dayError):'')+(c.receipt?primary('dayFetch','查看评分'):
+     window.aydewDayScore?.enabled()?primary('dayScore','OpenAI 评分'):quiet('评分暂不可用'));
+ const action=dayPanel?(report?'':dayAction):!item||c.checking?'':c.issue?primary('analyzeSaved','再试一次'):hasFrame?minor('analyzeSaved','重新检查'):report?minor('analyzeSaved','检查拍摄条件'):primary('analyzeSaved','检查拍摄条件');
+ const conditions=dayPanel?'':hasFrame&&report&&!c.issue&&!c.checking?'<details class="camera36"><summary>拍摄条件</summary>'+readout36(c)+'</details>':readout36(c);
  flowZone().innerHTML='<div class="photobox lens36'+(report?' rated36':'')+'">'+photo+score+(item?conditions:quiet(caption))+
 
   (action?'<div class="analysis36">'+action+'</div>':'')+
@@ -2288,6 +2318,75 @@ async function runCheck36(c,g){
   }
  }
 }
+// On re-entry only poll. Never replay a submission whose outcome is unknown.
+async function scoreToday36(send){
+ const c=card,g=albumEpoch,api=window.aydewDayScore;
+ if(!beta||!api||!c?.item||c.saving||c.checking||report36(c)||!savedView36(c,g))return;
+ const {item,id,rev}=c;
+ const live=()=>savedView36(c,g)&&c.item===item&&!document.hidden;
+ c.checking=true;c.dayError='';render36();
+ let db,t,clear=false,creating=false,rejected=false;
+ try{
+  db=await getAlbum();
+  t=await db.dayTicket(id,rev);
+  if(!t){
+   if(!send||!live()||id!==stamp||!api.enabled())throw Error('stale');
+   const req=await api.prepare(item.blob);
+   if(!live())return;
+   creating=true;
+   await db.dayTicket(id,rev,req.task);
+   t=req.task;creating=false;
+   if(!live()){clear=true;rejected=true;return}
+   c.receipt=t;
+   try{await api.submit(req)}
+   catch(e){
+    if(['denied','invalid','busy','quota','expired','missing'].includes(e.message)){
+     clear=true;rejected=true;c.dayError='暂时无法评分，照片已保存。';return;
+    }
+    // A timeout might still have been accepted. Query only this job.
+   }
+  }
+  c.receipt=t;
+  for(let n=0;n<32&&live();n++){
+   if(n)await new Promise(r=>setTimeout(r,2200));
+   if(!live())return;
+   let state;
+   try{state=await api.status(t)}
+   catch(e){
+    if(e.message==='missing'&&Date.now()-t.began<100000){
+     if(n<2)continue;
+     c.dayError='稍后再查看';return;
+    }
+    throw e;
+   }
+   if(state.status==='failed'){clear=true;c.dayError='这次未能评分';return}
+   if(state.status==='running'||state.status==='queued')continue;
+   if(state.status!=='done')throw Error('invalid');
+   const result=await api.read(t);
+   const updated={...item,meta:{...item.meta,...result}};
+   if(!report36({item:updated}))throw Error('invalid');
+   if(!live())return;
+   c.rev=await db.put([updated],rev,live);
+   c.item=updated;c.receipt=null;
+   api.forget(t).catch(()=>{});
+   return;
+  }
+  c.dayError='稍后再查看';
+ }catch(e){
+  if(!savedView36(c,g))return;
+  if((creating&&e.name==='ConstraintError')||e.message==='stale'){open(act,false);return}
+  clear=['missing','expired','invalid','denied'].includes(e.message);
+  c.dayError=clear?'这次未能评分':'暂时无法连接';
+ }finally{
+  if(clear&&t){
+   await db.dayTicket(id,null,t,true).catch(()=>{});
+   c.receipt=null;
+   if(!rejected)api.forget(t).catch(()=>{});
+  }
+  c.checking=false;
+  if(savedView36(c,g))detailPhoto();
+ }
+}
 async function doScore(onlySave,prior){
  const c=card,g=albumEpoch;
  if(!c||!savedView36(c,g)||c.saving||c.checking)return;
@@ -2308,7 +2407,8 @@ async function doScore(onlySave,prior){
   if(!savedView36(c,g))return;
   c.item=row;c.rev=next;c.ids=[...new Set([...c.ids,...entries.map(x=>x.id)])];
   chosen=null;c.saving=false;c.issue='';dialog.scrollTop=0;
-  if(onlySave){detailPhoto();msg('已存到本机',{photoSaved:true});return}
+  c.receipt=null;c.dayError='';if(onlySave){detailPhoto();msg('已存到本机',{photoSaved:true});return}
+  if(beta&&row.id===stamp)return await scoreToday36(true);
   await runCheck36(c,g);
  }catch(err){
   if(!savedView36(c,g))return;
@@ -2423,7 +2523,15 @@ function photoScene(id,key){
   card={id:key,rev,ids,item};
   if(id==='portraitErase'){
    flowZone().innerHTML=quiet('只删除本机「'+photoLabel(key)+'」的照片和分数。其他日期与已提交的影像任务保留。')+button('photoDelete','确认删除','primary danger')+button('back','保留','ghost');
-  }else detailPhoto();
+  }else{
+   if(beta&&window.aydewDayScore&&item&&!report36(card)&&!['start','ideal'].includes(key)){
+    const pending=await db.dayTicket(key,rev);
+    if(!albumLive(g))return;
+    card.receipt=pending;
+    if(pending)return scoreToday36(false);
+   }
+   detailPhoto();
+  }
  })().catch(e=>{if(albumLive(g))flowZone().innerHTML=quiet(photoIssue(e))});
 }
 async function rollOfDays(db,ids,g){
@@ -2468,7 +2576,9 @@ function pickPhoto(cam,slot=null){
    card.choosing=false;chosen={id:card.id,blob,meta:{at:Date.now()}};
    const note=card.item?'保存后仅替换「'+photoLabel(card.id)+'」这张照片。':!beta&&card.id===stamp&&!card.ids.includes('start')?'这会同时作为你的起点照。':'';
    flowZone().innerHTML='<div class="photobox"><img class="onePhoto" alt="待保存照片" src="'+photoURL(blob)+'">'+
-    (note?quiet(note):'')+primary('saveScore',card.item?'替换并分析':'保存并分析')+minor('savePhoto','只保存照片')+modelNote()+'</div>';
+    (note?quiet(note):'')+(beta&&card.id===stamp?
+      (window.aydewDayScore?.enabled()?primary('saveScore','保存并评分 · OpenAI')+minor('savePhoto','只保存'):primary('savePhoto','只保存')):
+      primary('saveScore',card.item?'替换并分析':'保存并分析')+minor('savePhoto','只保存照片')+modelNote())+'</div>';
   }catch(e){if(albumLive(g)){card.choosing=false;detailPhoto();msg('请换一张清晰的照片，大小在 30 MB 内。')}}
  },{once:true});
  (slot?$('album'):flowZone()).appendChild(input);input.click();
@@ -2564,6 +2674,7 @@ function photoAction(a,v,el){
 
   case 'leaveScore':leaveAnalyzing();return true;
   case 'photoCam':case 'photoPick':pickPhoto(a==='photoCam');return true;
+  case 'dayScore':case 'dayFetch':scoreToday36(a==='dayScore');return true;
   case 'saveScore':case 'analyzeSaved':case 'savePhoto':doScore(a==='savePhoto',a==='analyzeSaved');return true;
   case 'retryRestore':if(act==='profile')open('profile',false);return true;
   case 'readPair':beginPull();return true;

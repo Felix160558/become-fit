@@ -431,7 +431,18 @@ for(const input of [$('todayCamera'),$('todayFile')]){
  };
 }
 let savedNotice=false;
-routine.connect({hasTicket:()=>!!ticket,canStart:enabled,portrait:openPortrait,
+routine.connect({
+ scoreDay:validLink&&vault.daily&&!local?Object.freeze({
+  enabled,
+  async prepare(blob){
+   if(!enabled())throw Error('denied');
+   const clean=await prepare(blob);
+   try{return await vault.daily.create(clean.blob,pass)}finally{free(clean.url)}
+  },
+  submit:req=>{if(stage!=='plan'||!enabled()||document.hidden)throw Error('denied');return vault.daily.submit(req)},
+  status:vault.daily.status,read:vault.daily.read,forget:vault.daily.forget
+ }):null,
+ hasTicket:()=>!!ticket,canStart:enabled,portrait:openPortrait,
  weekMenu(){
   if(stage==='plan'&&!busy)dialog('AYDEW','',b('weekHome','四项')+b('info','隐私与数据'));
  },
@@ -479,7 +490,7 @@ async function deleteWeek(){
 function privacy(){
  weekToDelete=null;
  dialog('隐私与数据',local?'仅使用测试素材，不发送给 OpenAI。':
- '「今日拍照」默认只在本机留影并检查光线和取景。另选「用今日照生成」并点「OpenAI 生成」才会重做理想照。身材照只在当前页预览。\n\n「生成理想照」仅限成年本人。点「OpenAI 生成」后，正脸照经 Supabase 加密中转，由 AYDEW 在 Mac 解密后发给 OpenAI 生成一张理想照，并对两张照片评分。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n处理完成后清除中转输入，结果在中转保留 24 小时。起点、理想照和评分会加密保存在当前浏览器的「我的资料」里，可分别删除。清除网站数据或设备回收存储会丢失本机记录。');
+ '「今日拍照」和「只保存」仅存本机。仅限成年本人。点「OpenAI 评分」或「保存并评分 · OpenAI」后，当前照片缩小并加密中转至 Mac，解密后交给 OpenAI 评六项，不生成新照片。中转输入在任务结束后清除。另选「用今日照生成」并点「OpenAI 生成」才会重做理想照。身材照只在当前页预览。\n\n「生成理想照」仅限成年本人。点「OpenAI 生成」后，正脸照经 Supabase 加密中转，由 AYDEW 在 Mac 解密后发给 OpenAI 生成一张理想照，并对两张照片评分。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n处理完成后清除中转输入，结果在中转保留 24 小时。起点、理想照和评分会加密保存在当前浏览器的「我的资料」里，可分别删除。清除网站数据或设备回收存储会丢失本机记录。');
  if(!local)$('sheetBody').querySelector('p').textContent+='\n\n七日计划：点「OpenAI 生成」后，仅将本项所需的选择加密中转给 AYDEW，再交给 OpenAI 生成计划，不附照片。「本机安排」在手机上完成，不向生成服务提交。';
  if(!validLink||!vault.weekTicket)return;
  const at=revision;

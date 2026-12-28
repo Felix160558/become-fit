@@ -39,7 +39,7 @@ window.AydewGallery=(root,{keys,rows,tiles,slot,focus,pick,open,history,personal
   const row=rows[i],score=title(i);
   const text=!row?(i===1?'从相册选择':'从相册添加'):
     / 分$/.test(score)&&row.meta.rubric==='portrait36'?score+'　查看六项':
-    score==='已分析'?'查看分析':'照片详情';
+    '照片详情';
   cta.textContent=text;
   cta.dataset.role=keys[i];
  }

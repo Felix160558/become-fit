@@ -199,10 +199,11 @@ function checkJPEG(raw,limit){
  if(raw.length<6||raw.length>limit||raw[0]!==255||raw[1]!==216||raw[2]!==255||
     raw.at(-2)!==255||raw.at(-1)!==217)fail('invalid');
 }
-async function prepare(photos,invite,previous=null,approval=null){
+async function prepare(photos,invite,previous=null,approval=null,day=false){
+ if(day&&(!batch||previous))fail("invalid");
  if(!Array.isArray(photos)||photos.length!==(pilot?1:3))fail('invalid');
  if(pilot){
-  if((previous&&(!batch||previous.unseen||!previous.confirmed))||approval?.consent!=='aydew-openai-portrait-1'||
+  if((previous&&(!batch||previous.unseen||!previous.confirmed))||approval?.consent!==(day?'aydew-openai-day-1':'aydew-openai-portrait-1')||
      !/^[a-f0-9]{64}$/.test(approval.ticket)||!/^[a-f0-9]{16}$/.test(pilotId)||
      !/^[a-f0-9]{64}$/.test(invite))fail('invalid');
  }else if(approval!==null)fail('invalid');
@@ -217,12 +218,19 @@ async function prepare(photos,invite,previous=null,approval=null){
  const wrapped=await crypto.subtle.encrypt({name:'RSA-OAEP'},key,raw);
  const aes=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
  raw.fill(0);
- const payloadType=pilot?{v:3,ticket:approval.ticket,consent:approval.consent}:{v:2};
+ const payloadType=pilot?{v:day?4:3,ticket:approval.ticket,consent:approval.consent}:{v:2};
  const packed=enc.encode(JSON.stringify({...payloadType,photos:files.map(f=>b64(f.buffer))}));
  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode('aydew-v1:'+job+':input')},aes,packed);
  packed.fill(0);
  const payload=new Uint8Array(ct.byteLength+12);payload.set(iv);payload.set(new Uint8Array(ct),12);
  const task={job,owner,key:aes,began:Date.now(),unseen:true};
+ if(day){
+  // A score ticket never gets a local front image, the portrait slot or week access.
+  files.forEach(f=>f.fill(0));
+  const data={...auth(task),p_invite:invite,p_box:b64(wrapped),p_data:b64(payload)};
+  if(data.p_data.length>1140000)fail('invalid');
+  return {task:{job,owner,key:aes,began:task.began,kind:'day'},data};
+ }
  const localIV=random(12);
  const box=await crypto.subtle.encrypt({name:'AES-GCM',iv:localIV,additionalData:frontAAD(task)},aes,files[0]);
  files.forEach(f=>f.fill(0));
@@ -313,7 +321,33 @@ async function report(task,i=7){
     !validPortraitSide(data,'current')||!validPortraitSide(data,'ideal'))fail('invalid');
  return data;
 }
-window.vault=Object.freeze({pilot,pilotId,batch,batchAccess,delivered,open,ticket,weekTicket,prepare,photo,report,front,clearFront,drop,confirmReceipt,
+function dayAuth(t){
+ if(t?.kind!=='day'||t.key?.extractable!==false||!t.job||!t.owner)fail('invalid');
+ return auth(t);
+}
+const daily=Object.freeze({
+ create:(blob,pass)=>prepare([blob],pass.invite,null,{consent:'aydew-openai-day-1',ticket:pass.permit},true),
+ submit({task,data}){
+  if(dayAuth(task).p_job!==data.p_job||task.owner!==data.p_owner)fail('invalid');
+  return rpc('pilot_submit',data);
+ },
+ status:t=>rpc('status',dayAuth(t)),
+ async read(t){
+  dayAuth(t);
+  const raw=await unseal(t,1);
+  if(raw.length>16384)fail('invalid');
+  const r=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));
+  if(r?.kind!=='day'||r.v!==1||r.rubric!=='portrait36'||'ideal' in r||
+    !Number.isFinite(r.current)||!Array.isArray(r.rows)||r.rows.length!==portraitNames.length||
+    !r.rows.every((a,i)=>a?.name===portraitNames[i]&& !('ideal' in a)&&
+      Number.isFinite(a.current)&&a.current>=0&&a.current<=10&&
+      typeof a.tip==='string'&&a.tip.trim()&&Array.from(a.tip).length<=180&&!/[<>\x00-\x1f]/.test(a.tip))||
+    !validPortraitSide(r,'current'))fail('invalid');
+  return {source:'day36',rubric:r.rubric,total:r.current,rows:r.rows.map(x=>x.current),tips:r.rows.map(x=>x.tip)};
+ },
+ forget:t=>rpc('forget',dayAuth(t))
+});
+window.vault=Object.freeze({daily,pilot,pilotId,batch,batchAccess,delivered,open,ticket,weekTicket,prepare,photo,report,front,clearFront,drop,confirmReceipt,
  restore,
  async viewed(t){
   if(!t.unseen)return;

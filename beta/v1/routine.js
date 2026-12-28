@@ -412,13 +412,14 @@ window.AydewRoutine=(()=>{
     observer?.disconnect();
     const doc=frame.contentDocument,win=doc?.defaultView;
     if(!doc?.getElementById('app')||!win.aydewDiary){resolve(null);return}
+    win.aydewDayScore=actions?.scoreDay;
     placeStyle(doc);safeInsets();
     observer=new MutationObserver(syncHeader);
     observer.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','open']});
     syncHeader();frame.style.visibility='visible';resolve(win);
    };
   });
-  frame.src='../daily/?v=42&view=beta';
+  frame.src='../daily/?v=45&view=beta';
   byId('shell').append(frame);
   return ready;
  }
