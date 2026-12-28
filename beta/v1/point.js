@@ -1,5 +1,5 @@
-// Two transient studies made exclusively from the live edit, never the input.
-// Rasterize each depth plane once. CSS gathers the planes, then comes to rest.
+// One registered study sampled from the selected, decoded portrait.
+// The face never moves. Only the spacing at the outer contour varies.
 (() => {
  'use strict';
  function plane(width,height){
@@ -7,37 +7,28 @@
   c.width=width;c.height=height;
   return c;
  }
- function build(image,index){
-  const fine=index===1,cols=fine?170:126,rows=cols*1.5;
+ function build(image){
+  const cols=170,rows=255,width=624,height=936,step=width/cols;
   const sample=plane(cols,rows),src=sample.getContext('2d',{willReadFrequently:true});
   src.imageSmoothingQuality='high';
   src.drawImage(image,0,0,cols,rows);
   const rgb=src.getImageData(0,0,cols,rows).data;
   sample.width=1;
-  const study=document.createElement('div');
+  const study=plane(width,height);
   study.className='point-study';
   study.setAttribute('aria-hidden','true');
-  study.dataset.index=index;
-  const width=624,step=width/cols,planes=[];
-  for(let k=0;k<4;k++){
-   const c=plane(width,936);
-   study.append(c);
-   planes.push(c.getContext('2d'));
-  }
-  // A translucent wash sampled from this same frame keeps the gaze
-  // continuous while the outer silhouette is still a field of points.
-  const wash=planes[0];
-  wash.save();
-  wash.drawImage(image,0,0,width,936);
-  wash.globalCompositeOperation='destination-in';
-  wash.translate(width/2,404);wash.scale(1,1.54);
-  const fade=wash.createRadialGradient(0,-36,54,0,0,316);
-  fade.addColorStop(0,fine?'rgba(0,0,0,.90)':'rgba(0,0,0,.48)');
-  fade.addColorStop(.62,fine?'rgba(0,0,0,.72)':'rgba(0,0,0,.28)');
+  const ctx=study.getContext('2d');
+  // Preserve the quiet wash behind the eyes, in the same pixel space as the dots.
+  ctx.save();
+  ctx.drawImage(image,0,0,width,height);
+  ctx.globalCompositeOperation='destination-in';
+  ctx.translate(width/2,404);ctx.scale(1,1.54);
+  const fade=ctx.createRadialGradient(0,-36,54,0,0,316);
+  fade.addColorStop(0,'rgba(0,0,0,.88)');
+  fade.addColorStop(.62,'rgba(0,0,0,.64)');
   fade.addColorStop(1,'transparent');
-  wash.fillStyle=fade;wash.fillRect(-312,-312,624,694);
-  wash.restore();
-  // A stable seed keeps anchors still at the same scale on redraw.
+  ctx.fillStyle=fade;ctx.fillRect(-312,-312,624,694);
+  ctx.restore();
   let seed=87199;
   function noise(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
   const pi=Math.PI*2;
@@ -47,13 +38,13 @@
    const u=(x+.5)/cols,v=(y+.5)/rows;
    const edge=Math.min(1,Math.min(u,1-u,v,1-v)*14);
    if(rgb[p+3]<128||noise()>edge*(.045+weight*5))continue;
-   const layer=noise(),dust=layer>.89;
-   const ctx=planes[layer<.48?0:layer<.73?1:layer<.9?2:3];
-   const scatter=(dust?(fine?3.4:5):.6)+(1-edge)*6;
+   const outside=Math.min(1,Math.max(0,Math.hypot((u-.5)*2,(v-.43)*1.9)*2.4-1.25));
+   const dust=noise()>.89;
+   const scatter=.38+outside*(dust?3:.22)+(1-edge)*5;
    const ox=step*(x+.5+(noise()-.5)*scatter),oy=step*(y+.5+(noise()-.5)*scatter);
    const radius=step*(.29+.29*noise()+weight*.115)*(dust?.65:1);
    ctx.fillStyle='rgb('+r+','+g+','+b+')';
-   ctx.globalAlpha=(fine?.96:.86)*edge*Math.min(1,.35+weight*5);
+   ctx.globalAlpha=.94*edge*Math.min(1,.35+weight*5);
    ctx.beginPath();ctx.arc(ox,oy,radius,0,pi);ctx.fill();
   }
   rgb.fill(0);

@@ -111,31 +111,30 @@
 @keyframes study-light{0%,100%{opacity:.7;transform:scale(.88)}48%{opacity:1;transform:scale(1.07)}}
 @keyframes line-glow{0%{transform:translateX(-105%)}74%,100%{transform:translateX(235%)}}
 
-/* Only a decrypted draft gets this stage. No timer creates a portrait. */
-#shell #scene .waiting.with-points{padding-bottom:6cqh;gap:4cqh}
-.waiting.with-points .sculpture,.waiting.with-points:after{display:none}
-#shell #scene .waiting.with-points .meter{margin:0;width:min(62cqw,260px);padding-top:88px}
-.point-study{
- position:relative;flex:none;pointer-events:none;aspect-ratio:2/3;
- height:min(64cqh,138cqw,calc(100% - 94px - 4cqh));isolation:isolate
+/* The selected photo and its single dust canvas occupy the same rectangle.
+   Opacity is the only animated property. No parallax at the eyes or glasses. */
+.waiting.with-ideal .winner-stage{
+ position:relative;flex:none;aspect-ratio:2/3;
+ height:min(64cqh,138cqw,calc(100% - 94px - 4cqh));
 }
-.point-study:before{
- content:"";position:absolute;inset:-3% -12%;z-index:-1;
- background:radial-gradient(ellipse closest-side,#fff 12%,#ffffffb8 72%,transparent)
-}
-.point-study canvas{position:absolute;inset:0;width:100%;height:100%}
 @container(max-height:735px) or (max-width:365px){
- #shell #scene .waiting.with-points .meter{padding-top:46px}
- .point-study{height:min(64cqh,138cqw,calc(100% - 49px - 4cqh))}
+ .waiting.with-ideal .winner-stage{height:min(64cqh,138cqw,calc(100% - 49px - 4cqh))}
 }
+#shell #scene .waiting.with-ideal .winner-stage .early-ideal{
+ display:block;width:100%;height:100%;max-height:none;max-width:none;animation:none;
+}
+.point-study{
+ position:absolute;inset:0;pointer-events:none;display:block;
+ height:100%;width:auto;max-width:100%;margin:auto;object-fit:contain;
+ border-radius:clamp(18px,5.4cqw,27px);
+}
+.result .portrait .point-study{object-position:50% 26%}
 @media(prefers-reduced-motion:no-preference){
- .point-study canvas{animation:dew-gather 1.6s cubic-bezier(.15,.62,.17,1) both}
- .point-study canvas:nth-child(1){--from:translateY(1%) scale(1.025);animation-duration:.96s}
- .point-study canvas:nth-child(2){--from:translate(-3%,2%) scale(1.09);animation-delay:.11s}
- .point-study canvas:nth-child(3){--from:translate(4%,-3%) scale(1.12);animation-delay:.32s}
- .point-study canvas:nth-child(4){--from:translateY(-6%) scale(1.2);animation-delay:.55s;animation-duration:2.7s}
- .point-study[data-index="1"] canvas{animation-name:dew-refine}
+ .point-study{animation:winner-dust 2.05s ease-in-out both}
+ #shell #scene .waiting.with-ideal .winner-stage .early-ideal.winner-developing,
+ .result .portrait img.winner-developing{animation:winner-photo 2.05s ease-in-out both}
 }
-@keyframes dew-gather{from{opacity:0;transform:var(--from)}to{opacity:1;transform:none}}
-@keyframes dew-refine{from{opacity:.62;transform:scale(1.012)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.point-study{display:none}}
+@keyframes winner-dust{0%,100%{opacity:0}28%,56%{opacity:1}}
+@keyframes winner-photo{0%,43%{opacity:0}94%,100%{opacity:1}}
 #sheetBody .sheetText.timing{white-space:pre-line;font-variant-numeric:tabular-nums}

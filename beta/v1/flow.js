@@ -755,7 +755,7 @@ for(const k of ['face','body'])$(k).onclick=()=>{if(stage==='capture'&&mode!==k)
 let sculpture=null,previewURL=null,previewAsset=null;
 // A short-lived stopwatch for this tab only. Server durations are not
 // added to the handset's elapsed times because those intervals overlap.
-let clock=null,pointRequest=null,pointView=null;
+let clock=null,shownJob=null,pointView=null;
 function mark(t,key){
  if(clock&&clock.job===t.job&&clock[key]==null)clock[key]=performance.now()-clock.start;
 }
@@ -766,7 +766,7 @@ function showTimes(){
  row('准备与加密',clock.ready);
  if(clock.line)row('连接 · '+clock.line,clock.sent-clock.ready);
  row('提交至确认',clock.accepted-clock.sent);
- row('从点击到首张点云',clock.first);
+ row('从点击到成片点云',clock.first);
  row('从点击到看到成片',clock.photo);
  row('从点击到完整结果',clock.result);
  if(clock.server){
@@ -775,67 +775,70 @@ function showTimes(){
   row('模型生成与接收',clock.server.image);
   row('模型评分',clock.server.score);
  }
- if(clock.shownAt!=null)row('手机解密与打开成片',clock.photo-clock.shownAt);
+ if(clock.shownAt!=null)row('手机解密与打开成片',clock.decoded-clock.shownAt);
  rows.push('',clock.background?'包含切到后台的时间。':'各阶段会重叠，耗时无需相加。');
  dialog('本次生成耗时',rows.join('\n'));
  $('sheetBody').querySelector('p').classList.add('timing');
 }
+// An accepted portrait can arrive before scoring or only with the final
+// receipt. Both paths reveal the same decoded JPEG at most once per job.
 function clearPoints(){
- pointRequest=null;
- if(pointView){
-  pointView.remove();pointView=null;
-  ui.querySelector('.waiting')?.classList.remove('with-points');
- }
+ const view=pointView;
+ if(!view)return;
+ pointView=null;
+ clearTimeout(view.timer);
+ view.image.classList.remove('winner-developing');
+ view.canvas.remove();
+ view.canvas.width=view.canvas.height=1;
 }
-async function showPoints(t,state){
- if(!window.AydewPoints||previewURL||pointRequest===state)return;
- pointRequest=state;
- const current=()=>pointRequest===state&&ticket?.job===t.job&&stage==='waiting'&&
-  !previewURL&&!document.hidden&&vault.latest(t,state);
- let url;
+function revealWinner(t,image){
+ if(reduced.matches||!window.AydewPoints||shownJob===t.job||!image.isConnected||
+    document.hidden||ticket?.job!==t.job||!image.naturalWidth)return;
+ shownJob=t.job;
  try{
-  const blob=await vault.pointFrame(t,state);
-  if(!current())return;
-  const image=new Image();url=URL.createObjectURL(blob);image.src=url;
-  await image.decode();
-  if(!current()||!image.naturalWidth||(await vault.ticket())?.job!==t.job||!current())return;
-  const study=window.AydewPoints.build(image,state.index);
-  if(!current())return;
-  const frame=ui.querySelector('.waiting');
-  clearTimeout(artTimer);artTimer=null;
-  sculpture?.stop();sculpture=null;
-  if(pointView)pointView.replaceWith(study);else frame.prepend(study);
-  pointView=study;frame.classList.add('with-points');
-  meter(state.index?49:41,state.index?'光影渐清 · 生成中':'轮廓初现 · 生成中');
+  const canvas=window.AydewPoints.build(image);
+  const finish=()=>{
+   if(pointView?.canvas!==canvas)return;
+   if(image.isConnected&&!document.hidden&&ticket?.job===t.job)mark(t,'photo');
+   clearPoints();
+  };
+  clearPoints();
+  pointView={image,canvas,timer:setTimeout(finish,2500)};
+  canvas.addEventListener('animationend',finish,{once:true});
+  canvas.addEventListener('animationcancel',finish,{once:true});
+  image.classList.add('winner-developing');
+  image.after(canvas);
   mark(t,'first');
- }catch{/* A draft never blocks the finished image. */}
- finally{free(url)}
+ }catch{clearPoints()} // A canvas allocation failure must never hide the photo.
 }
 function clearPreview(){
  clearPoints();
  if(!previewURL)return;
- ui.querySelector('.early-ideal')?.remove();
+ ui.querySelector('.winner-stage')?.remove();
  ui.querySelector('.waiting')?.classList.remove('with-ideal');
  free(previewURL);previewURL=null;previewAsset=null;
 }
-// The stream may deliver a sealed, real portrait ahead of the assessment.
-// Show it only while the original job is active. Never archive a partial pair.
 async function showPreview(t,state,s){
  if(previewURL||typeof state.preview!=='string')return;
- pointRequest=null;mark(t,'shownAt');
+ mark(t,'shownAt');
  const current=()=>s===serial&&ticket===t&&stage==='waiting'&&!document.hidden;
  let url;
  try{
   const blob=await vault.photo(t,0,state.preview);
-  url=await loadPhoto(blob);
+  const img=new Image();
+  url=await loadPhoto(blob,img);
   if(!current()||(await vault.ticket())?.job!==t.job||!current())return;
-  const frame=ui.querySelector('.waiting'),img=new Image();
-  img.alt='AI 生成的理想照';img.className='early-ideal';img.src=url;
+  const frame=ui.querySelector('.waiting'),box=document.createElement('div');
+  box.className='winner-stage';
+  img.alt='AI 生成的理想照';img.className='early-ideal';box.append(img);
+  clearTimeout(artTimer);artTimer=null;
   sculpture?.stop();sculpture=null;
-  clearPoints();frame.prepend(img);frame.classList.add('with-ideal');
-  mark(t,'photo');
+  frame.prepend(box);frame.classList.add('with-ideal');
   previewURL=url;previewAsset={job:t.job,sealed:state.preview,blob};url=null;
- }catch{/* A partial preview is optional. Validate the full pair on delivery. */}
+  mark(t,'decoded');
+  revealWinner(t,img);
+  if(!pointView)mark(t,'photo');
+ }catch{/* A lost preview can still be recovered from the final receipt. */}
  finally{free(url)}
 }
 // These sketches illustrate a single portrait brief. Only received events
@@ -1020,9 +1023,9 @@ async function send(){
  await resume();
 }
 const fmt=v=>v.toFixed(1);
-async function loadPhoto(blob){
+async function loadPhoto(blob,img=new Image()){
  if(!blob)return null;
- const url=URL.createObjectURL(blob),img=new Image();img.src=url;
+ const url=URL.createObjectURL(blob);img.src=url;
  try{await img.decode();if(!img.naturalWidth)throw Error();return url}
  catch{free(url);throw Error('invalid')}
 }
@@ -1041,7 +1044,8 @@ async function receive(t,state,s){
  let a=null,z=null;
  try{
   meter(96,'正在打开你的影像');
-  a=await loadPhoto(raw);if(!cached)z=await loadPhoto(photo);
+  const selected=cached?null:new Image();
+  a=await loadPhoto(raw);if(!cached)z=await loadPhoto(photo,selected);
   const owns=async()=>valid()&&(await vault.ticket())?.job===t.job&&valid();
   if(!await owns())return;
   if(t.batchPending){await vault.delivered(t);if(!await owns())return}
@@ -1067,7 +1071,18 @@ async function receive(t,state,s){
   else if(raw)albumCopy={pair};
   if(routine.day(new Date(t.began))===routine.day())routine.mark();
   to('pair');
-  mark(t,'photo');mark(t,'result');
+  // A fast response or reconnect can deliver the whole result in one packet.
+  // Reuse the already decoded winner without animating a stored album entry.
+  if(selected&&clock?.job===t.job&&shownJob!==t.job&&t.unseen&&!reduced.matches){
+   const image=ui.querySelector('.result .portrait img');
+   if(image){
+    selected.alt=image.alt;selected.draggable=false;
+    image.replaceWith(selected);
+    revealWinner(t,selected);
+   }
+  }
+  if(!pointView)mark(t,'photo');
+  mark(t,'result');
   if(expires!==Infinity)schedule(60000);
   if(saved.state==='held'&&t.unseen)offerArchive();
   if(saved.state==='error')notice('本机未存入，可在「更多」重试。');
@@ -1144,7 +1159,6 @@ async function resume(){
   await confirm(t);
   if(s!==serial)return;
   if(result.status==='done'){
-   pointRequest=null;
    if(clock?.job===t.job&&result.times){
     const {prepare,image,score}=result.times;
     if([prepare,image,score].every(v=>Number.isInteger(v)&&v>=0&&v<=300000))clock.server={prepare,image,score};
@@ -1166,8 +1180,8 @@ async function resume(){
   if(result.status==='queued'){meter(10,'已收到照片，等待处理');schedule(3000);return}
   if(result.status!=='running'||!Number.isInteger(result.count)||result.count<0||result.count>6)throw Error('invalid');
   const n=result.count;
-  if(typeof result.draft==='string')void showPoints(t,result);
-  else if(n>=6)meter(75,'正在传回结果');
+  // Disregard either candidate if a legacy stream is still in flight.
+  if(n>=6)meter(75,'正在传回结果');
   else if(n>=4)meter(55,'正在对照两张照片');
   else if(n>=2)meter(35,'正在生成理想照');
   else meter(15,'正在读取正脸照');
@@ -1204,6 +1218,7 @@ async function resume(){
  }
 }
 function drawPair(changed=false){
+ clearPoints();
  if(!report)return;
  if(expires<=Date.now())return resume();
  if(!front)view='ideal';
