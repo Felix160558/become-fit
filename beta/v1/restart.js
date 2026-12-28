@@ -17,7 +17,7 @@
   return stop('请重新扫码','请用原浏览器打开完整且有效的体验码。');
  }
  const entry=new URL('v1.html',url);
- entry.search=new URLSearchParams({v:'55',pilot:id,batch:'1',until:expiry});
+ entry.search=new URLSearchParams({v:'57',pilot:id,batch:'1',until:expiry});
  entry.hash=new URLSearchParams({join:invite,ticket:permit});
  button.hidden=false;
  button.addEventListener('click',async event=>{

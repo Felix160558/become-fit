@@ -103,16 +103,16 @@ async function follow(key,item,lines,finish){
   }
  }catch{/* A lost stream is recovered with status/read, never another POST to send. */}
  finally{
-  if(jobs.get(key)===item&&!done(item.value))evict(key);
+  if(jobs.get(key)===item&&!done(item.value)){offline(item.root);evict(key)}
   finish();
  }
 }
 // A proxy may buffer even the first NDJSON line. A read by the same job
 // and owner is safe before acknowledgement. Missing is inconclusive while
 // the single POST is in flight, so never cancel it for a read error.
-async function submitPortrait(data,t,onRunning){
+async function submitPortrait(data,t,onRunning,onRoute){
  const upload=new AbortController(),probe=new AbortController();
- const first=rpc('pilot_submit',data,upload.signal,false,!!window.AydewPoints);
+ const first=rpc('pilot_submit',data,upload.signal,false,!!window.AydewPoints,onRoute);
  let timer;
  try{
   for(;;){
@@ -167,7 +167,55 @@ async function portraitStatus(t,redraw=false){
  if(current.value.preview||current.value.draft)current.shown=true;
  return current.value;
 }
-async function rpc(name,args,signal,probe=false,live=false){
+// Both routes lead to the same receipt authority. No receipt or photo in a
+// health check. Probe only on a user operation, never on entry or reset.
+const alternate='https://xfncmvxrpdswevqwxwqj.supabase.co/functions/v1/aydew-route';
+const business=new Set(['missing','expired','denied','busy','quota','invalid','locked','incomplete','aborted','stale']);
+const connection={credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'};
+let route=null,disfavoured=null;
+const other=root=>root===endpoint?alternate:endpoint;
+function forgetRoute(){route=null;disfavoured=null}
+window.addEventListener('offline',forgetRoute);
+window.addEventListener('online',forgetRoute);
+function remember(root){route={root,until:Date.now()+90000}}
+function offline(root){
+ if(route?.root===root)route=null;
+ disfavoured={root,until:Date.now()+45000};
+}
+async function selectRoute(send,signal){
+ if(!send&&route&&Date.now()<route.until)return route.root;
+ const preferred=disfavoured&&Date.now()<disfavoured.until?other(disfavoured.root):endpoint;
+ const controller=new AbortController(),stop=()=>controller.abort();
+ let delay,limit;
+ signal?.addEventListener('abort',stop,{once:true});
+ try{
+  const check=async root=>{
+   const r=await fetch(root+'/health',{...connection,signal:controller.signal});
+   if(!r.ok)fail('network');
+   const info=await r.json();
+   if(info?.ok!==true||info.configured!==true||info.version!==46||
+      (root===alternate&&info.route!=='backup'))fail('network');
+   return root;
+  };
+  // Start the second probe immediately on a refusal, or after a small head start.
+  let start;
+  const second=new Promise(resolve=>{start=resolve;delay=setTimeout(resolve,200)});
+  const first=check(preferred).catch(e=>{start();throw e});
+  const timeout=new Promise((_,reject)=>{
+   controller.signal.addEventListener('abort',()=>reject(Error('network')),{once:true});
+   limit=setTimeout(stop,4800);
+  });
+  const root=await Promise.race([timeout,Promise.any([first,second.then(()=>check(other(preferred)))])]);
+  if(signal?.aborted)fail('aborted');
+  remember(root);
+  return root;
+ }catch{fail(signal?.aborted?'aborted':'unreachable')}
+ finally{
+  clearTimeout(delay);clearTimeout(limit);
+  signal?.removeEventListener('abort',stop);stop();
+ }
+}
+async function rpc(name,args,signal,probe=false,live=false,onRoute){
  if(window.relay?.direct!==true||endpoint!=='https://aydew-direct.1339089613.workers.dev'||!batch)fail('denied');
  if(signal?.aborted)fail('aborted');
  const key=jobKey(args),send=name==='pilot_submit'||name==='week_send';
@@ -192,13 +240,39 @@ async function rpc(name,args,signal,probe=false,live=false){
   const image=v?.images?.[args.p_index]??(args.p_index===0?v?.preview:null);
   if(typeof image==='string')return {ok:true,image};
  }
+ const root=await selectRoute(send,signal);
+ if(signal?.aborted)fail('aborted');
+ onRoute?.(root===endpoint?'直连':'备用线路');
+ try{
+  return await transfer(root,name,args,signal,probe,live,key,send);
+ }catch(e){
+  if(signal?.aborted)fail('aborted');
+  if(business.has(e.message))throw e;
+  offline(root);
+  // A failed write may already have been admitted. Only read operations
+  // may cross to the other route automatically, with identical credentials.
+  if(!['status','image','week_ready','week_read'].includes(name))fail('network');
+  const next=other(root);
+  try{
+   const result=await transfer(next,name,args,signal,probe,live,key,false);
+   remember(next);
+   return result;
+  }catch(second){
+   if(signal?.aborted)fail('aborted');
+   if(business.has(second.message)){remember(next);throw second}
+   fail('unreachable');
+  }
+ }
+}
+async function transfer(root,name,args,signal,probe,live,key,send){
+ if(signal?.aborted)fail('aborted');
  const controller=new AbortController(),stop=()=>controller.abort();
- let timer=setTimeout(stop,send?90000:25000),handedOff=false;
+ let timer=setTimeout(stop,send?24000:9000),handedOff=false;
  signal?.addEventListener('abort',stop,{once:true});
  const finish=()=>{clearTimeout(timer);signal?.removeEventListener('abort',stop)};
  try{
-  const r=await fetch(endpoint+'/v1/'+name,{
-   method:'POST',redirect:'error',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',
+  const r=await fetch(root+'/v1/'+name,{
+   ...connection,method:'POST',
    headers:{'Content-Type':'text/plain;charset=UTF-8',...(name==='pilot_submit'?{Accept:live?'application/x-aydew55':'application/x-aydew55-still'}:{})},body:JSON.stringify(args),signal:controller.signal
   });
   const type=r.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
@@ -206,7 +280,7 @@ async function rpc(name,args,signal,probe=false,live=false){
    const lines=packets(r,live),first=(await lines.next()).value;
    if(first?.accepted!==true){await lines.return();fail('network')}
    clearTimeout(timer);evict(key);
-   const item={stop,until:Infinity,live,lastDraft:-1};jobs.set(key,item);
+   const item={root,stop,until:Infinity,live,lastDraft:-1};jobs.set(key,item);
    const lost=()=>{if(jobs.get(key)===item&&!done(item.value))evict(key)};
    controller.signal.addEventListener('abort',lost,{once:true});
    timer=setTimeout(lost,name==='week_send'?100000:260000);
@@ -215,9 +289,10 @@ async function rpc(name,args,signal,probe=false,live=false){
    follow(key,item,lines,finish);
    return first;
   }
-  if(type!=='application/json')fail('network');
+  if(!r.ok||type!=='application/json')fail('network');
+  // A large encrypted photo can take longer than the first response header.
+  clearTimeout(timer);timer=setTimeout(stop,25000);
   const v=checked(await r.json());
-  if(!r.ok)fail('network');
   if(!probe&&done(v)&&['status','week_read','pilot_submit','week_send'].includes(name)){
    evict(key);
    const item={};jobs.set(key,item);
@@ -562,7 +637,7 @@ window.vault=Object.freeze({weekRpc,daily,pilot,pilotId,batch,batchAccess,delive
   await swap(t,current=>current.confirmed&&{...current,unseen:false});
   t.unseen=false;
  },
- async submit(data,t,onRunning){
+ async submit(data,t,onRunning,onRoute){
   if(t?.job!==data.p_job||t.confirmed||(!batch&&t.previous?.job!==data.p_previous))fail('stale');
   if(t.previous){
    // began binds the encrypted front photo. A retry renews only the upload window.
@@ -576,7 +651,7 @@ window.vault=Object.freeze({weekRpc,daily,pilot,pilotId,batch,batchAccess,delive
    const row=await ticket();
    if(row?.job!==t.job||row.confirmed||row.previous)fail('stale');
   }
-  return submitPortrait(data,t,onRunning);
+  return submitPortrait(data,t,onRunning,onRoute);
  },
  status:portraitStatus,
  // Wait on the existing reader immediately. No extra HTTP polling while live.

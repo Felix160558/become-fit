@@ -381,7 +381,7 @@ function enteredEdition(){
  try{if(localStorage.getItem(editionKey)===entryEdition)return true}catch{}
  try{return sessionStorage.getItem(editionKey)===entryEdition}catch{return false}
 }
-const clean=location.pathname+'?v=47&pilot='+id+'&batch=1&until='+until/1000;
+const clean=location.pathname+'?v=57&pilot='+id+'&batch=1&until='+until/1000;
 const proof=o=>/^[a-f0-9]{64}$/.test(o?.invite)&&/^[a-f0-9]{64}$/.test(o?.permit);
 let pass={invite:hash.get('join'),permit:hash.get('ticket')};
 // For the installation QR only, keep its fragment through Add to Home
@@ -573,8 +573,8 @@ async function deleteWeek(){
 function privacy(){
  weekToDelete=null;
  dialog('隐私与数据',local?'仅使用测试素材，不发送给 OpenAI。':
- '仅限成年本人。「今日拍照」和「只保存」仅存本机。身材照只在当前页预览。\n\n点「OpenAI 评分」或「保存并评分 · OpenAI」，仅对这张照片评六项。点「OpenAI 生成」才会生成一张理想照，并对原照和理想照评分。\n\n本次提交的照片会在手机上缩小、加密，发至 AYDEW 的 Cloudflare 服务，在那里解密后交给 OpenAI 处理，不经过 Mac。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n生成中的点云来自本次预览，不存入相册。耗时仅在本页显示。影像结果在云端加密保留 24 小时。起点、理想照和评分会加密保存在当前浏览器的「我的资料」里，可分别删除。清除网站数据或设备回收存储会丢失本机记录。');
- if(!local)$('sheetBody').querySelector('p').textContent+='\n\n七日计划中，点「OpenAI 生成」后，仅将本项所需的选择加密发至 AYDEW 的 Cloudflare 服务，解密后交给 OpenAI 生成计划，不附照片。「本机安排」在手机上完成，不向生成服务提交。';
+ '仅限成年本人。「今日拍照」和「只保存」仅存本机。身材照只在当前页预览。\n\n点「OpenAI 评分」或「保存并评分 · OpenAI」，仅对这张照片评六项。点「OpenAI 生成」才会生成一张理想照，并对原照和理想照评分。\n\n提交前先测试两条线路，不带照片。照片在手机缩小、加密后，只通过选中的一条线路发至 AYDEW 的 Cloudflare 服务，解密后交给 OpenAI 处理，不经过 Mac。备用线路由 Supabase 转发，不解密照片，也不另存副本。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n生成中的点云来自本次预览，不存入相册。耗时仅在本页显示。影像结果在云端加密保留 24 小时。起点、理想照和评分会加密保存在当前浏览器的「我的资料」里，可分别删除。清除网站数据或设备回收存储会丢失本机记录。');
+ if(!local)$('sheetBody').querySelector('p').textContent+='\n\n七日计划中，点「OpenAI 生成」后，仅将本项所需的选择加密发至 AYDEW 的 Cloudflare 服务，解密后交给 OpenAI 生成计划，不附照片。备用线路同样由 Supabase 转发加密内容。「本机安排」在手机上完成，不向生成服务提交。';
  if(!validLink||!vault.weekTicket)return;
  const at=revision;
  vault.weekTicket().then(t=>{
@@ -763,7 +763,8 @@ function showTimes(){
  if(!clock||clock.job!==ticket?.job||stage!=='pair'||clock.result==null)return;
  const rows=[],seconds=v=>v<50?'不足 0.1 秒':(v/1000).toFixed(1)+' 秒';
  const row=(k,v)=>{if(Number.isFinite(v)&&v>=0)rows.push(k+'　'+seconds(v))};
- row('准备与加密',clock.sent);
+ row('准备与加密',clock.ready);
+ if(clock.line)row('连接 · '+clock.line,clock.sent-clock.ready);
  row('提交至确认',clock.accepted-clock.sent);
  row('从点击到首张点云',clock.first);
  row('从点击到看到成片',clock.photo);
@@ -992,15 +993,20 @@ async function confirm(t){
 }
 async function send(){
  if(!pending||!ticket||busy)return;
- const t=ticket;busy=true;clearTimeout(alarm);++serial;meter(5,'正在发送照片');
+ const t=ticket;busy=true;clearTimeout(alarm);++serial;meter(5,'正在连接生成服务');
  let error;
  const running=()=>{
   if(ticket===t&&stage==='waiting'&&!document.hidden)meter(35,'正在生成理想照');
  };
- mark(t,'sent');
- try{await vault.submit(pending,t,running);mark(t,'accepted')}catch(e){error=e.message}
+ if(clock?.job===t.job)clock.ready=performance.now()-clock.start;
+ const connected=line=>{
+  if(clock?.job===t.job){clock.line=line;clock.sent=performance.now()-clock.start}
+  if(ticket===t&&stage==='waiting')meter(5,'正在发送照片 · '+line);
+ };
+ try{await vault.submit(pending,t,running,connected);mark(t,'accepted')}catch(e){error=e.message}
  try{
   if(t!==ticket)return;
+  if(error==='unreachable')return issue('两条线路暂时都没连上','本次未发送照片。请切换 Wi-Fi 或手机流量后再试。','重新连接',send);
   if(['denied','invalid','quota','busy'].includes(error)){
    await vault.drop(t);ticket=await vault.ticket();pending=null;
    if(ticket)return issue('未能提交照片','原有影像已保留。','七日计划',directPlan);
@@ -1193,7 +1199,7 @@ async function resume(){
   }
   if(report&&Date.now()<expires){ui.hidden=false;schedule(15000);return}
   discard();
-  issue('连接暂时中断','已保留进度，联网后继续。','重新检查',resume);
+  issue(err.message==='unreachable'?'两条线路暂时都没连上':'连接暂时中断','已保留任务编号，恢复连接后只查询进度。','重新检查',resume);
   schedule(9500);
  }
 }
