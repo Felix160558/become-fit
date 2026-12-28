@@ -10,7 +10,7 @@ function finishFilm(){
  ended=true;clearTimeout(watchdog);clearTimeout(filmStart);filmId++;
  movie.onprogress=movie.onerror=movie.ontimeupdate=movie.onended=null;
  movie.pause();$('film').inert=true;$('film').classList.add('out');
- mode='face';afterCover();
+ to('arrival');
  const id=filmId;setTimeout(()=>{
   if(id!==filmId||stage==='intro')return;
   $('film').hidden=true;
@@ -21,7 +21,7 @@ function finishFilm(){
 function compactFilm(){
  const link=navigator.connection;
  if(link?.saveData||/2g|3g/.test(link?.effectiveType||''))return true;
- // The original 60 fps cut needs ~3 Mbps on average, 3.66 in its first second.
+ // The full 60 fps film averages ~3 Mbps and peaks near 4 Mbps.
  if(link?.downlink>0)return link.downlink<3.6;
  // Safari often doesn't report a downlink. Use only a substantial uncached
  // transfer from this site covering the current page load, never a test file.
@@ -39,7 +39,7 @@ function armFilm(){
  if(!document.hidden)watchdog=setTimeout(finishFilm,7800);
 }
 function intro(){
- movie.poster='v1/antler.jpg?v=47';
+ movie.poster='v1/first.webp';
  const id=++filmId;ended=false;$('film').inert=false;$('film').hidden=false;$('film').classList.remove('out');$('header').hidden=true;ui.hidden=true;
  let started=false;
  const play=async()=>{
@@ -56,7 +56,7 @@ function intro(){
  };
  const load=lite=>{
   started=false;armFilm();clearTimeout(filmStart);
-  movie.src=lite?'../assets/antler-compact.mp4?v=47':'../assets/antler-phone.mp4?v=47';
+  movie.src=lite?'../assets/bloom-compact.mp4?v=7':'../assets/bloom-phone.mp4?v=6';
   // Give progressive playback a head start. Some browsers preload metadata only.
   filmStart=setTimeout(play,760);
  };
@@ -66,10 +66,9 @@ function intro(){
  movie.ontimeupdate=()=>{
   if(stage!=='intro'||id!==filmId||!movie.currentTime)return;
   armFilm();
-  if(!sample.src&&movie.currentTime>=3&&
+  if(!still.src&&movie.currentTime>=3&&
     (ahead()>=4||movie.duration-movie.currentTime<=1.6)){
-   sample.fetchPriority=water.fetchPriority='low';
-   sample.src='v1/M.webp';water.src='v1/C.webp';
+   still.fetchPriority='low';still.src='../assets/alpine.webp?v=4';
   }
  };
  movie.muted=false;load(compactFilm());
@@ -87,7 +86,7 @@ document.addEventListener('visibilitychange',()=>{
   movie.muted=true;movie.play().catch(finishFilm)
  });
 });
-const sample = new Image();
+const still=new Image(),sample=new Image();
 let artReady=false;
 function warmArtwork(){
  if(artReady||navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType||''))return;
@@ -98,6 +97,27 @@ function warmArtwork(){
  }
 }
 const water = new Image(),photoCleanup=[];
+let crossing;
+function endCrossing(){
+ clearTimeout(crossing);
+ $('arrival').classList.remove('ay-crossing');
+ $('arrival').inert=false;
+ $('arrival').hidden=stage!=='arrival';
+}
+bindEntry($('enter'),still,()=>{
+ if(stage!=='arrival'||document.hidden)return;
+ const fade=!reduced.matches;
+ if(fade){
+   $('arrival').classList.add('ay-crossing');
+   $('arrival').inert=true;
+   crossing=setTimeout(endCrossing,340);
+ }
+ mode='face';afterCover();
+ if(fade && ui.animate){
+   for(const layer of [$('header'),ui])layer.animate([{opacity:0},{opacity:1}],
+     {duration:235,delay:190,easing:'ease-out',fill:'backwards'});
+ }
+});
 function capture(){
  const c=guide[mode],face=mode==='face';
  if(face&&draft){
@@ -251,6 +271,31 @@ function bindPhotoGlass(button){
   glass.addEventListener('animationcancel',e=>{if(e.animationName==='ay-release' && reduced.matches)reset()});
   glass.addEventListener('animationend',e=>{if(e.animationName==='ay-release')reset()});
 }
+function bindEntry(button, still, proceed) {
+  const {motion,duration,release,reset}=mountGlass(button,still);
+  let timer;
+  function cancel() {
+    clearTimeout(timer);
+    timer=undefined;
+    reset();
+  }
+  function finish() {
+    if (timer === undefined) return;
+    cancel();
+    proceed();
+  }
+  button.addEventListener('click',event=>{
+    if (event.defaultPrevented || event.button>0 || event.ctrlKey || event.metaKey ||
+        event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    if (skipClick || timer !== undefined || button.hidden || button.closest('[hidden],[inert]')) return;
+    if (motion.matches) return proceed();
+    release(event);
+    timer=setTimeout(finish,Math.min(280,duration));
+  });
+  for (const name of ['pagehide','popstate']) window.addEventListener(name,cancel);
+  motion.addEventListener?.('change',()=>{ if (motion.matches) finish(); });
+}
 function asJpeg(canvas,q){
  return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error()),'image/jpeg',q));
 }
@@ -330,7 +375,7 @@ const validLink=vault?.batch&&/^[a-f0-9]{16}$/.test(id)&&Number.isSafeInteger(un
 const entry='aydew-pilot-entry-'+id;
 // A pinned URL can be several releases old. Bump on a new first-run experience,
 // independently of the invite, the daily log, and the media cache.
-const entryEdition='49',editionKey='aydew.beta.entry.edition';
+const entryEdition='52',editionKey='aydew.beta.entry.edition';
 let firstVisit=false;
 function enteredEdition(){
  try{if(localStorage.getItem(editionKey)===entryEdition)return true}catch{}
@@ -611,7 +656,9 @@ function render(){
  if(stage!=='waiting'){stopMeter();restorePreview=false}
  for(const dispose of photoCleanup.splice(0))dispose();
  shell.dataset.mode=mode;shell.dataset.stage=stage;
- const cover=stage==='intro';
+ const arrival=stage==='arrival';
+ $('arrival').hidden=!arrival&&!$('arrival').classList.contains('ay-crossing');
+ const cover=stage==='intro'||arrival;
  theme.content=cover?'#061321':stage==='plan'?'#d6e7f3':'#f5fafc';
  if(stage!=='plan')routine.hide();
  $('back').disabled=stage==='today';
@@ -622,6 +669,14 @@ function render(){
  for(const k of ['face','body'])$(k).setAttribute('aria-pressed',String(mode===k));
  if(stage==='intro'){ui.replaceChildren();intro();return}
  if(!$('film').classList.contains('out')){$('film').hidden=true;movie.pause()}
+ if(arrival){
+  endCrossing();ui.replaceChildren();
+  if(!still.src)still.src='../assets/alpine.webp?v=4';
+  if(!sample.src&&!navigator.connection?.saveData){
+   sample.fetchPriority='low';sample.src='v1/M.webp';
+  }
+  return;
+ }
  if(stage==='capture')return capture();
  if(stage==='today')return dayCamera();
  if(stage==='body'){
@@ -638,7 +693,7 @@ function render(){
  }
 }
 function to(next){
- if(next!=='intro'&&next!=='capture'&&next!=='body')firstVisit=false;
+ if(next!=='intro'&&next!=='arrival'&&next!=='capture'&&next!=='body')firstVisit=false;
  if(next!=='capture')clearDraft();
  if(next!=='capture'&&next!=='body')retake=null;
  resetOverlay();stage=next;render();
@@ -683,6 +738,7 @@ function back(){
   if(draft.day)return directPlan();
   clearDraft();return openCapture();
  }
+ if(stage==='capture'&&firstVisit)return to('arrival');
  if(stage==='capture'&&retake)return directPlan();
  if(stage==='pair'){
   if(view==='current'){view='ideal';return drawPair()}
@@ -1197,7 +1253,7 @@ function hidePrivate(){
  if(report&&stage==='pair'){ui.hidden=true;resetOverlay()}
 }
 function wake(foreground=false){
- if(document.hidden||busy||stage==='boot'||stage==='intro')return;
+ if(document.hidden||busy||stage==='boot'||stage==='intro'||stage==='arrival')return;
  if(stage!=='waiting'&&(pick||dayPick||draft||firstVisit)&&launchDay===routine.day())return;
  if(foreground&&!ticket?.unseen&&stage!=='waiting'){
   if(launchDay!==routine.day()||stage==='today'&&!revisit&&routine.handled()){
@@ -1245,7 +1301,7 @@ window.addEventListener('storage',e=>{
   return;
  }
  if(validLink&&(!e.key||e.key==='aydew-receipt-change'||e.key==='aydew-pilot-v1-'+id+':direct')){
-  if(stage==='intro'||stage==='boot')return;
+  if(stage==='intro'||stage==='arrival'||stage==='boot')return;
   clearPreview();
   if(isActivity()){
    if(report){discard();resetOverlay()}
@@ -1275,7 +1331,7 @@ window.addEventListener('storage',e=>{
  // A pending receipt must resume, never be submitted a second time.
  if(enabled()&&(!ticket||signedTask())&&!enteredEdition()){
   firstVisit=true;
-  return reduced.matches?afterCover():to('intro');
+  return to(reduced.matches?'arrival':'intro');
  }
  if(ticket){
   routine.remember();
@@ -1295,7 +1351,6 @@ window.addEventListener('storage',e=>{
  }
  if(!enabled())return openCapture();
  routine.remember();
- if(reduced.matches)return openCapture();
- to('intro');
+ to(reduced.matches?'arrival':'intro');
 })();
 })();
