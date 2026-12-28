@@ -22,6 +22,7 @@ function bytes(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
 // lets a reloaded page read the accepted job without replaying a submission.
 const jobs=new Map(),maxJPEG=1500000,maxBox=4*Math.ceil((maxJPEG+28)/3);
 const jobKey=a=>a.p_job+':'+a.p_owner+':'+(a.p_req||'');
+const silenceMs=18000;
 const done=v=>v?.status==='done'||v?.status==='failed';
 function checked(v){
  if(v?.ok!==true)fail(['missing','expired','denied','busy','quota','invalid','locked','incomplete'].includes(v?.error)?v.error:'network');
@@ -95,12 +96,72 @@ async function follow(key,item,lines,finish){
   finish();
  }
 }
-async function rpc(name,args,signal){
+// A proxy may buffer even the first NDJSON line. A read by the same job
+// and owner is safe before acknowledgement. Missing is inconclusive while
+// the single POST is in flight, so never cancel it for a read error.
+async function submitPortrait(data,t,onRunning){
+ const upload=new AbortController(),probe=new AbortController();
+ const first=rpc('pilot_submit',data,upload.signal);
+ let timer;
+ try{
+  for(;;){
+   const response=await Promise.race([first,new Promise(resolve=>{timer=setTimeout(resolve,silenceMs)})]);
+   if(response)return response;
+   if(document.hidden)continue;
+   const read=rpc('status',auth(t),probe.signal,true).catch(()=>null);
+   const packet=await Promise.race([first.then(()=>undefined),read]);
+   if(packet===undefined||cached(jobKey(data)))return first;
+   if(!packet)continue;
+   if(done(packet)){
+    upload.abort();
+    const key=jobKey(data),item={};
+    jobs.set(key,item);publish(key,item,packet);
+    return packet;
+   }
+   if(packet.status==='running')onRunning?.();
+  }
+ }finally{clearTimeout(timer);probe.abort()}
+}
+// A cellular connection can stay open without delivering another byte.
+// Keep the stream alive for the early photo. On silence, race one receipt
+// read with the next packet. Never send the photo again.
+async function portraitStatus(t,redraw=false){
+ const args=auth(t),key=jobKey(args),item=cached(key);
+ if(!item||done(item.value))return rpc('status',args);
+ if(item.value.preview&&(redraw||!item.shown)){
+  item.shown=true;return item.value;
+ }
+ const next=item.next;
+ let timer;
+ try{
+  await Promise.race([next,new Promise(resolve=>{timer=setTimeout(resolve,silenceMs)})]);
+ }finally{clearTimeout(timer)}
+ if(cached(key)===item&&item.next===next&&!document.hidden){
+  const probe=new AbortController();
+  try{
+   const result=await Promise.race([next,rpc('status',args,probe.signal,true)]);
+   if(result&&cached(key)===item&&item.next===next){
+    if(done(result)){
+     const stop=item.stop;
+     publish(key,item,result);stop?.();
+    }else return item.value.preview?item.value:result;
+   }
+  }catch(error){
+   if(cached(key)===item&&item.value?.preview)return item.value;
+   throw error;
+  }finally{probe.abort()}
+ }
+ const current=cached(key);
+ if(!current)return rpc('status',args);
+ if(current.value.preview)current.shown=true;
+ return current.value;
+}
+async function rpc(name,args,signal,probe=false){
  if(window.relay?.direct!==true||endpoint!=='https://aydew-direct.1339089613.workers.dev'||!batch)fail('denied');
  if(signal?.aborted)fail('aborted');
  const key=jobKey(args),send=name==='pilot_submit'||name==='week_send';
  if(name==='forget')release(args);
- if(name==='status'||name==='week_read'){
+ if(!probe&&(name==='status'||name==='week_read')){
   const item=cached(key);
   if(item&&!done(item.value)){
    // Return the first preview immediately. Subsequent reads wait on the
@@ -146,7 +207,7 @@ async function rpc(name,args,signal){
   if(type!=='application/json')fail('network');
   const v=checked(await r.json());
   if(!r.ok)fail('network');
-  if(done(v)&&['status','week_read','pilot_submit','week_send'].includes(name)){
+  if(!probe&&done(v)&&['status','week_read','pilot_submit','week_send'].includes(name)){
    evict(key);
    const item={};jobs.set(key,item);
    publish(key,item,v);
@@ -482,7 +543,7 @@ window.vault=Object.freeze({weekRpc,daily,pilot,pilotId,batch,batchAccess,delive
   await swap(t,current=>current.confirmed&&{...current,unseen:false});
   t.unseen=false;
  },
- async submit(data,t){
+ async submit(data,t,onRunning){
   if(t?.job!==data.p_job||t.confirmed||(!batch&&t.previous?.job!==data.p_previous))fail('stale');
   if(t.previous){
    // began binds the encrypted front photo. A retry renews only the upload window.
@@ -496,9 +557,9 @@ window.vault=Object.freeze({weekRpc,daily,pilot,pilotId,batch,batchAccess,delive
    const row=await ticket();
    if(row?.job!==t.job||row.confirmed||row.previous)fail('stale');
   }
-  return rpc('pilot_submit',data);
+  return submitPortrait(data,t,onRunning);
  },
- status:t=>rpc('status',auth(t)),
+ status:portraitStatus,
  async forget(t){
   try{await rpc('forget',auth(t))}catch(e){if(!['missing','expired'].includes(e.message))throw e}
   if(batch)await store('readwrite',s=>{s.delete(accessSlot);if(!t.until)s.delete(weekSlot)});

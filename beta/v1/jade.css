@@ -1,3 +1,5 @@
+/* The opening film covers these images completely. */
+#shell[data-stage=intro] .light{display:none}
 /* One sculpture and one real status. The glow moves without advancing the job. */
 #shell[data-stage=waiting] .light{background:linear-gradient(179deg,#f6f9fc,#fcfbf7 57%,#eaf5f4)}
 #shell[data-stage=waiting] .light:before{
@@ -53,7 +55,7 @@
  background:linear-gradient(90deg,#255762,#277571 71%,#569483 90%,#ce9d4a);
  transition:transform .82s cubic-bezier(.16,.7,.28,1)
 }
-.waiting .meter .note{
+#shell #scene .waiting .meter .note{
  position:absolute;white-space:nowrap;margin:0;padding:0;inset:0 auto auto 0;
  width:1px;height:1px;overflow:hidden;clip-path:inset(50%);border:0
 }
@@ -69,3 +71,42 @@
  #shell[data-stage=pair] .result,.waiting{animation:none!important}
  .waiting #progressBar i{transition:none!important}
 }
+
+/* Ink studies float above the same hairline. The illustration can change
+   while the fill waits for a real acknowledgement or a new image. */
+.waiting .folio-line{
+ position:absolute;bottom:clamp(14px,2cqh,21px);left:50%;transform:translateX(-50%);
+ width:min(92cqw,370px);pointer-events:none;color:#1e5052;
+ text-shadow:0 1px 7px #ffffffed,0 0 17px #ffffffd4
+}
+.waiting .ink-study{
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+ font-size:clamp(15px,4.18cqw,18px);font-weight:500;line-height:1.55;
+ white-space:nowrap;letter-spacing:.08em;text-indent:.08em
+}
+.waiting .ink-study svg{width:70px;height:39px;stroke-width:1.45;overflow:visible;color:#245e60}
+.waiting .ink-study .glint{fill:#b98838;stroke:none}
+#shell #scene .waiting.with-ideal .meter{padding-top:88px}
+#shell #scene .waiting.with-ideal .early-ideal{max-height:min(64cqh,calc(100% - 94px - 4cqh))}
+@container(max-height:735px) or (max-width:365px){
+ .waiting .folio-line{bottom:14px}
+ .waiting .ink-study{flex-direction:row;gap:1px;letter-spacing:.035em;font-size:15px}
+ .waiting .ink-study svg{width:54px;height:30px}
+ #shell #scene .waiting.with-ideal .meter{padding-top:46px}
+ #shell #scene .waiting.with-ideal .early-ideal{max-height:min(64cqh,calc(100% - 49px - 4cqh))}
+}
+@container(max-height:520px){
+ #shell[data-stage=waiting] .waiting:not(.with-ideal) .meter{margin-top:32px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .waiting .ink-study{animation:study-in .55s var(--ease) both}
+ .waiting .ink-study .glint{transform-origin:62px 10px;animation:study-light 3.6s ease-in-out infinite}
+ .waiting:not(.complete) #progressBar:after{
+  content:"";position:absolute;top:0;left:0;height:100%;width:45%;
+  background:linear-gradient(90deg,transparent,#d6aa57c9,#fff7da,transparent);
+  animation:line-glow 3.6s ease-in-out infinite
+ }
+}
+@keyframes study-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes study-light{0%,100%{opacity:.7;transform:scale(.88)}48%{opacity:1;transform:scale(1.07)}}
+@keyframes line-glow{0%{transform:translateX(-105%)}74%,100%{transform:translateX(235%)}}

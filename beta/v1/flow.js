@@ -3,39 +3,90 @@
 const $=id=>document.getElementById(id),ui=$('scene'),shell=$('shell'),movie=$('movie'),sheet=$('sheet');
 const svg=icon=>`<svg aria-hidden="true"><use href="#${icon}"></use></svg>`;
 const b=(id,name,cl='')=>`<button type="button" data-do="${id}" class="${cl}">${name}</button>`;
-let filmId=0,startY=0,ended=false,watchdog,skipClick=false;
+let filmId=0,startY=0,ended=false,watchdog,skipClick=false,filmStart;
 const reduced=matchMedia('(prefers-reduced-motion:reduce)');
 function finishFilm(){
  if(stage!=='intro'||ended)return;
- ended=true;clearTimeout(watchdog);filmId++;
+ ended=true;clearTimeout(watchdog);clearTimeout(filmStart);filmId++;
+ movie.onprogress=movie.onerror=movie.ontimeupdate=movie.onended=null;
  movie.pause();$('film').inert=true;$('film').classList.add('out');
  mode='face';afterCover();
- const id=filmId;setTimeout(()=>{if(id===filmId&&stage!=='intro')$('film').hidden=true},reduced.matches?5:910)
+ const id=filmId;setTimeout(()=>{
+  if(id!==filmId||stage==='intro')return;
+  $('film').hidden=true;
+  // Stop a skipped movie competing with the camera. Wait for the crossfade.
+  if(!movie.ended){movie.removeAttribute('src');movie.load()}
+ },reduced.matches?5:910)
+}
+function compactFilm(){
+ const link=navigator.connection;
+ if(link?.saveData||/2g|3g/.test(link?.effectiveType||''))return true;
+ // The original 60 fps cut needs ~3 Mbps on average, 3.66 in its first second.
+ if(link?.downlink>0)return link.downlink<3.6;
+ // Safari often doesn't report a downlink. Use only a substantial uncached
+ // transfer from this site covering the current page load, never a test file.
+ const timings=performance.getEntriesByType?.('resource')||[];
+ const assets=timings.filter(e=>e.name.startsWith(location.origin+'/')&&e.transferSize>0&&e.responseEnd>e.responseStart);
+ return assets.some(e=>{
+  const ms=e.responseEnd-e.responseStart;
+  if(e.transferSize<64000||ms<450)return false;
+  const bytes=assets.reduce((n,a)=>n+(a.responseStart<e.responseEnd&&a.responseEnd>e.responseStart?a.transferSize:0),0);
+  return bytes*.008/ms<2.9;
+ });
+}
+function armFilm(){
+ clearTimeout(watchdog);
+ if(!document.hidden)watchdog=setTimeout(finishFilm,7800);
 }
 function intro(){
  movie.poster='v1/antler.jpg?v=47';
  const id=++filmId;ended=false;$('film').inert=false;$('film').hidden=false;$('film').classList.remove('out');$('header').hidden=true;ui.hidden=true;
- const arm=()=>{clearTimeout(watchdog);watchdog=setTimeout(()=>{if(stage==='intro'&&id===filmId)finishFilm()},7800)};
+ let started=false;
  const play=async()=>{
-  if(stage!=='intro'||id!==filmId)return;
+  if(started||stage!=='intro'||id!==filmId||document.hidden)return;
+  started=true;clearTimeout(filmStart);
   try{await movie.play()}catch{
-   if(stage!=='intro'||id!==filmId)return;
+   if(stage!=='intro'||id!==filmId||movie.error||!movie.paused)return;
    movie.muted=true;try{await movie.play()}catch{}
   }
  };
- // The first capture frame can paint as soon as the film fades.
- sample.src='v1/M.webp';water.src='v1/C.webp';
- const lite=navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType||'');
- movie.onerror=()=>{if(id!==filmId)return;if(movie.src.includes('phone')){movie.src='../assets/antler-compact.mp4?v=47';play()}else finishFilm()};
+ const ahead=()=>{
+  const ranges=movie.buffered;
+  return ranges.length?ranges.end(ranges.length-1)-movie.currentTime:0;
+ };
+ const load=lite=>{
+  started=false;armFilm();clearTimeout(filmStart);
+  movie.src=lite?'../assets/antler-compact.mp4?v=47':'../assets/antler-phone.mp4?v=47';
+  // Give progressive playback a head start. Some browsers preload metadata only.
+  filmStart=setTimeout(play,760);
+ };
+ movie.onerror=()=>{if(id!==filmId)return;if(movie.src.includes('phone'))load(true);else finishFilm()};
  movie.onended=()=>{if(id===filmId)finishFilm()};
- movie.ontimeupdate=()=>{if(stage==='intro'&&id===filmId&&movie.currentTime>0)arm()};
- movie.muted=false;movie.src=lite?'../assets/antler-compact.mp4?v=47':'../assets/antler-phone.mp4?v=47';arm();play();
+ movie.onprogress=()=>{if(ahead()>=1.6)play()};
+ movie.ontimeupdate=()=>{
+  if(stage!=='intro'||id!==filmId||!movie.currentTime)return;
+  armFilm();
+  if(!sample.src&&movie.currentTime>=3&&
+    (ahead()>=4||movie.duration-movie.currentTime<=1.6)){
+   sample.fetchPriority=water.fetchPriority='low';
+   sample.src='v1/M.webp';water.src='v1/C.webp';
+  }
+ };
+ movie.muted=false;load(compactFilm());
 }
 $('film').addEventListener('touchstart',e=>{startY=e.changedTouches[0].clientY},{passive:true});
 $('film').addEventListener('touchend',e=>{if(startY-e.changedTouches[0].clientY>32){skipClick=true;finishFilm();setTimeout(()=>skipClick=false,120)}},{passive:true});
-$('film').onclick=()=>{if(skipClick||stage!=='intro')return;movie.muted=false;movie.play().catch(()=>{})};
+$('film').onclick=()=>{if(skipClick||stage!=='intro')return;clearTimeout(filmStart);movie.muted=false;movie.play().catch(()=>{})};
 $('film').onkeydown=e=>{if(['ArrowUp','Escape','Enter'].includes(e.key))finishFilm()};
-document.addEventListener('visibilitychange',()=>{if(stage==='intro'){if(document.hidden)clearTimeout(watchdog);else if(movie.paused)movie.play().catch(finishFilm)}});
+document.addEventListener('visibilitychange',()=>{
+ if(stage!=='intro')return;
+ if(document.hidden){clearTimeout(watchdog);movie.pause();return}
+ armFilm();
+ if(movie.paused)movie.play().catch(()=>{
+  if(stage!=='intro'||document.hidden)return;
+  movie.muted=true;movie.play().catch(finishFilm)
+ });
+});
 const sample = new Image();
 let artReady=false;
 function warmArtwork(){
@@ -557,7 +608,7 @@ function discard(){
 function releaseBody(){free(bodyPreview);bodyPreview=null}
 function render(){
  if(stage!=='waiting')clearPreview();
- if(stage!=='waiting'&&sculpture){sculpture.stop();sculpture=null}
+ if(stage!=='waiting'){stopMeter();restorePreview=false}
  for(const dispose of photoCleanup.splice(0))dispose();
  shell.dataset.mode=mode;shell.dataset.stage=stage;
  const cover=stage==='intro';
@@ -669,21 +720,71 @@ async function showPreview(t,state,s){
  }catch{/* A partial preview is optional. Validate the full pair on delivery. */}
  finally{free(url)}
 }
+// These sketches illustrate a single portrait brief. Only received events
+// advance the line or change the status announced to assistive technology.
+const studies={
+ portrait:'M28 7h-9v8m0 14v8h9m24 0h9v-8m0-14V7h-9 M25 35q3-3 9-4l1-5m10 0 1 5q6 1 9 4 M31 17c0-14 18-14 18 0 0 7-5 12-9 12s-9-6-9-12Zm0 0q5 0 10-6 2 4 8 5',
+ eye:'M18 24C32 10 47 11 61 23 50 32 35 35 20 24 M19 24l-4-3m7 0-4-4m8 1-2-4 M21 12q17-9 32-2 M33 16a8.6 8.6 0 1 0 14 0 M35 35q7 2 15-1 M38 22a3 3 0 1 0 5-2',
+ light:'M20 33h40 M25 32V18a12 12 0 0 1 24 0v14 M37 6v26 M25 20h24 M32 33l13 6m-1-6 13 4 M40 24l5-5 3 3 M26 25l5-4 5 4',
+ hair:'M21 31C15 15 34 1 46 9c5-1 11 4 11 10 M44 9C39 21 25 19 23 34 M47 12C45 25 29 24 30 37 M20 24C25 14 30 15 35 11 M50 14q1 7 7 10m-9-4q1 6 12 10 M37 35q0-4 8-8',
+ texture:'M21 27c8 0 15-6 19-17 6 12 6 23-4 25-7 2-12-1-15-8Z M28 30q8-2 11-10 M40 34q9-13 20-15c-1 13-9 19-20 15 M44 34l10-8 M30 19q-6-3-4-10 6 2 4 10',
+ collar:'M32 5l-1 5-11 5-5 18m33-28 1 5 11 5 5 18 M30 11l-3 7 7 6-4 3 10 12 10-12-4-3 7-6-3-7 M31 10l9 22 9-22 M34 17q6 4 12 0 M52 30l6-1',
+ profile:'M32 36c3-5 1-8-3-13-6-8 1-17 11-17 8 0 12 5 12 11l3 5-3 2-1 6c-1 3-7 1-10 0l1 7 M49 17l-4-1 M49 19l-3 1 M46 8C42 15 29 14 29 23 M34 21q-4-1-2 3 M49 27h3',
+ pair:'M24 30H14V8h21v4m-11 4h22v22H24z M46 25h10V8H39 M26 35q2-4 6-4m6 0q5 1 6 4 M30 26a5 6 0 1 0 10 0 5 6 0 1 0-10 0 M51 29h10m-10 5h7'
+};
+const portraitNotes=[
+ ['portrait','正在为你生成理想照'],
+ ['eye','保留你熟悉的眉眼'],
+ ['light','让柔光勾勒出面部轮廓'],
+ ['hair','为你搭配自然的发型'],
+ ['texture','保留肌肤的细微纹理'],
+ ['collar','为你挑选合适的领型'],
+ ['profile','让镜头里的你更自然']
+];
+const scoreNotes=[['pair','正在对照原照和理想照'],['eye','对照两张照片的眉眼神采'],['profile','对照光影下的面部轮廓'],['hair','看看发型与你的适配度']];
+let captionTimer,artTimer,restorePreview=false;
+function stopMeter(){
+ clearTimeout(captionTimer);clearTimeout(artTimer);artTimer=null;
+ if(sculpture){sculpture.stop();sculpture=null}
+}
+function illustrate(node,title,notes){
+ const note=node.querySelector('.note'),slot=node.querySelector('.folio-line');
+ if(note.textContent===title)return;
+ clearTimeout(captionTimer);
+ note.textContent=title;
+ const cards=notes||[['portrait',title]];
+ let index=0;
+ function next(){
+  if(!node.isConnected||document.hidden||stage!=='waiting')return;
+  const [motif,line]=cards[index++%cards.length];
+  slot.innerHTML='<span class="ink-study"><svg viewBox="0 0 80 44" focusable="false">'+
+   '<path class="ink" d="'+studies[motif]+'"/><path class="glint" d="M62 3Q62 10 69 10Q62 10 62 17Q62 10 55 10Q62 10 62 3Z"/>'+
+   '<circle class="glint" cx="69" cy="5" r="1"/></svg><span></span></span>';
+  slot.querySelector('span span').textContent=line;
+  if(cards.length>1)captionTimer=setTimeout(next,5200);
+ }
+ next();
+}
 function meter(n,title){
  if(stage!=='waiting'){
-  clearDraft();resetOverlay();stage='waiting';render();
-  ui.innerHTML='<div class="surface waiting"><div class="sculpture" aria-hidden="true"><canvas class="mist"></canvas><div class="soft-gem"></div><canvas class="jade"></canvas><canvas class="shine"></canvas></div><div class="meter"><span id="progressValue" hidden aria-hidden="true"></span><div id="progressBar" role="progressbar" aria-label="照片进度" aria-valuemin="0" aria-valuemax="100"><i></i></div><p class="note" role="status" aria-atomic="true"></p></div></div>';
-  warmArtwork();
-  const stageNode=ui.querySelector('.waiting');
-  try{sculpture=window.AydewJade.mount(stageNode,reduced.matches)}
-  catch{stageNode.classList.add('no-gl')}
+  to('waiting');
+  ui.innerHTML='<div class="surface waiting"><div class="sculpture" aria-hidden="true"><canvas class="mist"></canvas><div class="soft-gem"></div><canvas class="jade"></canvas><canvas class="shine"></canvas></div><div class="meter"><div class="folio-line" aria-hidden="true"></div><div id="progressBar" role="progressbar" aria-label="照片进度" aria-valuemin="0" aria-valuemax="100"><i></i></div><p class="note" role="status" aria-atomic="true"></p></div></div>';
  }
- $('progressValue').textContent=n;
+ const node=ui.querySelector('.waiting');
+ // Do not compile shaders or warm unrelated diary assets before submission.
+ if(!sculpture&&!artTimer&&n>2&&n<90&&!previewURL){
+  artTimer=setTimeout(()=>{
+   artTimer=null;
+   if(!node.isConnected||document.hidden||previewURL||stage!=='waiting')return;
+   try{sculpture=window.AydewJade.mount(node,reduced.matches);sculpture.update(+node.dataset.mark)}
+   catch{node.classList.add('no-gl')}
+  },90);
+ }
+ node.dataset.mark=n;
  $('progressBar').setAttribute('aria-valuenow',n);
  $('progressBar').firstElementChild.style.transform='scaleX('+n/100+')';
- const node=ui.querySelector('.note');
- if(node.textContent!==title)node.textContent=title;
- try{sculpture?.update(n)}catch{sculpture?.stop();sculpture=null;ui.querySelector('.waiting').classList.add('no-gl')}
+ illustrate(node,title,n===35?portraitNotes:n===55?scoreNotes:null);
+ try{sculpture?.update(n)}catch{sculpture?.stop();sculpture=null;node.classList.add('no-gl')}
 }
 function choose(which){
  if(busy||draft||ticket&&ticket!==retake||stage!=='capture'||!validLink)return;
@@ -776,7 +877,10 @@ async function send(){
  if(!pending||!ticket||busy)return;
  const t=ticket;busy=true;clearTimeout(alarm);++serial;meter(5,'正在发送照片');
  let error;
- try{await vault.submit(pending,t)}catch(e){error=e.message}
+ const running=()=>{
+  if(ticket===t&&stage==='waiting'&&!document.hidden)meter(35,'正在生成理想照');
+ };
+ try{await vault.submit(pending,t,running)}catch(e){error=e.message}
  try{
   if(t!==ticket)return;
   if(['denied','invalid','quota','busy'].includes(error)){
@@ -786,7 +890,7 @@ async function send(){
    else issue(error==='quota'?'暂时无法生成':'未能提交照片','照片未提交，请打开最新链接。','七日计划',openPlan);
    return;
   }
-  if(!error)await confirm(t);
+  if(!error){await confirm(t);running()}
  }catch{/* Reconcile this exact job with the relay. */}
  finally{busy=false}
  await resume();
@@ -909,7 +1013,8 @@ async function resume(){
   if(!report&&stage!=='waiting')meter(7,'正在确认进度');
   if(!report&&t.confirmed&&!t.unseen&&await fromAlbum(t,s).catch(()=>false))return;
   if(s!==serial||document.hidden)return;
-  const result=await vault.status(t);
+  const result=await vault.status(t,restorePreview);
+  if(s===serial)restorePreview=false;
   if(s!==serial||document.hidden)return;
   await confirm(t);
   if(s!==serial)return;
@@ -929,7 +1034,10 @@ async function resume(){
   if(result.status==='queued'){meter(10,'已收到照片，等待处理');schedule(3000);return}
   if(result.status!=='running'||!Number.isInteger(result.count)||result.count<0||result.count>6)throw Error('invalid');
   const n=result.count;
-  meter(15+10*n,n>=6?'正在传回结果':n>=4?'正在对照两张照片':n>=2?'正在生成理想照':'正在读取正脸照');
+  if(n>=6)meter(75,'正在传回结果');
+  else if(n>=4)meter(55,'正在对照两张照片');
+  else if(n>=2)meter(35,'正在生成理想照');
+  else meter(15,'正在读取正脸照');
   if(typeof result.preview==='string'){
    await showPreview(t,result,s);
    if(s!==serial||document.hidden)return;
@@ -1079,12 +1187,18 @@ ui.addEventListener('touchend',e=>{
  touch=null;
 },{passive:true});
 function hidePrivate(){
+ if(stage==='waiting'){
+  restorePreview=true;
+  // Jade already pauses on visibilitychange. Keep its GPU resources.
+  clearTimeout(captionTimer);clearTimeout(artTimer);artTimer=null;
+  ui.querySelector('.waiting .note').textContent='';
+ }
  clearPreview();++serial;clearTimeout(alarm);
  if(report&&stage==='pair'){ui.hidden=true;resetOverlay()}
 }
 function wake(foreground=false){
  if(document.hidden||busy||stage==='boot'||stage==='intro')return;
- if((pick||dayPick||draft||firstVisit)&&launchDay===routine.day())return;
+ if(stage!=='waiting'&&(pick||dayPick||draft||firstVisit)&&launchDay===routine.day())return;
  if(foreground&&!ticket?.unseen&&stage!=='waiting'){
   if(launchDay!==routine.day()||stage==='today'&&!revisit&&routine.handled()){
    dayPick=null;return showDay();
@@ -1096,6 +1210,11 @@ function wake(foreground=false){
   if(report&&Date.now()>=expires)discard();
   if(stage==='plan')routine.show();
   return;
+ }
+ if(stage==='waiting'&&!ui.querySelector('.waiting .note').textContent){
+  if(+ui.querySelector('.waiting').dataset.mark===55)meter(55,'正在对照两张照片');
+  else if(ticket?.confirmed&&ticket?.unseen)meter(35,'正在生成理想照');
+  else meter(7,'正在确认进度');
  }
  if(validLink&&(stage==='waiting'||stage==='pair'||ticket||stage==='capture'))resume();
 }
