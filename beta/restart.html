@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#eaf0f5">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'unsafe-inline';img-src 'self';font-src 'self';base-uri 'none';form-action 'none';connect-src 'none'">
+<title>重新开始 · AYDEW</title>
+<link rel="icon" href="../apple-touch-icon.png">
+<style>
+@font-face{font-family:Song;src:url(v1/song.woff2?v=39) format('woff2');font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;text-align:center;color:#172f41;background:#f9f9f6;font:16px/1.7 system-ui,"PingFang SC",sans-serif}
+main{position:relative;isolation:isolate;margin:auto;max-width:540px;display:flex;flex-direction:column;align-items:center;min-height:100vh;min-height:100svh;padding:calc(7vh + env(safe-area-inset-top)) 7% calc(4vh + env(safe-area-inset-bottom))}
+main:before{content:"";position:absolute;inset:0 0 auto;height:52%;z-index:-1;background:linear-gradient(#d7e9fb4d,#fff0 40%,#f9f9f6 99%),#516579 url(../assets/alpine.webp?v=4) center 33%/cover}
+img{width:112px;filter:drop-shadow(0 2px 8px #2333424a)}
+section{margin-top:auto;width:100%;padding-top:23vh}
+h1,button{font-family:Song,"Songti SC","Noto Serif CJK SC",serif;font-weight:500}
+h1{font-size:clamp(26px,7vw,32px);letter-spacing:.08em;line-height:1.45;margin:0 0 18px}
+p{max-width:21em;margin:0 auto;color:#3b5364;font-size:15px;line-height:1.8;text-wrap:pretty}
+#note{font-size:13px;color:#546979;margin-top:12px}
+button{display:block;margin:clamp(20px,5vh,44px) auto 0;border:1px solid #fff8;background:#233f51;color:#fff;width:min(100%,305px);min-height:56px;border-radius:32px;font-size:18px;letter-spacing:.06em;box-shadow:0 8px 25px #29415226,inset 0 2px 3px #ffffff26;cursor:pointer;touch-action:manipulation}
+button:active{background:#112e40}
+button:disabled{opacity:.6}
+[hidden]{display:none}
+@media(min-width:540px){main{padding-inline:44px}}
+@media(max-height:660px){main{padding-top:6vh}section{padding-top:17vh}main:before{height:39%}}
+</style>
+<script defer src="config46.js?v=46"></script>
+<script defer src="transport46.js?v=55"></script>
+<script defer src="v1/restart.js?v=56"></script>
+</head>
+<body>
+<main>
+<img src="../assets/wordmark.svg" alt="AYDEW" width="112" height="23">
+<section>
+<h1 id="title">从头开始</h1>
+<p id="copy">请用上次体验的浏览器打开，先关闭其他 AYDEW 页面。确认后将退出卡住的任务，未保存的结果可能无法取回。</p>
+<p id="note">已存照片、资料、计划和打卡都会保留。<br>不想重置，直接关闭此页即可。</p>
+<button type="button" id="start" hidden>清除进度，重新开始</button>
+<noscript>请用已启用 JavaScript 的浏览器重新扫码。</noscript>
+</section>
+</main>
+</body>
+</html>
