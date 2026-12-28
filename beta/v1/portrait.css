@@ -100,3 +100,18 @@ body:has(#shell:not([data-stage=intro],[data-stage=arrival])){background:#f5fafc
  #scene .diary-camera .skip{bottom:0;height:42px}
  #scene .diary-camera .frame{height:calc(100% - 14px)}
 }
+
+/* The sealed portrait may arrive before its six readings. */
+#shell #scene .waiting.with-ideal{padding-bottom:6cqh;gap:4cqh}
+.waiting.with-ideal .sculpture,.waiting.with-ideal:after{display:none}
+.waiting.with-ideal .early-ideal{
+ width:auto;height:auto;max-width:92%;max-height:min(64cqh,calc(100% - 84px));
+ object-fit:contain;border-radius:clamp(18px,5.4cqw,27px);
+}
+#shell .waiting.with-ideal .meter{margin:0;width:min(62cqw,260px)}
+#shell .waiting.with-ideal .meter .note{
+ position:static;width:auto;height:auto;margin:15px 0 0;clip-path:none;white-space:normal
+}
+@media(prefers-reduced-motion:no-preference){
+ .waiting.with-ideal .early-ideal{animation:from-light .38s ease-out}
+}

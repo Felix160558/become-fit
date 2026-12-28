@@ -249,7 +249,7 @@ function asJpeg(canvas,q){
  return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error()),'image/jpeg',q));
 }
 // WebKit may attach its own EXIF header even to a new canvas. Only parse the
-// encoder's JPEG, never the source file. Preserve color profiles and scan data.
+// encoder's JPEG, never the source file. Strip all APP and COM segments before the single scan.
 async function stripMetadata(blob){
  const b=new Uint8Array(await blob.arrayBuffer());
  if(b[0]!==255||b[1]!==216)throw Error();
@@ -266,7 +266,7 @@ async function stripMetadata(blob){
    return new Blob(parts,{type:'image/jpeg'});
   }
   i+=n;
-  if(![0xe1,0xed,0xfe].includes(marker))parts.push(b.subarray(start,i));
+  if((marker<0xe0||marker>0xef)&&marker!==0xfe)parts.push(b.subarray(start,i));
  }
  throw Error();
 }
@@ -296,7 +296,7 @@ async function prepare(f){
  finally{clearTimeout(period);URL.revokeObjectURL(url);im.removeAttribute('src');canvas.width=canvas.height=1}
 }
 
-// The public build reuses beta's encrypted inbox. No private profiles, keys or Mac-only routes.
+// New receipts are separate from the legacy inbox. The local album is shared.
 const {vault,relay}=window;
 const local=relay?.endpoint?.startsWith('http://127.0.0.1:');
 const guide={face:{example:0},body:{example:0}};
@@ -310,7 +310,7 @@ const param=new URLSearchParams(location.search),hash=new URLSearchParams(locati
 const id=param.get('pilot'),until=Number(param.get('until'))*1000;
 const validLink=vault?.batch&&/^[a-f0-9]{16}$/.test(id)&&Number.isSafeInteger(until)&&until>0;
 const entry='aydew-pilot-entry-'+id;
-const clean=location.pathname+'?v=42&pilot='+id+'&batch=1&until='+until/1000;
+const clean=location.pathname+'?v=46&pilot='+id+'&batch=1&until='+until/1000;
 const proof=o=>/^[a-f0-9]{64}$/.test(o?.invite)&&/^[a-f0-9]{64}$/.test(o?.permit);
 let pass={invite:hash.get('join'),permit:hash.get('ticket')};
 // For the installation QR only, keep its fragment through Add to Home
@@ -490,8 +490,8 @@ async function deleteWeek(){
 function privacy(){
  weekToDelete=null;
  dialog('隐私与数据',local?'仅使用测试素材，不发送给 OpenAI。':
- '「今日拍照」和「只保存」仅存本机。仅限成年本人。点「OpenAI 评分」或「保存并评分 · OpenAI」后，当前照片缩小并加密中转至 Mac，解密后交给 OpenAI 评六项，不生成新照片。中转输入在任务结束后清除。另选「用今日照生成」并点「OpenAI 生成」才会重做理想照。身材照只在当前页预览。\n\n「生成理想照」仅限成年本人。点「OpenAI 生成」后，正脸照经 Supabase 加密中转，由 AYDEW 在 Mac 解密后发给 OpenAI 生成一张理想照，并对两张照片评分。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n处理完成后清除中转输入，结果在中转保留 24 小时。起点、理想照和评分会加密保存在当前浏览器的「我的资料」里，可分别删除。清除网站数据或设备回收存储会丢失本机记录。');
- if(!local)$('sheetBody').querySelector('p').textContent+='\n\n七日计划：点「OpenAI 生成」后，仅将本项所需的选择加密中转给 AYDEW，再交给 OpenAI 生成计划，不附照片。「本机安排」在手机上完成，不向生成服务提交。';
+ '仅限成年本人。「今日拍照」和「只保存」仅存本机。身材照只在当前页预览。\n\n点「OpenAI 评分」或「保存并评分 · OpenAI」，仅对这张照片评六项。点「OpenAI 生成」才会生成一张理想照，并对原照和理想照评分。\n\n本次提交的照片会在手机上缩小、加密，发至 AYDEW 的 Cloudflare 服务，在那里解密后交给 OpenAI 处理，不经过 Mac。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n影像结果在云端加密保留 24 小时。起点、理想照和评分会加密保存在当前浏览器的「我的资料」里，可分别删除。清除网站数据或设备回收存储会丢失本机记录。');
+ if(!local)$('sheetBody').querySelector('p').textContent+='\n\n七日计划中，点「OpenAI 生成」后，仅将本项所需的选择加密发至 AYDEW 的 Cloudflare 服务，解密后交给 OpenAI 生成计划，不附照片。「本机安排」在手机上完成，不向生成服务提交。';
  if(!validLink||!vault.weekTicket)return;
  const at=revision;
  vault.weekTicket().then(t=>{
@@ -522,10 +522,12 @@ function menu(){
 }
 function free(url){if(url)URL.revokeObjectURL(url)}
 function discard(){
+ clearPreview();
  free(front);free(ideal);front=ideal=report=albumCopy=null;expires=0;
 }
 function releaseBody(){free(bodyPreview);bodyPreview=null}
 function render(){
+ if(stage!=='waiting')clearPreview();
  if(stage!=='waiting'&&sculpture){sculpture.stop();sculpture=null}
  for(const dispose of photoCleanup.splice(0))dispose();
  shell.dataset.mode=mode;shell.dataset.stage=stage;
@@ -614,7 +616,30 @@ function back(){
 $('back').onclick=back;
 $('more').onclick=menu;
 for(const k of ['face','body'])$(k).onclick=()=>{if(stage==='capture'&&mode!==k)change(k)};
-let sculpture=null;
+let sculpture=null,previewURL=null;
+function clearPreview(){
+ if(!previewURL)return;
+ ui.querySelector('.early-ideal')?.remove();
+ ui.querySelector('.waiting')?.classList.remove('with-ideal');
+ free(previewURL);previewURL=null;
+}
+// The stream may deliver a sealed, real portrait ahead of the assessment.
+// Show it only while the original job is active. Never archive a partial pair.
+async function showPreview(t,state,s){
+ if(previewURL||typeof state.preview!=='string')return;
+ const current=()=>s===serial&&ticket===t&&stage==='waiting'&&!document.hidden;
+ let url;
+ try{
+  url=await loadPhoto(await vault.photo(t,0,state.preview));
+  if(!current()||(await vault.ticket())?.job!==t.job||!current())return;
+  const frame=ui.querySelector('.waiting'),img=new Image();
+  img.alt='AI 生成的理想照';img.className='early-ideal';img.src=url;
+  sculpture?.stop();sculpture=null;
+  frame.prepend(img);frame.classList.add('with-ideal');
+  previewURL=url;url=null;
+ }catch{/* A partial preview is optional. Validate the full pair on delivery. */}
+ finally{free(url)}
+}
 function meter(n,title){
  if(stage!=='waiting'){
   clearDraft();resetOverlay();stage='waiting';render();
@@ -763,7 +788,7 @@ async function receive(t,state,s){
   const pair={raw,photo,score};
   const saved=await library.save(t,pair,valid).catch(()=>({state:'error'}));
   if(!await owns())return;
-  meter(100,'理想照已送达');await delay(reduced.matches?50:655);
+  meter(100,'理想照已送达');if(!previewURL)await delay(reduced.matches?50:655);
   if(!await owns())return;
   expires=Date.parse(state.expires);front=a;ideal=z;report=score;a=z=null;view='ideal';
   routine.observe(score,t.began);
@@ -858,7 +883,11 @@ async function resume(){
   if(result.status!=='running'||!Number.isInteger(result.count)||result.count<0||result.count>6)throw Error('invalid');
   const n=result.count;
   meter(15+10*n,n>=6?'正在传回结果':n>=4?'正在对照两张照片':n>=2?'正在生成理想照':'正在读取正脸照');
-  schedule(2600);
+  if(typeof result.preview==='string'){
+   await showPreview(t,result,s);
+   if(s!==serial||document.hidden)return;
+  }
+  schedule(result.preview?50:2600);
  }catch(err){
   if(s!==serial||document.hidden)return;
   if(t&&err.message==='missing'&&!t.confirmed){
@@ -1001,7 +1030,7 @@ ui.addEventListener('touchend',e=>{
  touch=null;
 },{passive:true});
 function hidePrivate(){
- ++serial;clearTimeout(alarm);
+ clearPreview();++serial;clearTimeout(alarm);
  if(report&&stage==='pair'){ui.hidden=true;resetOverlay()}
 }
 function wake(foreground=false){
@@ -1044,7 +1073,8 @@ window.addEventListener('storage',e=>{
   }
   return;
  }
- if(validLink&&(!e.key||e.key==='aydew-receipt-change'||e.key==='aydew-pilot-v1-'+id)){
+ if(validLink&&(!e.key||e.key==='aydew-receipt-change'||e.key==='aydew-pilot-v1-'+id+':direct')){
+  clearPreview();
   if(isActivity()){
    if(report){discard();resetOverlay()}
    vault.ticket().then(t=>{if(isActivity()&&!busy)ticket=t}).catch(()=>{});

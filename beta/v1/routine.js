@@ -320,7 +320,7 @@ window.AydewRoutine=(()=>{
    pull.removeAttribute('data-action');
    pull.textContent=actions.hasTicket()?'查看本次影像':'生成理想照';
    pull.onclick=()=>actions.portrait();
-  }else if(pull&&!pull.hidden&&(!read('aydew-beta-v1')||!profile()))pull.hidden=true;
+  }else if(pull&&!pull.hidden)pull.hidden=true;
  }
  function placeStyle(doc){
   // The diary CSP allows inline styles, but rejects injected stylesheet links.
@@ -419,7 +419,7 @@ window.AydewRoutine=(()=>{
     syncHeader();frame.style.visibility='visible';resolve(win);
    };
   });
-  frame.src='../daily/?v=45&view=beta';
+  frame.src='../daily/?v=46&view=beta';
   byId('shell').append(frame);
   return ready;
  }

@@ -110,8 +110,8 @@ async function bounded(signal,ms,work){
 }
 function setup(){
  const {vault,relay}=window;
- if(vault?.batch!==true||!relay?.apikey||!relay.spki||relay.endpoint!=='https://xfncmvxrpdswevqwxwqj.supabase.co'||!crypto.subtle||!navigator.locks?.request)fail('missing');
- return {vault,endpoint:relay.endpoint,apikey:relay.apikey,spki:relay.spki};
+ if(vault?.batch!==true||typeof vault.weekRpc!=='function'||relay?.direct!==true||!relay.spki||!crypto.subtle||!navigator.locks?.request)fail('missing');
+ return {vault,spki:relay.spki};
 }
 async function receipt(host,signal,prior){
  ensure(signal);
@@ -126,12 +126,7 @@ async function receipt(host,signal,prior){
 async function rpc(h,t,signal,op,args={}){
  await receipt(h,signal,t);
  ensure(signal);
- const response=await fetch(h.endpoint+'/rest/v1/rpc/aydew_week_'+op,{
-  method:'POST',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error',signal,
-  headers:{apikey:h.apikey,'Content-Type':'application/json'},body:JSON.stringify({p_job:t.job,p_owner:t.owner,...args})
- });
- if(!response.ok||!response.headers.get('content-type')?.includes('application/json'))fail('network');
- const v=await response.json();
+ const v=await h.vault.weekRpc(op,{p_job:t.job,p_owner:t.owner,...args},signal);
  await receipt(h,signal,t);
  if(v?.ok!==true)fail(known.includes(v?.error)?v.error:'network');
  return v;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'self' 'sha256-lHcfZw/PabEAXyb1+8GLdEqEXtO+R/kRJR83wbbxOvI=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-rZBQNpcwyOuJKtZvKy3IEckTnEMYqbrKlDpvmKWNt8M='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'self' 'sha256-lHcfZw/PabEAXyb1+8GLdEqEXtO+R/kRJR83wbbxOvI=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-/TcTpkVSR9QkatOByfPGmV80rlHfxzcKZzMGTqNvqJU='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
 <meta name="theme-color" content="#e0ebf6">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
@@ -1444,8 +1444,9 @@ const glyph=(a,id,name,cl='')=>button(a,svg(id)+'<span class="sr">'+name+'</span
 const tabs={food:'饮食',skin:'护肤',hair:'发型',move:'运动'};
 // Only the embedded beta uses a no-question starter. The standalone diary
 // and previously configured profiles keep their existing plans and safeguards.
-const beta=window.frameElement?.id==='planner'&&['?v=34&view=beta','?v=38&view=beta','?v=41&view=beta','?v=42&view=beta','?v=45&view=beta'].includes(location.search)&&
+const beta=window.frameElement?.id==='planner'&&['?v=34&view=beta','?v=38&view=beta','?v=41&view=beta','?v=42&view=beta','?v=45&view=beta','?v=46&view=beta'].includes(location.search)&&
  typeof parent.AydewWeek==='function'?parent.AydewWeek({A,svg,img,esc,button,tabs}):null;
+const direct46=!!beta&&location.search==='?v=46&view=beta';
 const basic=()=>!!beta&&!broken&&s.empty===true;
 // Only the current host can supply the checked, day-specific rows.
 const deck=beta&&parent.AydewRoutine?.week?.rows?parent.AydewRoutine.week:null;
@@ -1792,7 +1793,7 @@ function refs(){
 function privacy(){
  return thin('本机记录',txt('能打开此应用的人也可以查看本机记录。'))+
  thin('日常记录',txt(privacyHint))+
- thin('我的影像',quiet('照片和报告在本机加密保存，日期可见。'+(beta?'每日留影默认仅存本机。仅限成年本人，点「OpenAI 评分」或「保存并评分 · OpenAI」后，照片经加密中转，在 Mac 解密后发给 OpenAI 评分。':'每日留影仅在本机检查拍摄条件。')+'清理网站数据会移除本机副本和取图凭证。'))+
+ thin('我的影像',quiet('照片和报告在本机加密保存，日期可见。'+(direct46?'每日留影默认仅存本机。仅限成年本人。点「OpenAI 评分」或「保存并评分 · OpenAI」后，这张照片在本机加密，发至 AYDEW 的 Cloudflare 服务，解密后交给 OpenAI 评分。':beta?'每日留影默认仅存本机。仅限成年本人，点「OpenAI 评分」或「保存并评分 · OpenAI」后，照片经加密中转，在 Mac 解密后发给 OpenAI 评分。':'每日留影仅在本机检查拍摄条件。')+'清理网站数据会移除本机副本和取图凭证。'))+
  (isDaily&&window.AydewGoal?.read(s)?line('clearTarget','清除七日目标',''):'')+
  line('refs','参考资料','')+button('reset','清除本机记录','ghost danger');
 }
@@ -1898,7 +1899,7 @@ document.addEventListener('submit',e=>{
 (function(){
 'use strict';
 const fail=reason=>{throw Error(reason)};
-const maxImage=Math.floor(1.3*1024*1024), maxMeta=32768;
+const maxImage=direct46?1500000:Math.floor(1.3*1024*1024), maxMeta=32768;
 const hex=bytes=>Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');
 const random=()=>hex(crypto.getRandomValues(new Uint8Array(16)));
 function checkId(id){
@@ -2058,7 +2059,7 @@ window.openAydewAlbum=async function(scope,invalidated){
   checkId(id);
   if(!beta||!/^\d{4}-\d{2}-\d{2}$/.test(id))fail('invalid');
   return transaction(task?'readwrite':'readonly',rev,(_,state)=>{
-   const slot='day45/'+id;
+   const slot=(direct46?'day46/':'day45/')+id;
    if(task&&!drop){state.add(task,slot);return ()=>task}
    const q=state.get(slot);
    if(drop)q.onsuccess=()=>{if(q.result?.job===task.job)state.delete(slot)};
@@ -2101,7 +2102,7 @@ window.openAydewAlbum=async function(scope,invalidated){
    for(const {id,iv,box} of rows){
     if(purpose!==annotation){
      const state=photos.transaction.objectStore('state');
-     state.delete('score36/'+id);state.delete('day45/'+id);
+     state.delete('score36/'+id);state.delete('day45/'+id);state.delete('day46/'+id);
     }
     photos.put({iv,box},id);
    }
@@ -2121,7 +2122,7 @@ window.openAydewAlbum=async function(scope,invalidated){
  async function remove(id,rev){
   checkId(id);
   if(typeof rev!=='string')fail('stale');
-  return mutate(rev,(current,photos)=>{photos.delete(id);photos.transaction.objectStore('state').delete('score36/'+id);photos.transaction.objectStore('state').delete('day45/'+id);return {...(['start','ideal'].includes(id)?pauseLink(current):current),suppressRestore:true}});
+  return mutate(rev,(current,photos)=>{photos.delete(id);photos.transaction.objectStore('state').delete('score36/'+id);photos.transaction.objectStore('state').delete('day45/'+id);photos.transaction.objectStore('state').delete('day46/'+id);return {...(['start','ideal'].includes(id)?pauseLink(current):current),suppressRestore:true}});
  }
  function clear(){
   // Retain a fresh tombstone. No key, scores or photos survive a clear.
@@ -2482,7 +2483,7 @@ async function mountAlbum(){
    disposeGallery=beta.gallery(el,{
     keys,rows,tiles:keys.map((k,i)=>photoTile(k,rows[i])).join(''),
     slot:gallerySlot,focus:id=>{gallerySlot=id},history:n>0,personal:validPlan(),
-    legacy:!basic()&&pull&&!!localStorage.getItem('aydew-beta-v1'),
+    legacy:!direct46&&!basic()&&pull&&!!localStorage.getItem('aydew-beta-v1'),
     pick:(i,cam)=>{
      if(stamp!==today())return refresh();
      if(!albumLive(gen)||rows[i])return;
@@ -2503,7 +2504,7 @@ async function mountAlbum(){
 }
 function flowZone(){return $('photoInside')}
 function photoScene(id,key){
- if(!localPhotos()||(id==='pull'&&(isMac||basic())))return back();
+ if(!localPhotos()||(id==='pull'&&(direct46||isMac||basic())))return back();
  if(id==='method')return isDaily?photoMethod():back();
  const title={roll:'每日留影',portrait:photoLabel(key),portraitErase:'删除这张照片',pull:'取回影像'}[id];
  show(esc(title),'<section id="photoInside"><div class="albumwait">正在打开</div></section>');
