@@ -1,20 +1,8 @@
-/* Cloud use is explained in More and agreed to before the first selection. */
-#sheet:has(.face-permit){width:min(88vw,344px);padding:24px 22px 18px}
-#sheetBody:has(.face-permit){
- display:grid;grid-template-columns: .8fr 1.3fr;column-gap:10px;align-items:center
-}
-#sheetBody:has(.face-permit) :is(h2,.sheetText){grid-column:1/-1}
-#sheetBody:has(.face-permit) h2{margin-bottom:8px;letter-spacing:.08em;font-weight:550}
-#sheetBody:has(.face-permit) .sheetText{margin-bottom:18px;line-height:1.72;text-wrap:pretty}
-#sheetBody:has(.face-permit) button{min-height:46px;margin:0;border:0;border-radius:30px;font-size:15px}
-#sheetBody:has(.face-permit) .dim{grid-area:3/1;background:none;box-shadow:none}
-#sheetBody .face-permit{
- grid-area:3/2;color:var(--ink);background:var(--dew-clear);box-shadow:var(--dew-shadow);
- -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
-}
-@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
- #sheetBody .face-permit{background:#fff;box-shadow:inset 0 0 0 1px currentColor}
-}
+/* Review uses the same bounds as the example. No automatic zoom or crop. */
+#scene .capture.preview #track img{object-fit:contain;object-position:center;padding:0;background:#f5f8fa}
+#shell #scene .capture.preview .bar.photo-actions{left:10cqw;right:10cqw;grid-template-columns:1fr 1.7fr;gap:4cqw}
+#shell #scene .capture.preview .bar .pill{padding:0 4px;white-space:nowrap;font-size:clamp(15px,4.3cqw,19px);letter-spacing:.045em;text-indent:0}
+#shell #scene .capture.preview .bar [data-do=generate].pill{background:linear-gradient(115deg,#fffbf0ad,#fae4b980)}
 /* Only body preview and local mock mode retain an inline status. */
 .use-hint {
  position:absolute;left:3%;right:3%;bottom:calc((var(--base) - 18px) * .52);

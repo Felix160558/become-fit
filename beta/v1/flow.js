@@ -69,7 +69,19 @@ bindEntry($('enter'),still,()=>{
 });
 function capture(){
  const c=guide[mode],face=mode==='face';
- const hint=face?(local?'仅限测试素材 · 选好即模拟生成':''):'仅在本机查看';
+ if(face&&draft){
+  ui.innerHTML='<div class="surface capture preview"><div class="frame">'+
+   '<div id="track" class="track"><img alt="待生成的正脸照" draggable="false"></div></div>'+
+   '<div class="bar photo-actions">'+b('again','重选','pill')+
+   b('generate',local?'模拟生成':'OpenAI 生成','pill')+'</div></div>';
+  ui.querySelector('#track img').src=draft.url;
+  const confirm=ui.querySelector('[data-do=generate]');
+  if(!local)confirm.setAttribute('aria-description','仅限成年本人。点按将这张照片交给 OpenAI 评分并生成理想照。');
+  ui.querySelectorAll('.photo-actions button').forEach(bindPhotoGlass);
+  if(!water.src)water.src='v1/C.webp';
+  return;
+ }
+ const hint=face?(local?'仅限测试素材':''):'仅在本机查看';
  const picks=`<button type="button" class="pill" data-do="camera" aria-label="拍照">${svg('take')}</button>
  <button type="button" class="pill" data-do="library" aria-label="相册">${svg('album')}</button>`;
  const alt=face?'正脸，目视镜头':'正面站立，从头到脚完整入镜';
@@ -82,7 +94,6 @@ function capture(){
  if(!water.src)water.src='v1/C.webp';
  ui.querySelectorAll('.photo-actions button').forEach(el=>{
    if(hint)el.setAttribute('aria-describedby','useHint');
-   else if(!portraitAgreed)el.setAttribute('aria-haspopup','dialog');
    bindPhotoGlass(el);
  });
  $('camera').setAttribute('capture',face?'user':'environment');
@@ -289,8 +300,9 @@ async function prepare(f){
 const {vault,relay}=window;
 const local=relay?.endpoint?.startsWith('http://127.0.0.1:');
 const guide={face:{example:0},body:{example:0}};
-// Consent is scoped to this capture visit. It never follows another device or session.
-let portraitAgreed=false;
+// The camera and library are local. Only a tap on the preview can submit it.
+let draft=null;
+function clearDraft(){free(draft?.url);draft=null}
 let mode='face',stage='boot',pick=null,revision=0,busy=false;
 let ticket=null,pending=null,front=null,ideal=null,report=null,expires=0,bodyPreview=null;
 let alarm,toast,previous='capture',serial=0,queuedUntil=0,view='ideal',problem=null;
@@ -467,7 +479,7 @@ async function deleteWeek(){
 function privacy(){
  weekToDelete=null;
  dialog('隐私与数据',local?'仅使用测试素材，不发送给 OpenAI。':
- '「今日拍照」默认只在本机留影并检查光线和取景。另选「用今日照生成」并同意后才发送照片。身材照只在当前页预览。\n\n「生成理想照」仅限成年本人。确认授权并选定照片后，正脸照经 Supabase 加密中转，由 AYDEW 在 Mac 解密后发给 OpenAI 生成一张理想照，并对两张照片评分。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n处理完成后清除中转输入，结果在中转保留 24 小时。起点、理想照和评分会加密保存在当前浏览器的「我的资料」里，可分别删除。清除网站数据或设备回收存储会丢失本机记录。');
+ '「今日拍照」默认只在本机留影并检查光线和取景。另选「用今日照生成」并点「OpenAI 生成」才会重做理想照。身材照只在当前页预览。\n\n「生成理想照」仅限成年本人。点「OpenAI 生成」后，正脸照经 Supabase 加密中转，由 AYDEW 在 Mac 解密后发给 OpenAI 生成一张理想照，并对两张照片评分。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n处理完成后清除中转输入，结果在中转保留 24 小时。起点、理想照和评分会加密保存在当前浏览器的「我的资料」里，可分别删除。清除网站数据或设备回收存储会丢失本机记录。');
  if(!local)$('sheetBody').querySelector('p').textContent+='\n\n七日计划：点「OpenAI 生成」后，仅将本项所需的选择加密中转给 AYDEW，再交给 OpenAI 生成计划，不附照片。「本机安排」在手机上完成，不向生成服务提交。';
  if(!validLink||!vault.weekTicket)return;
  const at=revision;
@@ -535,7 +547,7 @@ function render(){
  }
 }
 function to(next){
- if(next!=='capture')portraitAgreed=false;
+ if(next!=='capture')clearDraft();
  if(next!=='capture'&&next!=='body')retake=null;
  resetOverlay();stage=next;render();
 }
@@ -551,7 +563,7 @@ function openCapture(){
 }
 function change(k){
  if(busy||ticket&&ticket!==retake)return;
- releaseBody();mode=k;openCapture();
+ clearDraft();releaseBody();mode=k;openCapture();
  ui.querySelector('.capture')?.classList.add('ay-shift');
 }
 function visitToday(){
@@ -575,6 +587,10 @@ function back(){
  if(stage==='today')return skipDay();
  if(busy||stage==='waiting')return menu();
  if(stage==='body'){releaseBody();return openCapture()}
+ if(stage==='capture'&&draft){
+  if(draft.day)return directPlan();
+  clearDraft();return openCapture();
+ }
  if(stage==='capture'&&retake)return directPlan();
  if(stage==='pair'){
   if(view==='current'){view='ideal';return drawPair()}
@@ -590,7 +606,7 @@ for(const k of ['face','body'])$(k).onclick=()=>{if(stage==='capture'&&mode!==k)
 let sculpture=null;
 function meter(n,title){
  if(stage!=='waiting'){
-  portraitAgreed=false;resetOverlay();stage='waiting';render();
+  clearDraft();resetOverlay();stage='waiting';render();
   ui.innerHTML='<div class="surface waiting"><div class="sculpture" aria-hidden="true"><canvas class="mist"></canvas><div class="soft-gem"></div><canvas class="jade"></canvas><canvas class="shine"></canvas></div><div class="meter"><span id="progressValue" hidden aria-hidden="true"></span><div id="progressBar" role="progressbar" aria-label="照片进度" aria-valuemin="0" aria-valuemax="100"><i></i></div><p class="note" role="status" aria-atomic="true"></p></div></div>';
   warmArtwork();
   const stageNode=ui.querySelector('.waiting');
@@ -604,23 +620,38 @@ function meter(n,title){
  if(node.textContent!==title)node.textContent=title;
  try{sculpture?.update(n)}catch{sculpture?.stop();sculpture=null;ui.querySelector('.waiting').classList.add('no-gl')}
 }
-function choose(which,agreed=false){
- if(busy||ticket&&ticket!==retake||stage!=='capture'||!validLink)return;
+function choose(which){
+ if(busy||draft||ticket&&ticket!==retake||stage!=='capture'||!validLink)return;
  if(Date.now()>=until)return openCapture();
- if(mode==='face'&&!local&&!portraitAgreed){
-  if(!agreed){
-   const camera=which==='camera';
-   dialog('生成理想照','仅限成年本人。选好照片即发给 OpenAI 评分和出图。'+(retake?'收到新照后，可再确认是否替换资料里的照片。':''),
-    b(camera?'allowCamera':'allowLibrary',camera?'同意并拍照':'同意并选图','face-permit'));
-   sheet.querySelector('.dim').textContent='取消';
-   return;
-  }
-  portraitAgreed=true;
-  for(const btn of ui.querySelectorAll('.photo-actions button'))btn.removeAttribute('aria-haspopup');
- }
- // Keep the native iOS picker in the original click, including the consent action.
  const input=$(which);
- pick={input,mode,revision,approved:local||portraitAgreed};input.value='';input.click();
+ pick={input,mode,revision};input.value='';input.click();
+}
+async function generate(){
+ if(busy||!draft||mode!=='face'||stage!=='capture'||sheet.open||document.hidden)return;
+ const photo=draft,prior=retake;
+ if(!enabled()){clearDraft();return openCapture()}
+ busy=true;
+ try{
+  const last=await vault.ticket();
+  if(photo!==draft||document.hidden||stage!=='capture')return;
+  if(last?.job!==prior?.job||ticket?.job!==prior?.job){
+   clearDraft();ticket=last;retake=null;showDay();return notice('影像已更新');
+  }
+  if(photo.day){
+   const snap=await (await routine.book()).list();
+   if(photo.day!==routine.day()||snap.rev!==photo.rev||!routine.eligible()){
+    directPlan();return notice('照片已更新，请重新选择。');
+   }
+  }
+  if(photo!==draft||document.hidden||!enabled())return;
+  await enqueuePortrait(photo.blob,prior);
+ }catch{
+  if(stage!=='waiting')return notice('请重试');
+  const existing=await vault.ticket().catch(()=>null);
+  if(existing){ticket=existing;return schedule(10)}
+  return issue('未能保存照片','没有上传照片。请检查浏览器可用空间。','返回拍照',openCapture);
+ }finally{busy=false}
+ if(pending)await send();
 }
 async function enqueuePortrait(blob,prior){
  retake=null;discard();
@@ -628,38 +659,24 @@ async function enqueuePortrait(blob,prior){
  const job=await vault.prepare([blob],pass.invite,prior,{ticket:pass.permit,consent:'aydew-openai-portrait-1'});
  ticket=job.task;pending=job.data;
 }
-// Saving a diary photo cannot call this path. The consent is bound to the
-// exact album revision, day, receipt and visible sheet the person opened.
+// A separate, explicit retake from the diary uses the same in-place review.
 async function useToday(){
- const t=ticket,day=routine.day(),stamp=revision;
- const allowed=()=>stage==='plan'&&routine.eligible()&&routine.wasPhoto()&&enabled()&&
-   day===routine.day()&&t===ticket&&(!ticket||signedTask())&&!document.hidden;
- if(busy||!allowed())return;
- let db,rev;
+ const t=ticket,day=routine.day(),at=revision;
+ const current=()=>stage==='plan'&&routine.eligible()&&routine.wasPhoto()&&enabled()&&
+   day===routine.day()&&t===ticket&&(!t||signedTask())&&!document.hidden&&at===revision;
+ if(busy||!current())return;
+ busy=true;
+ let image;
  try{
-  db=await routine.book();const snap=await db.list();
-  if(stamp!==revision||!allowed())return;
+  const db=await routine.book(),snap=await db.list();
+  if(!current())return;
   if(!snap.ids.includes(day))return notice('今天还没有照片');
-  rev=snap.rev;
- }catch{return notice('暂时无法读取本机相册')}
- dialog('用今日照生成？','仅限成年本人。将今日照片发给 OpenAI 评分和生成理想照。',b('allowToday','同意并生成','face-permit')+b('dismiss','取消'));
- const at=revision,btn=sheet.querySelector('[data-do="allowToday"]');
- btn.addEventListener('click',async e=>{
-  e.stopPropagation();
-  if(busy||!sheet.open||at!==revision||!allowed()){sheet.close();return}
-  sheet.close();busy=true;let image,queued=false;
-  try{
-   const row=await db.read(day);
-   image=await prepare(row.blob);
-   if((await db.list()).rev!==rev||at!==revision||!allowed())return notice('照片已更新，请重新确认。');
-   clearTimeout(alarm);++serial;mode='face';
-   await enqueuePortrait(image.blob,t);queued=true;
-  }catch{
-   if(stage==='waiting'){ticket=await vault.ticket().catch(()=>t);showDay()}
-   notice('未能提交，请重试。');
-  }finally{free(image?.url);busy=false}
-  if(queued)await send();
- },{once:true});
+  image=await prepare((await db.read(day)).blob);
+  if(!current()||(await db.list()).rev!==snap.rev)return;
+  clearTimeout(alarm);++serial;mode='face';retake=t;
+  draft={...image,day,rev:snap.rev};image=null;openCapture();
+ }catch{notice('暂时无法读取本机相册')}
+ finally{free(image?.url);busy=false}
 }
 for(const input of [$('camera'),$('library')]){
  input.oncancel=()=>{if(pick?.input===input)pick=null};
@@ -675,16 +692,10 @@ for(const input of [$('camera'),$('library')]){
    if(mode==='body'){
     releaseBody();bodyPreview=image.url;to('body');return;
    }
-   free(image.url);
-   if(!stamp.approved||!proof(pass)||Date.now()>=until)return openCapture();
-   await enqueuePortrait(image.blob,retake);
-  }catch(e){
-   if(!image){notice(e.message||'这张照片暂时无法打开，请重新选择。');return}
-   const existing=await vault.ticket().catch(()=>null);
-   if(existing){ticket=existing;return schedule(10)}
-   issue('未能保存照片','没有上传照片。请检查浏览器可用空间。','返回拍照',openCapture);return;
-  }finally{busy=false}
-  if(pending)await send();
+   if(!enabled()){free(image.url);return openCapture()}
+   draft=image;resetOverlay();render();
+  }catch(e){notice(e.message||'这张照片暂时无法打开，请重新选择。')}
+  finally{busy=false}
  };
 }
 function schedule(ms){
@@ -804,7 +815,7 @@ async function resume(){
   t=await vault.ticket();
   if(s!==serial)return;
   if(t?.job!==ticket?.job){
-   discard();releaseBody();pending=null;ticket=t;
+   discard();clearDraft();releaseBody();pending=null;ticket=t;
    if(!t){mode='face';return openCapture()}
   }
   if(!t||retake===ticket&&ticket?.job===t.job)return;
@@ -927,10 +938,7 @@ async function erase(){
 }
 function act(action){
  if(!action||skipClick)return;
- if(action==='allowCamera'||action==='allowLibrary'){
-  if(!sheet.open||mode!=='face'||stage!=='capture'||!sheet.querySelector('.face-permit[data-do="'+action+'"]'))return;
-  sheet.close();return choose(action==='allowCamera'?'camera':'library',true);
- }
+ if(action==='generate')return generate();
  if(sheet.open)sheet.close();
  if(action==='camera'||action==='library')return choose(action);
  if(action==='again'||action==='face')return change(action==='face'?'face':mode);
@@ -987,7 +995,7 @@ function hidePrivate(){
 }
 function wake(foreground=false){
  if(document.hidden||busy||stage==='boot'||stage==='intro')return;
- if((pick||dayPick)&&launchDay===routine.day())return;
+ if((pick||dayPick||draft)&&launchDay===routine.day())return;
  if(foreground&&!ticket?.unseen&&stage!=='waiting'){
   if(launchDay!==routine.day()||stage==='today'&&!revisit&&routine.handled()){
    dayPick=null;return showDay();
@@ -1005,6 +1013,7 @@ function wake(foreground=false){
 document.addEventListener('visibilitychange',()=>document.hidden?hidePrivate():wake(true));
 window.addEventListener('pagehide',()=>{
  hidePrivate();pick=dayPick=null;revision++;
+ if(draft){clearDraft();if(stage==='capture')render()}
  if(bodyPreview){releaseBody();if(stage==='body')change('body')}
 });
 window.addEventListener('pageshow',e=>{if(e.persisted)wake(true)});
