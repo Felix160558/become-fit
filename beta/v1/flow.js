@@ -381,7 +381,7 @@ function enteredEdition(){
  try{if(localStorage.getItem(editionKey)===entryEdition)return true}catch{}
  try{return sessionStorage.getItem(editionKey)===entryEdition}catch{return false}
 }
-const clean=location.pathname+'?v=57&pilot='+id+'&batch=1&until='+until/1000;
+const clean=location.pathname+'?v=64&pilot='+id+'&batch=1&until='+until/1000;
 const proof=o=>/^[a-f0-9]{64}$/.test(o?.invite)&&/^[a-f0-9]{64}$/.test(o?.permit);
 let pass={invite:hash.get('join'),permit:hash.get('ticket')};
 // For the installation QR only, keep its fragment through Add to Home
@@ -773,43 +773,72 @@ function showTimes(){
   rows.push('');
   row('服务端准备',clock.server.prepare);
   row('模型生成与接收',clock.server.image);
+  row('初稿生成',clock.server.draft);
+  row('对照原照审图',clock.server.review);
+  if(clock.server.firstPassed)rows.push('初稿通过审图，直接入选');
+  row('局部精修',clock.server.refine);
+  row('两版盲选',clock.server.judge);
   row('模型评分',clock.server.score);
  }
+ row('成片点云播放',clock.reveal);
  if(clock.shownAt!=null)row('手机解密与打开成片',clock.decoded-clock.shownAt);
  rows.push('',clock.background?'包含切到后台的时间。':'各阶段会重叠，耗时无需相加。');
  dialog('本次生成耗时',rows.join('\n'));
  $('sheetBody').querySelector('p').classList.add('timing');
 }
-// An accepted portrait can arrive before scoring or only with the final
-// receipt. Both paths reveal the same decoded JPEG at most once per job.
+// Scoring, local persistence and decoding may finish at any point. Only this
+// foreground presentation owns the handoff from the winner to its score.
 function clearPoints(){
- const view=pointView;
- if(!view)return;
- pointView=null;
- clearTimeout(view.timer);
- view.image.classList.remove('winner-developing');
- view.canvas.remove();
- view.canvas.width=view.canvas.height=1;
+ pointView?.end(false);
 }
 function revealWinner(t,image){
- if(reduced.matches||!window.AydewPoints||shownJob===t.job||!image.isConnected||
-    document.hidden||ticket?.job!==t.job||!image.naturalWidth)return;
- shownJob=t.job;
+ if(shownJob===t.job||!t.unseen||!image.isConnected||document.hidden||
+    ticket?.job!==t.job||!image.naturalWidth||!window.AydewPoints)return null;
+ clearPoints();
+ let art;
+ try{art=window.AydewPoints.build(image)}catch{return null}
+ const {canvas}=art;
+ let settle;
+ const done=new Promise(resolve=>{settle=resolve});
+ const view=pointView={end,done};
+ let raf=0,watchdog=0,start=null,last=null,elapsed=0;
+ const foreground=()=>image.isConnected&&!document.hidden&&stage==='waiting'&&ticket?.job===t.job;
+ const smooth=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
+ function end(complete){
+  if(pointView!==view)return;
+  pointView=null;clearTimeout(watchdog);cancelAnimationFrame(raf);
+  image.style.removeProperty('opacity');
+  canvas.remove();
+  if(complete&&foreground()){
+   shownJob=t.job;mark(t,'photo');
+   if(clock?.job===t.job&&start!=null)clock.reveal=performance.now()-start;
+  }
+  settle();
+  art.release();
+ }
+ function tick(time){
+  if(!foreground())return end(false);
+  try{
+   if(start==null){start=time;last=time}
+   // A slow paint should not consume the whole reveal in a single frame.
+   elapsed+=Math.min(100,Math.max(0,time-last));last=time;
+   const quiet=reduced.matches;
+   const photo=quiet?Number(elapsed>=1500):smooth((elapsed-1500)/800);
+   art.paint(quiet?1:.115+.885*smooth(elapsed/1270));
+   canvas.style.opacity=quiet?1-photo:(.18+.82*smooth(elapsed/500))*(1-photo*photo*photo);
+   image.style.opacity=photo;
+   mark(t,'first');
+   if(elapsed>=2500)return end(true);
+   raf=requestAnimationFrame(tick);
+  }catch{end(false)}
+ }
  try{
-  const canvas=window.AydewPoints.build(image);
-  const finish=()=>{
-   if(pointView?.canvas!==canvas)return;
-   if(image.isConnected&&!document.hidden&&ticket?.job===t.job)mark(t,'photo');
-   clearPoints();
-  };
-  clearPoints();
-  pointView={image,canvas,timer:setTimeout(finish,2500)};
-  canvas.addEventListener('animationend',finish,{once:true});
-  canvas.addEventListener('animationcancel',finish,{once:true});
-  image.classList.add('winner-developing');
-  image.after(canvas);
-  mark(t,'first');
- }catch{clearPoints()} // A canvas allocation failure must never hide the photo.
+  image.style.opacity=0;image.after(canvas);
+  // Always release a failed compositor. Never mark an interrupted study seen.
+  watchdog=setTimeout(()=>end(false),5500);
+  raf=requestAnimationFrame(tick);
+ }catch{end(false)}
+ return done;
 }
 function clearPreview(){
  clearPoints();
@@ -817,6 +846,20 @@ function clearPreview(){
  ui.querySelector('.winner-stage')?.remove();
  ui.querySelector('.waiting')?.classList.remove('with-ideal');
  free(previewURL);previewURL=null;previewAsset=null;
+}
+function presentWinner(t,img,url,sealed,blob){
+ const frame=ui.querySelector('.waiting'),box=document.createElement('div');
+ box.className='winner-stage';
+ img.alt='AI 生成的理想照';img.className='early-ideal';box.append(img);
+ clearTimeout(artTimer);artTimer=null;
+ sculpture?.stop();sculpture=null;
+ frame.prepend(box);frame.classList.add('with-ideal');
+ previewURL=url;
+ const asset=previewAsset={job:t.job,sealed,blob,image:img};
+ mark(t,'decoded');
+ asset.done=revealWinner(t,img);
+ if(!asset.done)mark(t,'photo');
+ return asset;
 }
 async function showPreview(t,state,s){
  if(previewURL||typeof state.preview!=='string')return;
@@ -828,16 +871,7 @@ async function showPreview(t,state,s){
   const img=new Image();
   url=await loadPhoto(blob,img);
   if(!current()||(await vault.ticket())?.job!==t.job||!current())return;
-  const frame=ui.querySelector('.waiting'),box=document.createElement('div');
-  box.className='winner-stage';
-  img.alt='AI 生成的理想照';img.className='early-ideal';box.append(img);
-  clearTimeout(artTimer);artTimer=null;
-  sculpture?.stop();sculpture=null;
-  frame.prepend(box);frame.classList.add('with-ideal');
-  previewURL=url;previewAsset={job:t.job,sealed:state.preview,blob};url=null;
-  mark(t,'decoded');
-  revealWinner(t,img);
-  if(!pointView)mark(t,'photo');
+  presentWinner(t,img,url,state.preview,blob);url=null;
  }catch{/* A lost preview can still be recovered from the final receipt. */}
  finally{free(url)}
 }
@@ -1034,19 +1068,35 @@ async function receive(t,state,s){
  if(state.items!==2||!t.confirmed)throw Error('invalid');
  if(report){expires=Date.parse(state.expires);if(!Number.isFinite(expires)||expires<=Date.now())throw Error('expired');ui.hidden=false;schedule(60000);return}
  meter(90,'正在接收你的理想照');
- // Reuse only the authenticated preview explicitly referenced by this
- // receipt's final encrypted pair. Never trust a thumbnail or another job.
- const cached=state.usePreview===true&&previewAsset?.job===t.job&&
-  previewAsset.sealed===state.images?.[0]?previewAsset:null;
- const [raw,photo,score]=await Promise.all([vault.front(t),cached?cached.blob:vault.photo(t,0),vault.report(t,1)]);
- if(!valid())return;
- if(score.rubric!=='portrait36'||!Number.isFinite(score.current)||!Number.isFinite(score.ideal))throw Error('invalid');
+ // The live preview, bundled final receipt and recovered receipt all use the
+ // same authenticated selection. An album visit never starts a new reveal.
+ const sealed=state.images?.[0];
+ let asset=previewAsset?.job===t.job&&typeof sealed==='string'&&previewAsset.sealed===sealed?previewAsset:null;
+ if(!asset&&previewURL)clearPreview();
+ if(!asset)mark(t,'shownAt');
+ const owns=async()=>valid()&&(await vault.ticket())?.job===t.job&&valid();
  let a=null,z=null;
  try{
-  meter(96,'正在打开你的影像');
-  const selected=cached?null:new Image();
-  a=await loadPhoto(raw);if(!cached)z=await loadPhoto(photo,selected);
-  const owns=async()=>valid()&&(await vault.ticket())?.job===t.job&&valid();
+  // Start the winner immediately. A large original, its score or a slow
+  // archive must not keep the winning pixels waiting in a queue.
+  const selected=new Image();
+  const result=await Promise.allSettled([
+   vault.front(t).then(async raw=>{a=await loadPhoto(raw);return raw}),
+   asset?asset.blob:vault.photo(t,0,sealed??undefined).then(async photo=>{
+    z=await loadPhoto(photo,selected);
+    if(t.unseen&&stage==='waiting'&&await owns()){
+     asset=presentWinner(t,selected,z,sealed,photo);z=null;
+    }
+    return photo;
+   }),
+   vault.report(t,1)
+  ]);
+  if(!valid())return;
+  const failed=result.find(r=>r.status==='rejected');
+  if(failed)throw failed.reason;
+  const [raw,photo,score]=result.map(r=>r.value);
+  if(score.rubric!=='portrait36'||!Number.isFinite(score.current)||!Number.isFinite(score.ideal))throw Error('invalid');
+  meter(96,pointView?'理想的你，正在显现':'正在打开你的影像');
   if(!await owns())return;
   if(t.batchPending){await vault.delivered(t);if(!await owns())return}
   const pair={raw,photo,score};
@@ -1061,8 +1111,11 @@ async function receive(t,state,s){
   }
   if(saved.state==='saved')try{localStorage.removeItem(freshAlbum)}catch{}
   if(!await owns())return;
-  if(cached){
-   if(previewAsset!==cached||!previewURL)return;
+  if(asset){
+   // A foreground job gets one complete showing even with a zero gap before
+   // its score. A hidden tab drops its canvas and retries only an unseen job.
+   if(asset.done)await asset.done;
+   if(!await owns()||previewAsset!==asset||!previewURL)return;
    z=previewURL;previewAsset=previewURL=null;
   }
   meter(100,'理想照已送达');
@@ -1070,18 +1123,12 @@ async function receive(t,state,s){
   if(saved.state==='saved')expires=Infinity;
   else if(raw)albumCopy={pair};
   if(routine.day(new Date(t.began))===routine.day())routine.mark();
+  // Carry the same decoded element into the result. Do not flash white
+  // or briefly load a second copy of the winner while the score enters.
+  const before=asset?.image.getBoundingClientRect();
   to('pair');
-  // A fast response or reconnect can deliver the whole result in one packet.
-  // Reuse the already decoded winner without animating a stored album entry.
-  if(selected&&clock?.job===t.job&&shownJob!==t.job&&t.unseen&&!reduced.matches){
-   const image=ui.querySelector('.result .portrait img');
-   if(image){
-    selected.alt=image.alt;selected.draggable=false;
-    image.replaceWith(selected);
-    revealWinner(t,selected);
-   }
-  }
-  if(!pointView)mark(t,'photo');
+  if(before)settlePortrait(asset.image,before);
+  mark(t,'photo');
   mark(t,'result');
   if(expires!==Infinity)schedule(60000);
   if(saved.state==='held'&&t.unseen)offerArchive();
@@ -1160,8 +1207,11 @@ async function resume(){
   if(s!==serial)return;
   if(result.status==='done'){
    if(clock?.job===t.job&&result.times){
-    const {prepare,image,score}=result.times;
-    if([prepare,image,score].every(v=>Number.isInteger(v)&&v>=0&&v<=300000))clock.server={prepare,image,score};
+    const server=clock.server={firstPassed:result.times.firstPassed===true};
+    for(const key of ['prepare','image','draft','review','refine','judge','score']){
+     const v=result.times[key];
+     if(Number.isInteger(v)&&v>=0&&v<=460000)server[key]=v;
+    }
    }
    await receive(t,result,s);return;
   }
@@ -1216,6 +1266,20 @@ async function resume(){
   issue(err.message==='unreachable'?'两条线路暂时都没连上':'连接暂时中断','已保留任务编号，恢复连接后只查询进度。','重新检查',resume);
   schedule(9500);
  }
+}
+function settlePortrait(image,before){
+ const target=ui.querySelector('.result .portrait img');
+ if(!target||image.src!==target.src)return;
+ ui.querySelector('.result').classList.add('from-winner');
+ image.className='';image.draggable=false;
+ target.replaceWith(image);
+ if(reduced.matches||!image.animate||!before.height)return;
+ const after=image.getBoundingClientRect();
+ if(!after.height)return;
+ const x=before.x-after.x+(before.width-after.width)/2;
+ const y=before.y-after.y+(before.height-after.height)/2;
+ const from='translate('+x+'px,'+y+'px) scale('+before.height/after.height+')';
+ image.animate([{transform:from},{transform:'none'}],{duration:430,easing:'cubic-bezier(.22,.78,.19,1)'});
 }
 function drawPair(changed=false){
  clearPoints();
