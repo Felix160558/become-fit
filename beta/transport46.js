@@ -199,7 +199,7 @@ async function rpc(name,args,signal,probe=false,live=false){
  try{
   const r=await fetch(endpoint+'/v1/'+name,{
    method:'POST',redirect:'error',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',
-   headers:{'Content-Type':'text/plain;charset=UTF-8',...(live?{Accept:'application/x-aydew54'}:{})},body:JSON.stringify(args),signal:controller.signal
+   headers:{'Content-Type':'text/plain;charset=UTF-8',...(name==='pilot_submit'?{Accept:live?'application/x-aydew55':'application/x-aydew55-still'}:{})},body:JSON.stringify(args),signal:controller.signal
   });
   const type=r.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
   if(send&&r.ok&&type==='application/x-ndjson'&&r.body?.getReader){
@@ -495,7 +495,15 @@ const portraitNames=['五官协调','面部轮廓','眉眼神采','肤质观感'
 function validPortraitSide(data,key){
  const values=data.rows.map(row=>row[key]);
  if(data[key]===null)return values.every(v=>v===null);
- if(!values.every(v=>v!==null&&Number.isInteger(v*10))||new Set(values).size<3)return false;
+ if(!values.every(v=>v!==null&&Number.isInteger(v*10)))return false;
+ if(data.first!==undefined){
+  const f=data.first?.[key];
+  if(!f||!Number.isInteger(f.mark)||f.mark<0||f.mark>100||
+     ![f.highlight,f.change].every(s=>typeof s==='string'&&s.trim()&&s.length<=160&&!/[<>\x00-\x1f]|https?:\/\//i.test(s)))return false;
+  const tenths=values.reduce((sum,v)=>sum+Math.round(v*10),0);
+  return data[key]===Math.floor((f.mark*70+tenths*5+50)/100)/10;
+ }
+ if(new Set(values).size<3)return false;
  // Match the worker's integer tenths and round only once, half up.
  const weighted=values.reduce((sum,v,i)=>sum+v*10*(i===5?30:14),0);
  return data[key]===Math.floor((weighted+50)/100)/10;
@@ -543,7 +551,7 @@ const daily=Object.freeze({
       Number.isFinite(a.current)&&a.current>=0&&a.current<=10&&
       typeof a.tip==='string'&&a.tip.trim()&&Array.from(a.tip).length<=180&&!/[<>\x00-\x1f]/.test(a.tip))||
     !validPortraitSide(r,'current'))fail('invalid');
-  return {source:'day36',rubric:r.rubric,total:r.current,rows:r.rows.map(x=>x.current),tips:r.rows.map(x=>x.tip)};
+  return {source:'day36',rubric:r.rubric,total:r.current,...(r.first?{first:r.first.current}:{}),rows:r.rows.map(x=>x.current),tips:r.rows.map(x=>x.tip)};
  },
  forget:t=>rpc('forget',dayAuth(t))
 });

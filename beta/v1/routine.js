@@ -476,7 +476,7 @@ window.AydewRoutine=(()=>{
     syncHeader();frame.style.visibility='visible';resolve(win);
    };
   });
-  frame.src='../daily/?v=47&view=beta';
+  frame.src='../daily/?v=55&view=beta';
   byId('shell').append(frame);
   return ready;
  }

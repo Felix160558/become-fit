@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'self' 'sha256-lHcfZw/PabEAXyb1+8GLdEqEXtO+R/kRJR83wbbxOvI=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-z/g/kqpkS6BpojVJ3Oy4f5n7D+lywCcWbKKK1Rs5mBg='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'self' 'sha256-lHcfZw/PabEAXyb1+8GLdEqEXtO+R/kRJR83wbbxOvI=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-IotpEXTDfChNG8AzCPvo+zzoccowTKU06COur2ktbh0='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
 <meta name="theme-color" content="#e0ebf6">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
@@ -291,6 +291,10 @@ body.daily #home a{color:var(--muted);text-decoration:none}
 .lens36 .portraitWait36{font-size:14px;line-height:1.7;color:var(--muted);margin:9px 0}
 .lens36 .portraitWait36 button{margin-top:0}
 
+.rating36 .caption55{text-align:left;margin:4px 0;font-size:14px;line-height:1.65;color:#284959;overflow-wrap:anywhere}
+.rating36 .caption55 b{color:#805e2c;font-weight:500}
+.rating36 .caption55+.caption55{margin-bottom:10px}
+.rating36 .caption55+.caption55 b{color:#28695d}
 </style>
 </head>
 <body class="daily">
@@ -1444,9 +1448,9 @@ const glyph=(a,id,name,cl='')=>button(a,svg(id)+'<span class="sr">'+name+'</span
 const tabs={food:'饮食',skin:'护肤',hair:'发型',move:'运动'};
 // Only the embedded beta uses a no-question starter. The standalone diary
 // and previously configured profiles keep their existing plans and safeguards.
-const beta=window.frameElement?.id==='planner'&&['?v=34&view=beta','?v=38&view=beta','?v=41&view=beta','?v=42&view=beta','?v=45&view=beta','?v=46&view=beta','?v=47&view=beta'].includes(location.search)&&
+const beta=window.frameElement?.id==='planner'&&['?v=34&view=beta','?v=38&view=beta','?v=41&view=beta','?v=42&view=beta','?v=45&view=beta','?v=46&view=beta','?v=47&view=beta','?v=55&view=beta'].includes(location.search)&&
  typeof parent.AydewWeek==='function'?parent.AydewWeek({A,svg,img,esc,button,tabs}):null;
-const direct46=!!beta&&['?v=46&view=beta','?v=47&view=beta'].includes(location.search);
+const direct46=!!beta&&['?v=46&view=beta','?v=47&view=beta','?v=55&view=beta'].includes(location.search);
 const basic=()=>!!beta&&!broken&&s.empty===true;
 // Only the current host can supply the checked, day-specific rows.
 const deck=beta&&parent.AydewRoutine?.week?.rows?parent.AydewRoutine.week:null;
@@ -2138,26 +2142,30 @@ window.openAydewAlbum=async function(scope,invalidated){
 
 const rubric36=['五官协调','面部轮廓','眉眼神采','肤质观感','发型适配','个人辨识度与气质'];
 
-function total36(values){
+function total36(values,first){
+ if(first)return (Math.floor((70*first.mark+values.reduce((sum,v)=>sum+5*v,0)+50)/100)/10).toFixed(1);
  return (Math.round(values.reduce((sum,v,i)=>sum+v*(i===5?30:14),0)/100)/10).toFixed(1);
 }
 function rating36(r,ideal){
+ const first=r.first;
+ const note=first?'<p class="caption55"><b>亮点</b>　'+esc(first.highlight)+'</p><p class="caption55"><b>试试</b>　'+esc(first.change)+'</p>':'';
+ const how=first?'第一印象 '+(first.mark/10).toFixed(1)+' 分，占 70%，六项各占 5%。':'前五项各占 14%，最后一项占 30%。';
  if(beta){
   const cells=r.values.map((v,i)=>'<div class="criterion36"><b>'+(v/10).toFixed(1)+'</b><span>'+rubric36[i]+'</span></div>').join('');
   const tips=rubric36.map((name,i)=>r.why?.[i]?'<p><b>'+name+'</b>　'+esc(r.why[i])+'</p>':'').join('');
   return '<section class="rating36 compact45" aria-label="六项形象评分">'+
-    '<div class="scoreLine36"><b class="total36">'+total36(r.values)+'</b><small> / 10</small></div>'+
+    '<div class="scoreLine36"><b class="total36">'+total36(r.values,r.first)+'</b><small> / 10</small></div>'+note+
     '<div class="axes45">'+cells+'</div>'+
     (tips?'<details class="rubric36"><summary>建议</summary>'+tips+'</details>':'')+
-    '<details class="rubric36"><summary>评分方法</summary><p>前五项各占 14%，最后一项占 30%。仅评照片呈现。'+(ideal?'理想照由 AI 生成。':'')+'</p></details></section>';
+    '<details class="rubric36"><summary>评分方法</summary><p>'+how+'仅评照片呈现。'+(ideal?'理想照由 AI 生成。':'')+'</p></details></section>';
  }
 
  const entries=r.values.map((v,i)=>'<div class="criterion36"><div><span>'+rubric36[i]+'</span><b>'+(v/10).toFixed(1)+'</b></div>'+
   (r.why?.[i]?'<small>'+esc(r.why[i])+'</small>':'')+'</div>').join('');
  return '<section class="rating36" aria-label="六项形象评分"><div class="scoreLine36"><span>'+(ideal?'理想造型':'形象印象')+'</span>'+
-  '<b class="total36">'+total36(r.values)+'</b><small> / 10</small></div>'+
+  '<b class="total36">'+total36(r.values,r.first)+'</b><small> / 10</small></div>'+note+
   '<details class="rubric36"'+(beta?' open':'')+'><summary>六项评分</summary>'+entries+
-  '<details><summary>评分方法</summary><p>前五项各占 14%，最后一项占 30%。仅评照片呈现。'+(ideal?'理想照由 AI 生成。':'')+'</p></details></details></section>';
+  '<details><summary>评分方法</summary><p>'+how+'仅评照片呈现。'+(ideal?'理想照由 AI 生成。':'')+'</p></details></details></section>';
 }
 
 const backgroundShot=null;
@@ -2212,12 +2220,15 @@ function report36(c){
  const m=c?.item?.meta;
  if(m?.rubric!=='portrait36'||!m.source||!realScore(m.total)||!Array.isArray(m.rows)||m.rows.length!==6||!m.rows.every(realScore))return null;
  const values=m.rows.map(n=>Math.round(n*10));
- if(values.some((v,i)=>v/10!==m.rows[i])||Number(total36(values))!==m.total)return null;
- return {values,tip:'',why:m.tips};
+ const first=m.first;
+ if(first!==undefined&&(!first||!Number.isInteger(first.mark)||first.mark<0||first.mark>100||
+   ![first.highlight,first.change].every(v=>typeof v==='string'&&v.trim()&&v.length<=160&&!/[<>\x00-\x1f]/.test(v))))return null;
+ if(values.some((v,i)=>v/10!==m.rows[i])||Number(total36(values,first))!==m.total)return null;
+ return {values,first,tip:'',why:m.tips};
 }
 function label36(id,m){
  const r=report36({item:{meta:m}});
- if(r)return total36(r.values)+' 分';
+ if(r)return total36(r.values,r.first)+' 分';
  if(m?.rows?.length===5&&m.rows.every(realScore)&&realScore(m.total)&&(m.source||m.version===1))return '旧版 '+photoFmt(m.total);
  if(validObservation36(m?.frame36))return beta?'已留存':'已分析';
  if(m?.source)return '已保存';
@@ -2225,7 +2236,7 @@ function label36(id,m){
 }
 function photoMethod(){
  return show('拍摄与参考',thin('在本机分析',quiet('拍到头顶和双肩。只检查角度、光线和取景，方便下次对照。'))+
-  thin('评分方法',quiet('新报告的前五项各占 14%，个人辨识度与气质占 30%。缺少依据时不显示总分。'))+button('back','知道了','ghost'));
+  thin('评分方法',quiet('新版第一印象占 70%，六项细评各占 5%。旧报告仍按原规则显示。'))+button('back','知道了','ghost'));
 }
 function modelNote(){return quiet('照片先存到本机。分析只检查角度、光线和取景。')}
 function detailPhoto(){render36()}
@@ -2262,8 +2273,9 @@ function pairEntries(pair){
   const meta={source:pair.source,at:Date.now(),total:report[key],rows};
   if(portrait){
    meta.rubric='portrait36';
+   if(report.first)meta.first=report.first[key];
    const role=key==='current'?'实拍':'预览';
-   meta.tips=report.rows.map(x=>typeof x.tip==='string'&&x.tip.length<=180?x.tip.split('\n').filter(s=>s.startsWith(role+' · ')||(key==='current'&&s.startsWith('可以试试 · '))).map(s=>s.replace(/^.*? · /,a=>a.startsWith(role)?'':a)).join('　'):'');
+   meta.tips=meta.first?report.rows.map(x=>x.tip):report.rows.map(x=>typeof x.tip==='string'&&x.tip.length<=180?x.tip.split('\n').filter(s=>s.startsWith(role+' · ')||(key==='current'&&s.startsWith('可以试试 · '))).map(s=>s.replace(/^.*? · /,a=>a.startsWith(role)?'':a)).join('　'):'');
    if(meta.total!==null&&!report36({item:{meta}}))throw Error('invalid');
   }
   return {id,blob,meta};

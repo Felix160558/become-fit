@@ -1217,6 +1217,18 @@ function drawPair(changed=false){
  ui.querySelector('[data-do="plan"]').setAttribute('aria-label','解锁更好的自己');
  ui.querySelector('.total').setAttribute('aria-label','查看评分依据，'+fmt(report[view])+' 分');
  const lines=ui.querySelector('.lines');
+ const first=report.first?.[view];
+ if(first){
+  const note=document.createElement('div');
+  note.className='first-look';
+  for(const [label,text] of [['亮点',first.highlight],['试试',first.change]]){
+   const row=document.createElement('p'),key=document.createElement('span');
+   key.textContent=label;
+   row.append(key,document.createTextNode(text));note.append(row);
+  }
+  lines.before(note);
+  note.closest('.result').classList.add('with-look');
+ }
  for(const [i,row] of report.rows.entries()){
   const line=document.createElement('button');line.className='line';line.dataset.do='row'+i;
   const name=document.createElement('span'),value=document.createElement('em');
@@ -1296,7 +1308,7 @@ function act(action){
  if(action==='save'){
   const a=document.createElement('a');a.href=ideal;a.download='AYDEW.jpg';document.body.appendChild(a);a.click();a.remove();return;
  }
- if(action==='score')return dialog('评分依据','理想照由 AI 生成。\n'+report.method+'\n\n实拍 '+fmt(report.current)+'　→　理想 '+fmt(report.ideal));
+ if(action==='score')return dialog('评分依据','理想照由 AI 生成。\n'+(report.first?'这张照片的第一印象为 '+fmt(report.first[view].mark/10)+' 分。\n':'')+report.method+'\n\n实拍 '+fmt(report.current)+'　→　理想 '+fmt(report.ideal));
  if(/^row[0-5]$/.test(action)){
   const row=report.rows[+action.slice(-1)];
   dialog(row.name,'实拍 '+fmt(row.current)+'　→　理想 '+fmt(row.ideal)+'\n\n'+row.tip);
