@@ -113,10 +113,16 @@ function setup(){
  if(vault?.batch!==true||typeof vault.weekRpc!=='function'||relay?.direct!==true||!relay.spki||!crypto.subtle||!navigator.locks?.request)fail('missing');
  return {vault,spki:relay.spki};
 }
-async function receipt(host,signal,prior){
+async function readTicket(host,signal){
  ensure(signal);
  const t=await (host.vault.weekTicket||host.vault.ticket)();
  ensure(signal);
+ return t;
+}
+async function receipt(host,signal,prior){
+ return verifyReceipt(host,await readTicket(host,signal),prior);
+}
+function verifyReceipt(host,t,prior){
  if(!t||t.confirmed!==true||typeof t.job!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(t.job)||
   typeof t.owner!=='string'||!/^[a-f0-9]{64}$/.test(t.owner)||t.key?.type!=='secret'||t.key.extractable!==false||
   t.key.algorithm?.name!=='AES-GCM'||t.key.algorithm.length!==256||!['encrypt','decrypt'].every(u=>t.key.usages.includes(u)))fail('missing');
@@ -131,15 +137,42 @@ async function rpc(h,t,signal,op,args={}){
  if(v?.ok!==true)fail(known.includes(v?.error)?v.error:'network');
  return v;
 }
+function accessState(r,module){
+ if(!Array.isArray(r.used)||!r.used.every(valid)||typeof r.available!=='boolean')return 'invalid';
+ if(r.used.includes(module))return 'used';
+ if(r.used.length>=4)return 'invalid';
+ // The Worker uses one flag for both its budget and concurrency checks.
+ return r.available?'ready':'limited';
+}
 async function available(module){
  try{
   if(module!==undefined&&!valid(module))return false;
   return await bounded(null,4900,async signal=>{
    const h=setup(),t=await receipt(h,signal);
-   const r=await rpc(h,t,signal,'ready');
-   return r.available===true&&Array.isArray(r.used)&&r.used.every(valid)&&r.used.length<4&&!r.used.includes(module);
+   return accessState(await rpc(h,t,signal,'ready'),module)==='ready';
   });
  }catch{return false}
+}
+// Only a reason code crosses into the questionnaire. Readiness sends no answers.
+async function moveAccess(){
+ if(!window.vault?.batch)return 'entry';
+ let h;
+ try{h=setup()}catch{return 'device'}
+ try{
+  return await bounded(null,4900,async signal=>{
+   let row;
+   try{row=await readTicket(h,signal)}catch{return 'storage'}
+   if(!row)return 'absent';
+   if(row.confirmed!==true)return 'pending';
+   const t=verifyReceipt(h,row);
+   try{return accessState(await rpc(h,t,signal,'ready'),'move')}
+   catch(e){
+    // A portrait in progress also fails the service's completed-parent test.
+    if(e.message==='expired'&&row.batchPending)return 'pending';
+    throw e;
+   }
+  });
+ }catch(e){return e.message}
 }
 // Only expiry and a sealed AES key + digest survive refresh. The job, module
 // and request id are bound by AAD. Never replace an unreadable or foreign key.
@@ -228,5 +261,5 @@ async function connect(input,signal,resume=false){
   }
  });
 }
-window.AydewWeekLink=Object.freeze({available,connect});
+window.AydewWeekLink=Object.freeze({available,moveAccess,connect});
 })();

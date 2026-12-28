@@ -145,7 +145,7 @@ window.AydewRoutine=(()=>{
    addEventListener('online',failed,{once:true});
    w.onload=()=>done(true);
    w.onerror=failed;
-   w.src='../daily/choose/index.html?v=week47';
+   w.src='../daily/choose/index.html?v=week53';
    byId('shell').append(w);
   });
   pendingWeek=pending;

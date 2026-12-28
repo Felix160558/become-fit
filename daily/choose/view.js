@@ -254,7 +254,7 @@ function open(m){
  }
  if(jobs[m]){day=0;return result()}
  if(plans[m])return result();
- if(beta&&active().state!=='hold')checkAccess(m,true);
+ if(beta&&m!=='move'&&active().state!=='hold')checkAccess(m,true);
  resume();
 }
 function resume(){
@@ -267,7 +267,7 @@ function ask(q){
  focusKey=q.key;
  const merged=beta&&q.key===gate(id)&&adult===undefined;
  const val=q.key==='adult'?adult:answers[id][q.key];
- if(beta)checkAccess(id);
+ if(beta&&id!=='move')checkAccess(id);
  const opts=Object.entries(q.choices).map(([v,t])=>{
   const on=val===v;
   const admits=merged&&confirmsAge(id,q.key,v);
@@ -322,6 +322,23 @@ function hold(info){
  const key=info.hold==='adult'?'adult':info.steps.at(-1).key;
  draw('hold',sub(Q.goals[id],title,message)+btn('home','先看其他项目'+arrow,'cta')+link('edit.'+key,'修改刚才的选择'));
 }
+const moveReasons={
+ entry:'请从原内测链接打开。',
+ absent:'这里没有理想照记录，请回到原入口。',
+ pending:'理想照还未完成，请先查看生成进度。',
+ expired:'本次在线安排已到期。',
+ used:'本次运动生成次数已用完。',
+ quota:'在线生成额度已用完。',
+ limited:'服务正忙或额度不足，请稍后再试。',
+ busy:'服务正忙，请稍后再试。',
+ missing:'未找到在线记录，请回到原入口。',
+ denied:'当前记录无法使用在线生成。',
+ device:'当前浏览器不支持，请在原设备打开。',
+ storage:'暂时读不到本机记录，请重新打开。',
+ locked:'影像记录有变，请重新检查。',
+ invalid:'未能确认在线资格，请重新检查。',
+ network:'未连上服务，请检查网络。'
+};
 let reviewSeq=0,approved='';
 function phoneReview(info,rows,keep){
  const m=id,seq=++reviewSeq,previous=plans[m],job=jobs[m];
@@ -346,9 +363,21 @@ function phoneReview(info,rows,keep){
   return render(btn('recover','查看原进度'+arrow,'cta'),'只查上次结果，不会重复生成。',link('local','本机安排'));
  if(memoryOnly||!journal.available())return render(local(),'无法持久保存，暂时只在此页显示。');
  render('<div class="connecting" role="status">正在确认连接…</div>','',localLink());
- checkAccess(m).then(ok=>{
+ // Ask only at confirmation for exercise. A failed check while answering
+ // should never follow someone to this screen after the network recovers.
+ const access=m==='move'?stream.moveAccess():checkAccess(m).then(ok=>ok?'ready':'unavailable');
+ access.then(status=>{
   if(page!=='review'||seq!==reviewSeq||id!==m||JSON.stringify(active(m).facts)!==signature)return;
-  if(!ok){
+  if(status!=='ready'){
+   if(m==='move'){
+    const hint=Object.hasOwn(moveReasons,status)?moveReasons[status]:moveReasons.network;
+    const keepPlan=previous?btn('continue','查看原计划'+arrow,'cta'):local();
+    const retry=link('review','重新检查');
+    const replace=previous&&!old?link('local','用本机安排替换原计划'):'';
+    if(['busy','network','locked','invalid','limited'].includes(status))
+     return render(btn('review','重新检查'+arrow,'cta warm'),hint,(previous?link('continue','回到原计划'):localLink())+replace);
+    return render(keepPlan,hint,retry+replace);
+   }
    const localButton=old?btn('continue','本机安排'+arrow,'cta'):local();
    return render(localButton,'暂时无法在线生成',link('review','重新检查连接'));
   }
@@ -476,10 +505,13 @@ function launchPhone(){
   // sends the module to the host, never the answers or a generation request.
   const checkAgain=()=>{
    if(!ready||document.hidden||window.frameElement?.hidden||refreshDay())return;
-   if(page==='review'||page==='ask'){eligibility=null;if(page==='review')review(true);else checkAccess(id)}
+   if(page==='review'||page==='ask'){eligibility=null;if(page==='review')review(true);else if(id!=='move')checkAccess(id)}
   };
   addEventListener('pageshow',e=>{if(e.persisted)checkAgain()});
   addEventListener('online',checkAgain);
+  addEventListener('storage',e=>{
+   if(id==='move'&&page==='review'&&e.key==='aydew-receipt-change')checkAgain();
+  });
   document.addEventListener('visibilitychange',checkAgain);
  }
 }

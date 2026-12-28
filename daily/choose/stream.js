@@ -21,6 +21,14 @@ async function available(module){
  try{return true===await Promise.race([link()?.available(module),new Promise(ok=>{timer=setTimeout(()=>ok(false),6000)})])}
  catch{return false}finally{clearTimeout(timer)}
 }
+async function moveAccess(){
+ let timer;
+ try{
+  const bridge=link();
+  if(typeof bridge?.moveAccess!=='function')return await available('move')?'ready':'network';
+  return await Promise.race([bridge.moveAccess(),new Promise(ok=>{timer=setTimeout(()=>ok('network'),6000)})]);
+ }catch{return 'network'}finally{clearTimeout(timer)}
+}
 const route='/api/aydew/plan';
 const requestId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
 function create(module,facts){
@@ -81,5 +89,5 @@ async function read(job,onCard,signal,resume=false){
   throw Error('aborted');
  }finally{signal.removeEventListener('abort',cancel);await cancel()}
 }
-root.AydewPlanStream=Object.freeze({create,read,demo,live,beta,host,available,enabled:demo||live||beta});
+root.AydewPlanStream=Object.freeze({create,read,demo,live,beta,host,available,moveAccess,enabled:demo||live||beta});
 })(globalThis);
