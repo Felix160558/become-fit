@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'self' 'sha256-lHcfZw/PabEAXyb1+8GLdEqEXtO+R/kRJR83wbbxOvI=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-/TcTpkVSR9QkatOByfPGmV80rlHfxzcKZzMGTqNvqJU='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'self' 'sha256-lHcfZw/PabEAXyb1+8GLdEqEXtO+R/kRJR83wbbxOvI=' 'sha256-tbXUakfa2ECRPjNB3kMNcyXqcplhC9SPEXbBw282gRM=' 'sha256-z/g/kqpkS6BpojVJ3Oy4f5n7D+lywCcWbKKK1Rs5mBg='; style-src 'unsafe-inline'; img-src data: blob: 'self'; frame-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; font-src 'self'; manifest-src 'self'; object-src 'none'">
 <meta name="theme-color" content="#e0ebf6">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
@@ -1444,9 +1444,9 @@ const glyph=(a,id,name,cl='')=>button(a,svg(id)+'<span class="sr">'+name+'</span
 const tabs={food:'饮食',skin:'护肤',hair:'发型',move:'运动'};
 // Only the embedded beta uses a no-question starter. The standalone diary
 // and previously configured profiles keep their existing plans and safeguards.
-const beta=window.frameElement?.id==='planner'&&['?v=34&view=beta','?v=38&view=beta','?v=41&view=beta','?v=42&view=beta','?v=45&view=beta','?v=46&view=beta'].includes(location.search)&&
+const beta=window.frameElement?.id==='planner'&&['?v=34&view=beta','?v=38&view=beta','?v=41&view=beta','?v=42&view=beta','?v=45&view=beta','?v=46&view=beta','?v=47&view=beta'].includes(location.search)&&
  typeof parent.AydewWeek==='function'?parent.AydewWeek({A,svg,img,esc,button,tabs}):null;
-const direct46=!!beta&&location.search==='?v=46&view=beta';
+const direct46=!!beta&&['?v=46&view=beta','?v=47&view=beta'].includes(location.search);
 const basic=()=>!!beta&&!broken&&s.empty===true;
 // Only the current host can supply the checked, day-specific rows.
 const deck=beta&&parent.AydewRoutine?.week?.rows?parent.AydewRoutine.week:null;
@@ -1456,6 +1456,10 @@ const signature=()=>JSON.stringify([stamp,offset,selectedDay(),deck?.growth?.()]
 const localPhotos=()=>s.p.adult==='yes'||basic();
 if(beta)window.aydewDiary=Object.freeze({
  entries:pairEntries,
+ scoreSaved(date,expected){
+  if(!direct46||!expected||dialog.open||document.hidden||date!==stamp||stamp!==today()||!localPhotos())return;
+  open('portrait:'+date,false,expected);
+ },
  showWeek(){
   if(!deck)return;
   if(lastView!==signature())paint();
@@ -1797,7 +1801,7 @@ function privacy(){
  (isDaily&&window.AydewGoal?.read(s)?line('clearTarget','清除七日目标',''):'')+
  line('refs','参考资料','')+button('reset','清除本机记录','ghost danger');
 }
-function open(where,push=true){
+function open(where,push=true,expected=null){
  const guest=basic()&&['profile','portrait','roll','portraitErase','method','habit'].includes(where.split(':')[0]);
  if(!guest&&!validPlan()&&!['privacy','refs','reset'].includes(where))return;
  token++;busy=false;
@@ -1815,7 +1819,7 @@ function open(where,push=true){
   }
   case 'habit':if(basic()&&Object.hasOwn(tabs,key))return show(tabs[key],beta.detail(key),key);return close();
   case 'clearTarget':return show('清除七日目标',quiet('照片、打勾和原版日历将保留。')+button('clearYes','清除目标','primary danger')+button('back','保留','ghost'));
-  case 'portrait':case 'roll':case 'pull':case 'portraitErase':case 'method':return photoScene(id,key);
+  case 'portrait':case 'roll':case 'pull':case 'portraitErase':case 'method':return photoScene(id,key,expected);
   case 'edit':return show('管理资料',editMenu());
   case 'food':return show('饮食',meals(),'food','more:food');
   case 'move':return show('运动',movement(),'move','more:move');
@@ -2320,7 +2324,7 @@ async function runCheck36(c,g){
  }
 }
 // On re-entry only poll. Never replay a submission whose outcome is unknown.
-async function scoreToday36(send){
+async function scoreToday36(send,expected=null){
  const c=card,g=albumEpoch,api=window.aydewDayScore;
  if(!beta||!api||!c?.item||c.saving||c.checking||report36(c)||!savedView36(c,g))return;
  const {item,id,rev}=c;
@@ -2332,7 +2336,7 @@ async function scoreToday36(send){
   t=await db.dayTicket(id,rev);
   if(!t){
    if(!send||!live()||id!==stamp||!api.enabled())throw Error('stale');
-   const req=await api.prepare(item.blob);
+   const req=await api.prepare(item.blob,expected);
    if(!live())return;
    creating=true;
    await db.dayTicket(id,rev,req.task);
@@ -2503,7 +2507,7 @@ async function mountAlbum(){
  }catch(e){if(albumLive(gen))el.innerHTML=quiet(photoIssue(e))}
 }
 function flowZone(){return $('photoInside')}
-function photoScene(id,key){
+function photoScene(id,key,expected){
  if(!localPhotos()||(id==='pull'&&(direct46||isMac||basic())))return back();
  if(id==='method')return isDaily?photoMethod():back();
  const title={roll:'每日留影',portrait:photoLabel(key),portraitErase:'删除这张照片',pull:'取回影像'}[id];
@@ -2530,6 +2534,7 @@ function photoScene(id,key){
     if(!albumLive(g))return;
     card.receipt=pending;
     if(pending)return scoreToday36(false);
+    if(expected&&key===stamp&&!document.hidden)return scoreToday36(true,expected);
    }
    detailPhoto();
   }

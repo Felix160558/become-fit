@@ -9,10 +9,11 @@ function finishFilm(){
  if(stage!=='intro'||ended)return;
  ended=true;clearTimeout(watchdog);filmId++;
  movie.pause();$('film').inert=true;$('film').classList.add('out');
- stage='arrival';resetOverlay();render();
+ mode='face';afterCover();
  const id=filmId;setTimeout(()=>{if(id===filmId&&stage!=='intro')$('film').hidden=true},reduced.matches?5:910)
 }
 function intro(){
+ movie.poster='v1/antler.jpg?v=47';
  const id=++filmId;ended=false;$('film').inert=false;$('film').hidden=false;$('film').classList.remove('out');$('header').hidden=true;ui.hidden=true;
  const arm=()=>{clearTimeout(watchdog);watchdog=setTimeout(()=>{if(stage==='intro'&&id===filmId)finishFilm()},7800)};
  const play=async()=>{
@@ -22,20 +23,20 @@ function intro(){
    movie.muted=true;try{await movie.play()}catch{}
   }
  };
- // Decode the final landscape before the film gives way to it.
- still.src='../assets/alpine.webp?v=4';
+ // The first capture frame can paint as soon as the film fades.
+ sample.src='v1/M.webp';water.src='v1/C.webp';
  const lite=navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType||'');
- movie.onerror=()=>{if(id!==filmId)return;if(movie.src.includes('phone')){movie.src='../assets/bloom-compact.mp4?v=7';play()}else finishFilm()};
+ movie.onerror=()=>{if(id!==filmId)return;if(movie.src.includes('phone')){movie.src='../assets/antler-compact.mp4?v=47';play()}else finishFilm()};
  movie.onended=()=>{if(id===filmId)finishFilm()};
  movie.ontimeupdate=()=>{if(stage==='intro'&&id===filmId&&movie.currentTime>0)arm()};
- movie.muted=false;movie.src=lite?'../assets/bloom-compact.mp4?v=7':'../assets/bloom-phone.mp4?v=6';arm();play();
+ movie.muted=false;movie.src=lite?'../assets/antler-compact.mp4?v=47':'../assets/antler-phone.mp4?v=47';arm();play();
 }
 $('film').addEventListener('touchstart',e=>{startY=e.changedTouches[0].clientY},{passive:true});
-$('film').addEventListener('touchend',e=>{if(startY-e.changedTouches[0].clientY>32){skipClick=true;finishFilm();setTimeout(()=>skipClick=false,450)}},{passive:true});
+$('film').addEventListener('touchend',e=>{if(startY-e.changedTouches[0].clientY>32){skipClick=true;finishFilm();setTimeout(()=>skipClick=false,120)}},{passive:true});
 $('film').onclick=()=>{if(skipClick||stage!=='intro')return;movie.muted=false;movie.play().catch(()=>{})};
 $('film').onkeydown=e=>{if(['ArrowUp','Escape','Enter'].includes(e.key))finishFilm()};
 document.addEventListener('visibilitychange',()=>{if(stage==='intro'){if(document.hidden)clearTimeout(watchdog);else if(movie.paused)movie.play().catch(finishFilm)}});
-const still = new Image();
+const sample = new Image();
 let artReady=false;
 function warmArtwork(){
  if(artReady||navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType||''))return;
@@ -46,27 +47,6 @@ function warmArtwork(){
  }
 }
 const water = new Image(),photoCleanup=[];
-let crossing;
-function endCrossing(){
- clearTimeout(crossing);
- $('arrival').classList.remove('ay-crossing');
- $('arrival').inert=false;
- $('arrival').hidden=stage!=='arrival';
-}
-bindEntry($('enter'),still,()=>{
- if(stage!=='arrival')return;
- const fade=!reduced.matches;
- if(fade){
-   $('arrival').classList.add('ay-crossing');
-   $('arrival').inert=true;
-   crossing=setTimeout(endCrossing,340);
- }
- mode='face';afterCover();
- if(fade && ui.animate){
-   for(const layer of [$('header'),ui])layer.animate([{opacity:0},{opacity:1}],
-     {duration:235,delay:190,easing:'ease-out',fill:'backwards'});
- }
-});
 function capture(){
  const c=guide[mode],face=mode==='face';
  if(face&&draft){
@@ -220,31 +200,6 @@ function bindPhotoGlass(button){
   glass.addEventListener('animationcancel',e=>{if(e.animationName==='ay-release' && reduced.matches)reset()});
   glass.addEventListener('animationend',e=>{if(e.animationName==='ay-release')reset()});
 }
-function bindEntry(button, still, proceed) {
-  const {motion,duration,release,reset}=mountGlass(button,still);
-  let timer;
-  function cancel() {
-    clearTimeout(timer);
-    timer=undefined;
-    reset();
-  }
-  function finish() {
-    if (timer === undefined) return;
-    cancel();
-    proceed();
-  }
-  button.addEventListener('click',event=>{
-    if (event.defaultPrevented || event.button>0 || event.ctrlKey || event.metaKey ||
-        event.altKey || event.shiftKey) return;
-    event.preventDefault();
-    if (timer !== undefined || button.hidden || button.closest('[hidden],[inert]')) return;
-    if (motion.matches) return proceed();
-    release(event);
-    timer=setTimeout(finish,Math.min(280,duration));
-  });
-  for (const name of ['pagehide','popstate']) window.addEventListener(name,cancel);
-  motion.addEventListener?.('change',()=>{ if (motion.matches) finish(); });
-}
 function asJpeg(canvas,q){
  return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error()),'image/jpeg',q));
 }
@@ -270,6 +225,18 @@ async function stripMetadata(blob){
  }
  throw Error();
 }
+const fingerprint=async blob=>String(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())));
+let recentHash=null;
+// Only reuse bytes we normalized and stripped in THIS session. Old albums and
+// changed files still go through the complete decoder and metadata scrubber.
+async function preparedDay(blob,expected){
+ const match=recentHash&&blob.type==='image/jpeg'&&blob.size<=640000&&await fingerprint(blob)===recentHash;
+ if(expected&&(!match||expected!==recentHash))throw Error('stale');
+ if(!match)return prepare(blob);
+ // The album's Blob belongs to a different window. Wrap, don't re-encode.
+ const clean=new Blob([blob],{type:'image/jpeg'});
+ return {blob:clean,url:URL.createObjectURL(clean),hash:recentHash};
+}
 async function prepare(f){
  if(!f||!f.size||f.size>40*1024*1024)throw Error('请选择一张 40 MB 以内的照片。');
  if(!/^image\/(jpe?g|png|webp|hei[cf])$/i.test(f.type)&&!((!f.type||f.type==='application/octet-stream')&&/\.(jpe?g|png|webp|hei[cf])$/i.test(f.name)))throw Error('请选择 JPG、PNG、WebP 或 HEIC 照片。');
@@ -287,8 +254,8 @@ async function prepare(f){
    ctx.drawImage(im,0,0,canvas.width,canvas.height);
    const blob=await stripMetadata(await asJpeg(canvas,q));
    if(blob.size>0&&blob.size<=640000){
-    const hash=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
-    return {blob,url:URL.createObjectURL(blob),hash:String(new Uint8Array(hash))};
+    const hash=await fingerprint(blob);
+    return {blob,url:URL.createObjectURL(blob),hash};
    }
   }
   throw Error();
@@ -310,7 +277,7 @@ const param=new URLSearchParams(location.search),hash=new URLSearchParams(locati
 const id=param.get('pilot'),until=Number(param.get('until'))*1000;
 const validLink=vault?.batch&&/^[a-f0-9]{16}$/.test(id)&&Number.isSafeInteger(until)&&until>0;
 const entry='aydew-pilot-entry-'+id;
-const clean=location.pathname+'?v=46&pilot='+id+'&batch=1&until='+until/1000;
+const clean=location.pathname+'?v=47&pilot='+id+'&batch=1&until='+until/1000;
 const proof=o=>/^[a-f0-9]{64}$/.test(o?.invite)&&/^[a-f0-9]{64}$/.test(o?.permit);
 let pass={invite:hash.get('join'),permit:hash.get('ticket')};
 // For the installation QR only, keep its fragment through Add to Home
@@ -417,7 +384,9 @@ for(const input of [$('todayCamera'),$('todayFile')]){
    if(!live())return;
    const stored=await routine.put(photo.blob,request.day,live);
    if(live()&&routine.mark(request.day,true)){
-    directPlan();notice(stored?'已保存':'今日已留影',{photoSaved:true});
+    if(stored)recentHash=photo.hash;
+    directPlan();
+    if(!(stored&&routine.offerScore(request.day,photo.hash)))notice(stored?'已保存':'今日已留影',{photoSaved:true});
    }
   }catch(e){
    if(live())notice(!photo?'请换一张清晰的照片。':'未能存入本机，请重试或跳过。');
@@ -434,9 +403,9 @@ let savedNotice=false;
 routine.connect({
  scoreDay:validLink&&vault.daily&&!local?Object.freeze({
   enabled,
-  async prepare(blob){
+  async prepare(blob,expected){
    if(!enabled())throw Error('denied');
-   const clean=await prepare(blob);
+   const clean=await preparedDay(blob,expected);
    try{return await vault.daily.create(clean.blob,pass)}finally{free(clean.url)}
   },
   submit:req=>{if(stage!=='plan'||!enabled()||document.hidden)throw Error('denied');return vault.daily.submit(req)},
@@ -531,8 +500,7 @@ function render(){
  if(stage!=='waiting'&&sculpture){sculpture.stop();sculpture=null}
  for(const dispose of photoCleanup.splice(0))dispose();
  shell.dataset.mode=mode;shell.dataset.stage=stage;
- $('arrival').hidden=stage!=='arrival'&&!$('arrival').classList.contains('ay-crossing');
- const cover=stage==='intro'||stage==='arrival';
+ const cover=stage==='intro';
  theme.content=cover?'#061321':stage==='plan'?'#d6e7f3':'#f5fafc';
  if(stage!=='plan')routine.hide();
  $('back').disabled=stage==='today';
@@ -543,7 +511,6 @@ function render(){
  for(const k of ['face','body'])$(k).setAttribute('aria-pressed',String(mode===k));
  if(stage==='intro'){ui.replaceChildren();intro();return}
  if(!$('film').classList.contains('out')){$('film').hidden=true;movie.pause()}
- if(stage==='arrival'){endCrossing();ui.replaceChildren();return}
  if(stage==='capture')return capture();
  if(stage==='today')return dayCamera();
  if(stage==='body'){
@@ -611,17 +578,17 @@ function back(){
  }
  if(ticket)return menu();
  if(stage==='issue')return location.reload();
- to('arrival');
+ openPlan();
 }
 $('back').onclick=back;
 $('more').onclick=menu;
 for(const k of ['face','body'])$(k).onclick=()=>{if(stage==='capture'&&mode!==k)change(k)};
-let sculpture=null,previewURL=null;
+let sculpture=null,previewURL=null,previewAsset=null;
 function clearPreview(){
  if(!previewURL)return;
  ui.querySelector('.early-ideal')?.remove();
  ui.querySelector('.waiting')?.classList.remove('with-ideal');
- free(previewURL);previewURL=null;
+ free(previewURL);previewURL=null;previewAsset=null;
 }
 // The stream may deliver a sealed, real portrait ahead of the assessment.
 // Show it only while the original job is active. Never archive a partial pair.
@@ -630,13 +597,14 @@ async function showPreview(t,state,s){
  const current=()=>s===serial&&ticket===t&&stage==='waiting'&&!document.hidden;
  let url;
  try{
-  url=await loadPhoto(await vault.photo(t,0,state.preview));
+  const blob=await vault.photo(t,0,state.preview);
+  url=await loadPhoto(blob);
   if(!current()||(await vault.ticket())?.job!==t.job||!current())return;
   const frame=ui.querySelector('.waiting'),img=new Image();
   img.alt='AI 生成的理想照';img.className='early-ideal';img.src=url;
   sculpture?.stop();sculpture=null;
   frame.prepend(img);frame.classList.add('with-ideal');
-  previewURL=url;url=null;
+  previewURL=url;previewAsset={job:t.job,sealed:state.preview,blob};url=null;
  }catch{/* A partial preview is optional. Validate the full pair on delivery. */}
  finally{free(url)}
 }
@@ -707,7 +675,7 @@ async function useToday(){
   const db=await routine.book(),snap=await db.list();
   if(!current())return;
   if(!snap.ids.includes(day))return notice('今天还没有照片');
-  image=await prepare((await db.read(day)).blob);
+  image=await preparedDay((await db.read(day)).blob);
   if(!current()||(await db.list()).rev!==snap.rev)return;
   clearTimeout(alarm);++serial;mode='face';retake=t;
   draft={...image,day,rev:snap.rev};image=null;openCapture();
@@ -763,7 +731,6 @@ async function send(){
  await resume();
 }
 const fmt=v=>v.toFixed(1);
-const delay=ms=>new Promise(ok=>setTimeout(ok,ms));
 async function loadPhoto(blob){
  if(!blob)return null;
  const url=URL.createObjectURL(blob),img=new Image();img.src=url;
@@ -775,23 +742,29 @@ async function receive(t,state,s){
  if(state.items!==2||!t.confirmed)throw Error('invalid');
  if(report){expires=Date.parse(state.expires);if(!Number.isFinite(expires)||expires<=Date.now())throw Error('expired');ui.hidden=false;schedule(60000);return}
  meter(90,'正在接收你的理想照');
- const [raw,photo,score]=await Promise.all([vault.front(t),vault.photo(t,0),vault.report(t,1)]);
+ // Reuse only the authenticated preview explicitly referenced by this
+ // receipt's final encrypted pair. Never trust a thumbnail or another job.
+ const cached=state.usePreview===true&&previewAsset?.job===t.job&&
+  previewAsset.sealed===state.images?.[0]?previewAsset:null;
+ const [raw,photo,score]=await Promise.all([vault.front(t),cached?cached.blob:vault.photo(t,0),vault.report(t,1)]);
  if(!valid())return;
  if(score.rubric!=='portrait36'||!Number.isFinite(score.current)||!Number.isFinite(score.ideal))throw Error('invalid');
  let a=null,z=null;
  try{
   meter(96,'正在打开你的影像');
-  a=await loadPhoto(raw);z=await loadPhoto(photo);
+  a=await loadPhoto(raw);if(!cached)z=await loadPhoto(photo);
   const owns=async()=>valid()&&(await vault.ticket())?.job===t.job&&valid();
   if(!await owns())return;
   if(t.batchPending){await vault.delivered(t);if(!await owns())return}
   const pair={raw,photo,score};
   const saved=await library.save(t,pair,valid).catch(()=>({state:'error'}));
   if(!await owns())return;
-  meter(100,'理想照已送达');if(!previewURL)await delay(reduced.matches?50:655);
-  if(!await owns())return;
+  if(cached){
+   if(previewAsset!==cached||!previewURL)return;
+   z=previewURL;previewAsset=previewURL=null;
+  }
+  meter(100,'理想照已送达');
   expires=Date.parse(state.expires);front=a;ideal=z;report=score;a=z=null;view='ideal';
-  routine.observe(score,t.began);
   if(saved.state==='saved')expires=Infinity;
   else if(raw)albumCopy={pair};
   if(routine.day(new Date(t.began))===routine.day())routine.mark();
@@ -811,7 +784,7 @@ async function offerArchive(){
  if(!current)return notice('暂时无法读取本机相册，请稍后再试。');
  if(current.state==='saved'){albumCopy=null;expires=Infinity;clearTimeout(alarm);return}
  copy.rev=current.rev;
- dialog('存入我的资料？','本次原照和理想照将一起替换「起点」和「理想」。每日留影保留。',
+ dialog('替换起点和理想照？','同步更新计划目标，保留每日照片和打卡。',
   b('replacePair','确认替换')+b('dismiss','保留原图'));
 }
 async function replaceArchive(){
@@ -822,7 +795,11 @@ async function replaceArchive(){
  try{
   const result=await library.save(t,copy.pair,valid,copy.rev);
   if(valid()&&result.state==='saved'){
-   clearTimeout(alarm);albumCopy=null;expires=Infinity;notice('起点和理想已保存',{photoSaved:true});
+   clearTimeout(alarm);albumCopy=null;expires=Infinity;
+   if(!sameGoal()&&!window.AydewGoal?.set(report.current,report.ideal,'portrait36',t.began))
+    return notice('照片已保存，计划目标未更新。');
+   routine.observe(report,t.began);
+   notice('起点和理想已保存',{photoSaved:true});
   }
  }catch{if(valid())notice('这次没有替换，请重新确认。')}
  finally{busy=false}
@@ -960,7 +937,7 @@ function openPlan(confirmed=false){
 let revealFour=false;
 function planScreen(){
  revealFour=stage==='pair';
- if(revealFour)routine.observe(report,ticket?.began);
+ if(revealFour&&expires===Infinity&&sameGoal())routine.observe(report,ticket?.began);
  previous=stage;++serial;clearTimeout(alarm);to('plan');
 }
 function drawPlan(){
@@ -1040,7 +1017,7 @@ function wake(foreground=false){
   if(launchDay!==routine.day()||stage==='today'&&!revisit&&routine.handled()){
    dayPick=null;return showDay();
   }
-  if(stage==='capture'||stage==='arrival'||stage==='body')return showDay();
+  if(stage==='capture'||stage==='body')return showDay();
   if(stage==='pair'&&routine.handled())return directPlan();
  }
  if(isActivity()){
@@ -1118,7 +1095,7 @@ window.addEventListener('storage',e=>{
  }
  if(!enabled())return openCapture();
  routine.remember();
- if(reduced.matches){still.src='../assets/alpine.webp?v=4';return openCapture()}
+ if(reduced.matches)return openCapture();
  to('intro');
 })();
 })();

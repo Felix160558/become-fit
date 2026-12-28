@@ -96,6 +96,7 @@ window.AydewRoutine=(()=>{
    scheduled=0;
    if(!active())return;
    diary()?.showWeek?.();
+   if(weekView()?.loaded?.())frame?.contentDocument?.getElementById('home')?.removeAttribute('data-restoring');
    syncHeader();
   });
  }
@@ -144,7 +145,7 @@ window.AydewRoutine=(()=>{
    addEventListener('online',failed,{once:true});
    w.onload=()=>done(true);
    w.onerror=failed;
-   w.src='../daily/choose/index.html?v=week43';
+   w.src='../daily/choose/index.html?v=week47';
    byId('shell').append(w);
   });
   pendingWeek=pending;
@@ -164,12 +165,19 @@ window.AydewRoutine=(()=>{
   const api=weekView()||await ensureWeek();
   release();
   if(seq!==attempt||!active()||frame?.contentDocument!==doc||doc.querySelector('dialog[open]'))return;
-  if(!api||!weekly){actions.weekError();return}
+  if(!api||!weekly){retryWeek(frame);actions.weekError();return}
   fromChapter=module;
   frame.setAttribute('inert','');byId('header').setAttribute('inert','');
   weekly.hidden=false;weekInsets();
   api.show(module,offset);
   weekly.focus({preventScroll:true});
+ }
+ // The call to score belongs to a specific local photo, not just a date.
+ // Repainting the task list must never replay this action.
+ let offer=null;
+ function offerScore(stamp,hash){
+  if(!active()||stamp!==day()||!eligible()||!actions.scoreDay?.enabled())return false;
+  offer={stamp,hash};syncHeader();return true;
  }
  function attachWeek(doc){
   const home=doc.querySelector('#home');
@@ -177,23 +185,57 @@ window.AydewRoutine=(()=>{
   const top=home.querySelector('.overview:not(.welcome)');
   if(!top)return;
   let b=home.querySelector('[data-week-open]');
-  const text=weekView()?.hasPlan?.()?'本周安排':'定制计划';
-  if(b){if(b.textContent!==text&&!b.hasAttribute('data-retry-clear'))b.textContent=text;return}
-  b=doc.createElement('button');
-  b.type='button';b.dataset.weekOpen='';b.className='week-launch';
-  b.textContent=text;b.onclick=()=>openWeek(b);
-  top.after(b);
+  const text=home.getAttribute('data-restoring')==='retry'?'重试':weekView()?.hasPlan?.()?'本周安排':'定制计划';
+  if(!b){
+   const row=doc.createElement('div');row.className='quick-actions';
+   b=doc.createElement('button');
+   b.type='button';b.dataset.weekOpen='';b.className='week-launch';
+   b.onclick=()=>{
+    if(home.getAttribute('data-restoring')!=='retry')return openWeek(b);
+    if(weekView()&&!weekView().loaded?.())closeWeek(true);
+    home.setAttribute('data-restoring','');primeWeek();
+   };
+   row.append(b);top.after(row);
+  }
+  if(b.textContent!==text&&!b.hasAttribute('data-retry-clear'))b.textContent=text;
+  const old=home.querySelector('[data-score-now]');
+  if(!offer||offer.stamp!==day()||!eligible()||!actions.scoreDay?.enabled()||
+     home.querySelector('[data-action="offset:0"][aria-pressed="false"],[data-action="now"]:not(.on)')){
+   old?.remove();return;
+  }
+  if(old)return;
+  const score=doc.createElement('button');
+  score.dataset.scoreNow='';score.type='button';score.className='week-launch';
+  score.textContent='OpenAI 评分';score.setAttribute('aria-description','发送今天刚保存的照片，仅评分');
+  score.onclick=()=>{
+   if(!active()||!offer||offer.stamp!==day()||!eligible()||!actions.scoreDay?.enabled()||
+      doc!==frame?.contentDocument||doc.querySelector('dialog[open]')||!score.isConnected||document.hidden)return;
+   const selected=offer;offer=null;score.remove();
+   diary()?.scoreSaved?.(selected.stamp,selected.hash);
+  };
+  b.after(score);
+ }
+ // On a failed load do not replace someone's real plan with example rows.
+ function retryWeek(el){
+  if(el!==frame||!active())return;
+  const home=el?.contentDocument?.querySelector('#home[data-restoring]');
+  if(!home)return;
+  home.setAttribute('data-restoring','retry');syncHeader();
  }
  function primeWeek(){
   // Local journal only. A cached personalized plan can be opened directly
   // from the home screen. This never queries a model or sends an answer.
   const el=frame;
   ensureWeek().then(api=>{
-   if(!api||frame!==el||!active())return;
+   if(frame!==el||!active())return;
+   if(!api)return retryWeek(el);
    api.sync();updateHome();
   });
  }
 
+ addEventListener('online',()=>{
+  if(active()&&frame?.contentDocument?.querySelector('#home[data-restoring="retry"]'))primeWeek();
+ });
  function clearWeek(){
   latest=null;closeWeek(true);
   if(!bookLoading)bookLoading=new Promise((resolve,reject)=>{
@@ -308,6 +350,7 @@ window.AydewRoutine=(()=>{
  function syncHeader(){
   const doc=frame?.contentDocument,header=byId('header');
   if(!active()||!doc)return;
+  if(doc.querySelector('dialog[open]'))offer=null;
   attachWeek(doc);
   const profileButton=doc.querySelector('.nav [data-action=profile]');
   const shown=!!doc.querySelector('dialog[open],#finale:not([hidden])');
@@ -346,6 +389,12 @@ window.AydewRoutine=(()=>{
    box-shadow:var(--dew-shadow,inset 0 1px 1px white,0 3px 15px #294d5c18);
   }
   #home .week-launch:after{content:'→';font-size:17px}
+  #home .quick-actions{display:flex;align-items:center;justify-content:center;gap:10px}
+  #home .quick-actions button{margin-inline:0}
+  #home .quick-actions:has([data-score-now]) button{padding-inline:clamp(8px,3vw,16px);font-size:15px;gap:5px;letter-spacing:.04em}
+  #home [data-score-now]:after{content:none}
+  #home[data-restoring] :is(.plan,.chapters,.target-line){visibility:hidden}
+  #home[data-restoring=""] button[data-week-open]:not([data-retry-clear]){visibility:hidden}
   .starter .days{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;padding:14px 0;border-bottom:1px solid #5670771f}
   .starter .days button{display:grid;place-items:center;align-content:center;gap:3px;min-width:0;min-height:57px;font-size:16px;letter-spacing:0;border-radius:24px;color:#415c6b}
   .starter .days small{font-size:12px;font-weight:400}
@@ -416,10 +465,18 @@ window.AydewRoutine=(()=>{
     placeStyle(doc);safeInsets();
     observer=new MutationObserver(syncHeader);
     observer.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','open']});
+    // The diary paints a generic starter list synchronously, before IndexedDB
+    // returns the saved week. Keep the shell usable but never show both lists.
+    if(!weekView()?.loaded?.()){
+     doc.getElementById('home')?.setAttribute('data-restoring','');
+     const el=frame;
+     setTimeout(()=>{if(frame===el&&!weekView()?.loaded?.())retryWeek(el)},9000);
+    }
+    else win.aydewDiary.showWeek();
     syncHeader();frame.style.visibility='visible';resolve(win);
    };
   });
-  frame.src='../daily/?v=46&view=beta';
+  frame.src='../daily/?v=47&view=beta';
   byId('shell').append(frame);
   return ready;
  }
@@ -429,10 +486,10 @@ window.AydewRoutine=(()=>{
  function show(unlock=false){
   if(revealing&&!unlock)return;
   const pending=mount();
+  ensureWeek();
   if(unlock){
    revealing=true;
    byId('shell').classList.add('unlocking');
-   ensureWeek();
   }
   frame.hidden=false;syncHeader();
   pending.then(async win=>{
@@ -451,7 +508,7 @@ window.AydewRoutine=(()=>{
   });
  }
  function hide(){
-  revealing=false;cancelBloom();byId('shell').classList.remove('unlocking');
+  offer=null;revealing=false;cancelBloom();byId('shell').classList.remove('unlocking');
   closeWeek();
   if(frame)frame.hidden=true;
   byId('profileQuick').hidden=true;
@@ -469,6 +526,7 @@ window.AydewRoutine=(()=>{
   return album;
  }
  async function saved(){
+  ensureWeek();
   const current=day(),db=await book(),snap=await db.list();
   return current===day()&&snap.ids.includes(current);
  }
@@ -504,5 +562,5 @@ window.AydewRoutine=(()=>{
   byId('profileQuick').onclick=()=>frame?.contentDocument?.querySelector('.nav [data-action=profile]')?.click();
   addEventListener('resize',safeInsets);
  }
- return Object.freeze({week,observe,installed,day,mark,handled,wasPhoto,seen,seenHere:()=>read(seenKey)==='1',remember,connect,show,hide,retry,put,saved,eligible,dayKey,diaryKey,book});
+ return Object.freeze({week,observe,offerScore,installed,day,mark,handled,wasPhoto,seen,seenHere:()=>read(seenKey)==='1',remember,connect,show,hide,retry,put,saved,eligible,dayKey,diaryKey,book});
 })();

@@ -310,3 +310,59 @@ details p{text-align:center}
  .embedded .arranged:has(.ascent) .item-link{padding-block:3px}
  .embedded .cover .tile:has(small) small{font-size:12px}
 }
+
+/* Keep the adult acknowledgement on the option that grants clearance. */
+.embedded .age-check{gap:clamp(7px,1.35svh,13px);margin-top:clamp(15px,3svh,26px)}
+.embedded .age-check .answer{font-size:clamp(15px,4.45cqw,18px);padding:10px 5%;gap:5px;min-height:clamp(47px,7svh,61px)}
+.embedded .age-check .text{margin-top:0;min-height:44px}
+.embedded .suggested{margin:5px 0 0;padding:15px 0 6px;border-top:1px solid var(--line);font-size:14px;font-weight:500;letter-spacing:.09em;text-align:center;color:#80551b}
+.embedded[data-page=review] .summary{margin-top:12px}
+.embedded[data-page=review] .pickrow{padding-block:7px}
+.embedded[data-page=review] .connecting{margin:6px auto;min-height:54px}
+@media(max-height:650px){
+ #app.embedded[data-page=ask]:has(.age-check) .topic{padding-top:75px}
+ .embedded .age-check .answer{padding-block:7px}
+}
+/* Every recommendation precedes both actions in the scroll flow. */
+#app.embedded[data-page=review] #sky{height:calc(var(--safe) + clamp(166px,24.5svh,221px))}
+#app.embedded[data-page=review] .topic{padding-top:clamp(87px,14.2svh,128px)}
+.embedded[data-page=review] .sticky{position:relative}
+.embedded[data-page=review] .sticky::before{display:none}
+@media(max-height:650px){
+ #app.embedded[data-page=ask]:has(.age-check) #sky{height:calc(var(--safe) + 160px)}
+ .embedded .age-check{margin-top:12px;gap:6px}
+}
+/* Keep the complete editable request in view at phone scale. */
+.embedded[data-page=review] .summary{padding:4px 16px 7px}
+.embedded[data-page=review] .defaults,
+.embedded[data-page=review] .your-picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}
+.embedded[data-page=review] .pickrow{position:relative;display:flex;align-items:flex-start;justify-content:center;flex-direction:column;min-height:53px;gap:2px;padding:7px 12px 7px 2px;border:0}
+.embedded[data-page=review] .pickrow:nth-child(n+3){border-top:.6px solid var(--line)}
+.embedded[data-page=review] .pickrow span{max-width:none;font-size:12px;line-height:1.35}
+.embedded[data-page=review] .pickrow b{flex:0 0 auto;line-height:1.38;font-size:15px;text-align:left}
+.embedded[data-page=review] .pickrow svg{position:absolute;right:0;top:calc(50% - 8px);width:12px;opacity:.78}
+.embedded[data-page=review] .suggested{margin-top:2px;padding:11px 0 3px}
+.embedded[data-page=review] .sticky{padding-top:10px}
+@media(max-width:360px),(max-height:710px){
+ .embedded[data-page=review] .summary{padding:3px 12px}
+ .embedded[data-page=review] .pickrow{gap:1px;padding-block:4px;min-height:45px}
+ .embedded[data-page=review] .pickrow b{font-size:14px}
+ .embedded[data-page=review] .sticky{padding-top:4px}
+ .embedded[data-page=review] .cta{min-height:47px}
+ #app.embedded[data-page=review] .topic{padding-top:clamp(63px,11.5svh,82px)}
+ #app.embedded[data-page=review] #sky{height:calc(var(--safe) + 144px)}
+}
+.embedded[data-page=review] .pickrow:last-child:nth-child(odd){grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;min-height:44px;padding-inline-end:19px}
+.embedded[data-page=review] .pickrow:last-child:nth-child(odd) b{flex:1;text-align:right}
+@media(max-height:650px){
+ #app.embedded[data-page=review] .topic{padding-top:6px;display:flex;align-items:baseline;justify-content:center;gap:9px}
+ #app.embedded[data-page=review] .topic h1{font-size:20px;margin-inline:0}
+ #app.embedded[data-page=review] #sky::before{content:none}
+ .embedded[data-page=review] .summary{margin-top:6px}
+ .embedded[data-page=review] .sticky:has(.cta + .text):not(:has(.caption)){display:flex;align-items:center;gap:10px}
+ .embedded[data-page=review] .sticky .text{padding-inline:5px;flex-shrink:0}
+ .embedded[data-page=review] .suggested{padding-block:7px 2px}
+}
+
+.embedded .included{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:14px;color:var(--sub);font-size:15px;letter-spacing:.045em}
+.embedded .included .undo{color:#87571b;min-width:48px;min-height:44px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#bc995a80}
