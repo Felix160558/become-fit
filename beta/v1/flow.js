@@ -277,6 +277,14 @@ const param=new URLSearchParams(location.search),hash=new URLSearchParams(locati
 const id=param.get('pilot'),until=Number(param.get('until'))*1000;
 const validLink=vault?.batch&&/^[a-f0-9]{16}$/.test(id)&&Number.isSafeInteger(until)&&until>0;
 const entry='aydew-pilot-entry-'+id;
+// A pinned URL can be several releases old. Bump on a new first-run experience,
+// independently of the invite, the daily log, and the media cache.
+const entryEdition='49',editionKey='aydew.beta.entry.edition';
+let firstVisit=false;
+function enteredEdition(){
+ try{if(localStorage.getItem(editionKey)===entryEdition)return true}catch{}
+ try{return sessionStorage.getItem(editionKey)===entryEdition}catch{return false}
+}
 const clean=location.pathname+'?v=47&pilot='+id+'&batch=1&until='+until/1000;
 const proof=o=>/^[a-f0-9]{64}$/.test(o?.invite)&&/^[a-f0-9]{64}$/.test(o?.permit);
 let pass={invite:hash.get('join'),permit:hash.get('ticket')};
@@ -337,6 +345,16 @@ function openPortrait(){
 }
 function afterCover(){
  if(!enabled())return showDay();
+ if(firstVisit){
+  // Commit the intro only when capture opens. Never delete a prior portrait.
+  startOver();
+  if(stage==='capture'){
+   routine.remember();
+   try{localStorage.setItem(editionKey,entryEdition)}catch{}
+   try{sessionStorage.setItem(editionKey,entryEdition)}catch{}
+  }
+  return;
+ }
  if(ticket)return openPortrait();
  openCapture();
 }
@@ -527,6 +545,7 @@ function render(){
  }
 }
 function to(next){
+ if(next!=='intro'&&next!=='capture'&&next!=='body')firstVisit=false;
  if(next!=='capture')clearDraft();
  if(next!=='capture'&&next!=='body')retake=null;
  resetOverlay();stage=next;render();
@@ -1012,7 +1031,7 @@ function hidePrivate(){
 }
 function wake(foreground=false){
  if(document.hidden||busy||stage==='boot'||stage==='intro')return;
- if((pick||dayPick||draft)&&launchDay===routine.day())return;
+ if((pick||dayPick||draft||firstVisit)&&launchDay===routine.day())return;
  if(foreground&&!ticket?.unseen&&stage!=='waiting'){
   if(launchDay!==routine.day()||stage==='today'&&!revisit&&routine.handled()){
    dayPick=null;return showDay();
@@ -1051,6 +1070,7 @@ window.addEventListener('storage',e=>{
   return;
  }
  if(validLink&&(!e.key||e.key==='aydew-receipt-change'||e.key==='aydew-pilot-v1-'+id+':direct')){
+  if(stage==='intro'||stage==='boot')return;
   clearPreview();
   if(isActivity()){
    if(report){discard();resetOverlay()}
@@ -1077,6 +1097,11 @@ window.addEventListener('storage',e=>{
   if(enabled())await vault.batchAccess(until,pass);
   else if(!hash.toString()||Date.now()>=until)pass=await vault.batchAccess(until);
  }catch{}
+ // A pending receipt must resume, never be submitted a second time.
+ if(enabled()&&(!ticket||signedTask())&&!enteredEdition()){
+  firstVisit=true;
+  return reduced.matches?afterCover():to('intro');
+ }
  if(ticket){
   routine.remember();
   // Only resume work the user hasn't seen. A previous result remains
