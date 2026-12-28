@@ -431,7 +431,7 @@ routine.connect({
  }):null,
  hasTicket:()=>!!ticket,canStart:enabled,portrait:openPortrait,
  weekMenu(){
-  if(stage==='plan'&&!busy)dialog('AYDEW','',b('weekHome','四项')+b('info','隐私与数据'));
+  if(stage==='plan'&&!busy)dialog('AYDEW','',b('weekHome','四项')+b('info','隐私与数据')+resetButton());
  },
  profileOpened(){if(savedNotice)dismissNotice()},
  weekSaveError(){notice('这次打卡未保存，请重试。')},
@@ -488,6 +488,48 @@ function privacy(){
   $('sheetBody').lastElementChild.insertAdjacentHTML('beforebegin',b('deleteWeek','删除文字计划资格'));
  }).catch(()=>{});
 }
+// Device-local restart. Never revoke the batch or touch another device.
+const freshAlbum='aydew.beta.fresh-album';
+function resetButton(){
+ return enabled()&&stage!=='waiting'?b('restartLocal','重新开始','dim'):'';
+}
+async function restartLocal(){
+ if(!enabled()||busy||stage==='waiting')return;
+ busy=true;
+ const prior=ticket;
+ try{
+  const current=await vault.ticket();
+  if(current?.job!==prior?.job||current&&(!current.confirmed||current.unseen||current.batchPending)){
+   return notice('请先查看最新影像');
+  }
+  const album=await routine.book();
+  if(!enabled()||document.hidden||!window.AydewWeekBook)throw Error('unavailable');
+  await vault.batchAccess(until,pass);
+  if((await vault.ticket())?.job!==prior?.job)throw Error('stale');
+  clearTimeout(alarm);++serial;
+  if(prior){
+   await vault.drop(prior,true);
+   if(await vault.ticket())throw Error('stale');
+  }
+  ticket=pending=retake=null;
+  discard();clearDraft();releaseBody();
+  await window.AydewWeekBook.erase();
+  const rev=await album.clear();
+  localStorage.setItem(freshAlbum,rev);
+  for(const key of [routine.diaryKey,routine.dayKey,routine.dayKey+'.photo',
+    'aydew:goal:v1','aydew.beta.opening.v1',editionKey])localStorage.removeItem(key);
+  for(const key of Object.keys(localStorage)){
+   if(/^aydew-week-key-1:[0-9a-f]{32}$/.test(key))localStorage.removeItem(key);
+  }
+  sessionStorage.removeItem(editionKey);
+  sessionStorage.removeItem(entry+'-seen');
+  document.cookie='aydew_intro=; Path='+new URL('./',location.href).pathname+'; Max-Age=0; SameSite=Lax; Secure';
+  localStorage.setItem('aydew.beta.restarted',crypto.randomUUID());
+  location.reload();
+ }catch{
+  dialog('未能完成清除','请重新打开后再试。');
+ }finally{busy=false}
+}
 function menu(){
  if(busy)return;
  if(report&&Date.now()>=expires)discard();
@@ -501,7 +543,7 @@ function menu(){
   pair&&stage==='pair'&&b('save','保存理想照'),
   stage!=='plan'&&b('plan','七日计划'),
   stage==='plan'&&routine.eligible()&&b('visitToday',routine.wasPhoto()?'今日照片':'今日拍照'),
-  b('info','隐私与数据'),
+  b('info','隐私与数据'),resetButton(),
   ticket&&!retake&&!isActivity()&&b('delete','删除本次任务')
  ];
  const expiry=pair&&expires!==Infinity?'尚未存入本机，可取回至 '+new Date(expires).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+'。':'';
@@ -776,7 +818,16 @@ async function receive(t,state,s){
   if(!await owns())return;
   if(t.batchPending){await vault.delivered(t);if(!await owns())return}
   const pair={raw,photo,score};
-  const saved=await library.save(t,pair,valid).catch(()=>({state:'error'}));
+  // A new submission may fill the exact empty revision created by this reset.
+  // Any later edit or individual deletion leaves the usual overwrite guard intact.
+  let saved=await library.save(t,pair,valid).catch(()=>({state:'error'}));
+  if(saved.state==='held'&&saved.rev&&t.unseen&&valid()){
+   try{
+    if(localStorage.getItem(freshAlbum)===saved.rev)
+     saved=await library.save(t,pair,valid,saved.rev);
+   }catch{}
+  }
+  if(saved.state==='saved')try{localStorage.removeItem(freshAlbum)}catch{}
   if(!await owns())return;
   if(cached){
    if(previewAsset!==cached||!previewURL)return;
@@ -987,6 +1038,8 @@ function act(action){
  if(action==='portraitHome')return openPortrait();
  if(action==='weekHome'&&stage==='plan')return routine.week.home();
  if(action==='info')return privacy();
+ if(action==='restartLocal'&&enabled()&&!busy)return dialog('重新开始？','清空本机的照片、评分、资料、计划和打卡。保留入口，无法撤销。',b('confirmLocal','清空并重新开始')+b('dismiss','取消','dim'));
+ if(action==='confirmLocal')return restartLocal();
  if(action==='deleteWeek'&&weekToDelete)return dialog('删除文字计划资格？','删除后无法再用本次资格生成 AI 计划。已保存的计划、相册和打卡记录保留。',b('eraseWeek','确认删除'));
  if(action==='eraseWeek')return deleteWeek();
  if(action==='resolve')return problem?.action();
@@ -1055,6 +1108,9 @@ window.addEventListener('pagehide',()=>{
 window.addEventListener('pageshow',e=>{if(e.persisted)wake(true)});
 window.addEventListener('online',()=>{wake();recoverAlbum()});
 window.addEventListener('storage',e=>{
+ if(e.key==='aydew.beta.restarted'&&e.newValue){
+  sessionStorage.removeItem(editionKey);return location.reload();
+ }
  if(e.key===routine.dayKey||e.key==='aydew-album-change'||e.key===routine.diaryKey){
   if(e.key==='aydew-album-change'&&isActivity()&&report)discard();
   if(e.key==='aydew-album-change'&&stage==='pair'&&ticket&&expires===Infinity){
