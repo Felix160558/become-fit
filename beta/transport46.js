@@ -17,7 +17,12 @@ function b64(data){
  for(let n=0;n<bytes.length;n+=16384)s+=String.fromCharCode(...bytes.subarray(n,n+16384));
  return btoa(s);
 }
-function bytes(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
+function bytes(s){
+ if(Uint8Array.fromBase64)return Uint8Array.fromBase64(s);
+ const text=atob(s),out=new Uint8Array(text.length);
+ for(let i=0;i<text.length;i++)out[i]=text.charCodeAt(i);
+ return out;
+}
 // Only sealed packets are kept in this page's memory. The durable receipt
 // lets a reloaded page read the accepted job without replaying a submission.
 const jobs=new Map(),maxJPEG=1500000,maxBox=4*Math.ceil((maxJPEG+28)/3);
@@ -49,7 +54,7 @@ function cached(key){
 }
 function publish(key,item,v){
  if(jobs.get(key)!==item)return;
- item.value=v;
+ item.value=v;item.shown=false;
  if(done(v)){
   const expires=Date.parse(v.expires);
   item.until=Math.min(Date.now()+60000,Number.isFinite(expires)?expires:Infinity);
@@ -59,17 +64,18 @@ function publish(key,item,v){
  item.wake?.();
  item.next=new Promise(resolve=>{item.wake=resolve});
 }
-async function* packets(response){
+async function* packets(response,live){
  const reader=response.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});
  let text='',total=0;
  try{
   for(;;){
    const {value,done:end}=await reader.read();
    total+=value?.byteLength||0;
-   if(total>4300000)fail('network');
+   if(total>(live?3*maxBox+96000:4300000))fail('network');
    const pieces=decoder.decode(value,{stream:!end}).split('\n');
    for(let i=0;i<pieces.length;i++){
     text+=pieces[i];
+    if(live&&text.length>maxBox+64000)fail('network');
     if(i===pieces.length-1&&!end)break;
     if(text.trim())yield checked(JSON.parse(text));
     text='';
@@ -83,6 +89,11 @@ async function follow(key,item,lines,finish){
   for await(const v of lines){
    if(jobs.get(key)!==item)return;
    if(!done(v)&&!['queued','running'].includes(v.status))fail('network');
+   if(v.draft!==undefined){
+    if(!item.live||v.status!=='running'||typeof v.draft!=='string'||v.draft.length>maxBox||
+       ![0,1].includes(v.index)||v.index<=item.lastDraft||item.value?.preview)continue;
+    item.lastDraft=v.index;
+   }
    if(v.usePreview===true){
     if(v.status!=='done'||!Array.isArray(v.images)||v.images[0]!==null||typeof item.value?.preview!=='string')fail('network');
     v.images[0]=item.value.preview;
@@ -101,7 +112,7 @@ async function follow(key,item,lines,finish){
 // the single POST is in flight, so never cancel it for a read error.
 async function submitPortrait(data,t,onRunning){
  const upload=new AbortController(),probe=new AbortController();
- const first=rpc('pilot_submit',data,upload.signal);
+ const first=rpc('pilot_submit',data,upload.signal,false,!!window.AydewPoints);
  let timer;
  try{
   for(;;){
@@ -128,7 +139,7 @@ async function submitPortrait(data,t,onRunning){
 async function portraitStatus(t,redraw=false){
  const args=auth(t),key=jobKey(args),item=cached(key);
  if(!item||done(item.value))return rpc('status',args);
- if(item.value.preview&&(redraw||!item.shown)){
+ if((item.value.preview||item.value.draft)&&(redraw||!item.shown)){
   item.shown=true;return item.value;
  }
  const next=item.next;
@@ -144,7 +155,7 @@ async function portraitStatus(t,redraw=false){
     if(done(result)){
      const stop=item.stop;
      publish(key,item,result);stop?.();
-    }else return item.value.preview?item.value:result;
+    }else return item.value.preview||item.value.draft?item.value:result;
    }
   }catch(error){
    if(cached(key)===item&&item.value?.preview)return item.value;
@@ -153,10 +164,10 @@ async function portraitStatus(t,redraw=false){
  }
  const current=cached(key);
  if(!current)return rpc('status',args);
- if(current.value.preview)current.shown=true;
+ if(current.value.preview||current.value.draft)current.shown=true;
  return current.value;
 }
-async function rpc(name,args,signal,probe=false){
+async function rpc(name,args,signal,probe=false,live=false){
  if(window.relay?.direct!==true||endpoint!=='https://aydew-direct.1339089613.workers.dev'||!batch)fail('denied');
  if(signal?.aborted)fail('aborted');
  const key=jobKey(args),send=name==='pilot_submit'||name==='week_send';
@@ -172,7 +183,7 @@ async function rpc(name,args,signal,probe=false){
   }
   const current=cached(key);
   if(current){
-   if(current.value.preview)current.shown=true;
+   if(current.value.preview||current.value.draft)current.shown=true;
    return current.value;
   }
  }
@@ -188,14 +199,14 @@ async function rpc(name,args,signal,probe=false){
  try{
   const r=await fetch(endpoint+'/v1/'+name,{
    method:'POST',redirect:'error',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',
-   headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(args),signal:controller.signal
+   headers:{'Content-Type':'text/plain;charset=UTF-8',...(live?{Accept:'application/x-aydew54'}:{})},body:JSON.stringify(args),signal:controller.signal
   });
   const type=r.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
   if(send&&r.ok&&type==='application/x-ndjson'&&r.body?.getReader){
-   const lines=packets(r),first=(await lines.next()).value;
+   const lines=packets(r,live),first=(await lines.next()).value;
    if(first?.accepted!==true){await lines.return();fail('network')}
    clearTimeout(timer);evict(key);
-   const item={stop,until:Infinity};jobs.set(key,item);
+   const item={stop,until:Infinity,live,lastDraft:-1};jobs.set(key,item);
    const lost=()=>{if(jobs.get(key)===item&&!done(item.value))evict(key)};
    controller.signal.addEventListener('abort',lost,{once:true});
    timer=setTimeout(lost,name==='week_send'?100000:260000);
@@ -447,7 +458,7 @@ async function prepare(photos,invite,previous=null,approval=null,day=false){
 }
 async function unseal(task,i,preview){
  const out=preview===undefined?await rpc('image',{...auth(task),p_index:i}):{image:preview};
- if(typeof out.image!=='string'||out.image.length>(i===0?maxBox:22000))fail('invalid');
+ if(typeof out.image!=='string'||out.image.length>(i===0||i==='draft:0'||i==='draft:1'?maxBox:22000))fail('invalid');
  const sealed=bytes(out.image);
  const raw=new Uint8Array(await crypto.subtle.decrypt({
   name:'AES-GCM',iv:sealed.slice(0,12),additionalData:enc.encode('aydew-v1:'+task.job+':result:'+i)
@@ -560,6 +571,20 @@ window.vault=Object.freeze({weekRpc,daily,pilot,pilotId,batch,batchAccess,delive
   return submitPortrait(data,t,onRunning);
  },
  status:portraitStatus,
+ // Wait on the existing reader immediately. No extra HTTP polling while live.
+ connected:t=>!!cached(jobKey(auth(t))),
+ latest:(t,state)=>cached(jobKey(auth(t)))?.value===state,
+ async pointFrame(t,state){
+  if(![0,1].includes(state.index)||typeof state.draft!=='string'||!state.draft||
+     cached(jobKey(auth(t)))?.value!==state)fail('stale');
+  const raw=await unseal(t,'draft:'+state.index,state.draft);
+  if(raw.length>maxJPEG)fail('invalid');
+  const png=raw[0]===137&&raw[1]===80&&raw[2]===78&&raw[3]===71;
+  if(!png)checkJPEG(raw,maxJPEG);
+  const image=new Blob([raw],{type:png?'image/png':'image/jpeg'});
+  raw.fill(0);
+  return image;
+ },
  async forget(t){
   try{await rpc('forget',auth(t))}catch(e){if(!['missing','expired'].includes(e.message))throw e}
   if(batch)await store('readwrite',s=>{s.delete(accessSlot);if(!t.until)s.delete(weekSlot)});

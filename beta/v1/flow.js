@@ -573,7 +573,7 @@ async function deleteWeek(){
 function privacy(){
  weekToDelete=null;
  dialog('隐私与数据',local?'仅使用测试素材，不发送给 OpenAI。':
- '仅限成年本人。「今日拍照」和「只保存」仅存本机。身材照只在当前页预览。\n\n点「OpenAI 评分」或「保存并评分 · OpenAI」，仅对这张照片评六项。点「OpenAI 生成」才会生成一张理想照，并对原照和理想照评分。\n\n本次提交的照片会在手机上缩小、加密，发至 AYDEW 的 Cloudflare 服务，在那里解密后交给 OpenAI 处理，不经过 Mac。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n影像结果在云端加密保留 24 小时。起点、理想照和评分会加密保存在当前浏览器的「我的资料」里，可分别删除。清除网站数据或设备回收存储会丢失本机记录。');
+ '仅限成年本人。「今日拍照」和「只保存」仅存本机。身材照只在当前页预览。\n\n点「OpenAI 评分」或「保存并评分 · OpenAI」，仅对这张照片评六项。点「OpenAI 生成」才会生成一张理想照，并对原照和理想照评分。\n\n本次提交的照片会在手机上缩小、加密，发至 AYDEW 的 Cloudflare 服务，在那里解密后交给 OpenAI 处理，不经过 Mac。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n生成中的点云来自本次预览，不存入相册。耗时仅在本页显示。影像结果在云端加密保留 24 小时。起点、理想照和评分会加密保存在当前浏览器的「我的资料」里，可分别删除。清除网站数据或设备回收存储会丢失本机记录。');
  if(!local)$('sheetBody').querySelector('p').textContent+='\n\n七日计划中，点「OpenAI 生成」后，仅将本项所需的选择加密发至 AYDEW 的 Cloudflare 服务，解密后交给 OpenAI 生成计划，不附照片。「本机安排」在手机上完成，不向生成服务提交。';
  if(!validLink||!vault.weekTicket)return;
  const at=revision;
@@ -637,6 +637,7 @@ function menu(){
   stage==='plan'&&enabled()&&routine.eligible()&&routine.wasPhoto()&&(!ticket||signedTask())&&b('useToday','用今日照生成'),
   stage==='pair'&&albumCopy?.pair&&b('archive','存入我的资料'),
   pair&&stage==='pair'&&b('save','保存理想照'),
+  pair&&stage==='pair'&&clock?.job===ticket?.job&&clock?.result!=null&&b('timing','本次生成耗时'),
   stage!=='plan'&&b('plan','七日计划'),
   stage==='plan'&&routine.eligible()&&b('visitToday',routine.wasPhoto()?'今日照片':'今日拍照'),
   b('info','隐私与数据'),resetButton(),
@@ -752,7 +753,65 @@ $('back').onclick=back;
 $('more').onclick=menu;
 for(const k of ['face','body'])$(k).onclick=()=>{if(stage==='capture'&&mode!==k)change(k)};
 let sculpture=null,previewURL=null,previewAsset=null;
+// A short-lived stopwatch for this tab only. Server durations are not
+// added to the handset's elapsed times because those intervals overlap.
+let clock=null,pointRequest=null,pointView=null;
+function mark(t,key){
+ if(clock&&clock.job===t.job&&clock[key]==null)clock[key]=performance.now()-clock.start;
+}
+function showTimes(){
+ if(!clock||clock.job!==ticket?.job||stage!=='pair'||clock.result==null)return;
+ const rows=[],seconds=v=>v<50?'不足 0.1 秒':(v/1000).toFixed(1)+' 秒';
+ const row=(k,v)=>{if(Number.isFinite(v)&&v>=0)rows.push(k+'　'+seconds(v))};
+ row('准备与加密',clock.sent);
+ row('提交至确认',clock.accepted-clock.sent);
+ row('从点击到首张点云',clock.first);
+ row('从点击到看到成片',clock.photo);
+ row('从点击到完整结果',clock.result);
+ if(clock.server){
+  rows.push('');
+  row('服务端准备',clock.server.prepare);
+  row('模型生成与接收',clock.server.image);
+  row('模型评分',clock.server.score);
+ }
+ if(clock.shownAt!=null)row('手机解密与打开成片',clock.photo-clock.shownAt);
+ rows.push('',clock.background?'包含切到后台的时间。':'各阶段会重叠，耗时无需相加。');
+ dialog('本次生成耗时',rows.join('\n'));
+ $('sheetBody').querySelector('p').classList.add('timing');
+}
+function clearPoints(){
+ pointRequest=null;
+ if(pointView){
+  pointView.remove();pointView=null;
+  ui.querySelector('.waiting')?.classList.remove('with-points');
+ }
+}
+async function showPoints(t,state){
+ if(!window.AydewPoints||previewURL||pointRequest===state)return;
+ pointRequest=state;
+ const current=()=>pointRequest===state&&ticket?.job===t.job&&stage==='waiting'&&
+  !previewURL&&!document.hidden&&vault.latest(t,state);
+ let url;
+ try{
+  const blob=await vault.pointFrame(t,state);
+  if(!current())return;
+  const image=new Image();url=URL.createObjectURL(blob);image.src=url;
+  await image.decode();
+  if(!current()||!image.naturalWidth||(await vault.ticket())?.job!==t.job||!current())return;
+  const study=window.AydewPoints.build(image,state.index);
+  if(!current())return;
+  const frame=ui.querySelector('.waiting');
+  clearTimeout(artTimer);artTimer=null;
+  sculpture?.stop();sculpture=null;
+  if(pointView)pointView.replaceWith(study);else frame.prepend(study);
+  pointView=study;frame.classList.add('with-points');
+  meter(state.index?49:41,state.index?'光影渐清 · 生成中':'轮廓初现 · 生成中');
+  mark(t,'first');
+ }catch{/* A draft never blocks the finished image. */}
+ finally{free(url)}
+}
 function clearPreview(){
+ clearPoints();
  if(!previewURL)return;
  ui.querySelector('.early-ideal')?.remove();
  ui.querySelector('.waiting')?.classList.remove('with-ideal');
@@ -762,6 +821,7 @@ function clearPreview(){
 // Show it only while the original job is active. Never archive a partial pair.
 async function showPreview(t,state,s){
  if(previewURL||typeof state.preview!=='string')return;
+ pointRequest=null;mark(t,'shownAt');
  const current=()=>s===serial&&ticket===t&&stage==='waiting'&&!document.hidden;
  let url;
  try{
@@ -771,7 +831,8 @@ async function showPreview(t,state,s){
   const frame=ui.querySelector('.waiting'),img=new Image();
   img.alt='AI 生成的理想照';img.className='early-ideal';img.src=url;
   sculpture?.stop();sculpture=null;
-  frame.prepend(img);frame.classList.add('with-ideal');
+  clearPoints();frame.prepend(img);frame.classList.add('with-ideal');
+  mark(t,'photo');
   previewURL=url;previewAsset={job:t.job,sealed:state.preview,blob};url=null;
  }catch{/* A partial preview is optional. Validate the full pair on delivery. */}
  finally{free(url)}
@@ -828,7 +889,7 @@ function meter(n,title){
  }
  const node=ui.querySelector('.waiting');
  // Do not compile shaders or warm unrelated diary assets before submission.
- if(!sculpture&&!artTimer&&n>2&&n<90&&!previewURL){
+ if(!sculpture&&!artTimer&&n>2&&n<90&&!previewURL&&!pointView){
   artTimer=setTimeout(()=>{
    artTimer=null;
    if(!node.isConnected||document.hidden||previewURL||stage!=='waiting')return;
@@ -850,7 +911,7 @@ function choose(which){
 }
 async function generate(){
  if(busy||!draft||mode!=='face'||stage!=='capture'||sheet.open||document.hidden)return;
- const photo=draft,prior=retake;
+ const photo=draft,prior=retake,started=performance.now();
  if(!enabled()){clearDraft();return openCapture()}
  busy=true;
  try{
@@ -866,7 +927,7 @@ async function generate(){
    }
   }
   if(photo!==draft||document.hidden||!enabled())return;
-  await enqueuePortrait(photo.blob,prior);
+  await enqueuePortrait(photo.blob,prior,started);
  }catch{
   if(stage!=='waiting')return notice('请重试');
   const existing=await vault.ticket().catch(()=>null);
@@ -875,11 +936,11 @@ async function generate(){
  }finally{busy=false}
  if(pending)await send();
 }
-async function enqueuePortrait(blob,prior){
+async function enqueuePortrait(blob,prior,started){
  retake=null;discard();
  meter(2,'正在加密照片');
  const job=await vault.prepare([blob],pass.invite,prior,{ticket:pass.permit,consent:'aydew-openai-portrait-1'});
- ticket=job.task;pending=job.data;
+ ticket=job.task;pending=job.data;clock={start:started,job:ticket.job};
 }
 // A separate, explicit retake from the diary uses the same in-place review.
 async function useToday(){
@@ -936,7 +997,8 @@ async function send(){
  const running=()=>{
   if(ticket===t&&stage==='waiting'&&!document.hidden)meter(35,'正在生成理想照');
  };
- try{await vault.submit(pending,t,running)}catch(e){error=e.message}
+ mark(t,'sent');
+ try{await vault.submit(pending,t,running);mark(t,'accepted')}catch(e){error=e.message}
  try{
   if(t!==ticket)return;
   if(['denied','invalid','quota','busy'].includes(error)){
@@ -999,6 +1061,7 @@ async function receive(t,state,s){
   else if(raw)albumCopy={pair};
   if(routine.day(new Date(t.began))===routine.day())routine.mark();
   to('pair');
+  mark(t,'photo');mark(t,'result');
   if(expires!==Infinity)schedule(60000);
   if(saved.state==='held'&&t.unseen)offerArchive();
   if(saved.state==='error')notice('本机未存入，可在「更多」重试。');
@@ -1074,7 +1137,14 @@ async function resume(){
   if(s!==serial||document.hidden)return;
   await confirm(t);
   if(s!==serial)return;
-  if(result.status==='done'){await receive(t,result,s);return}
+  if(result.status==='done'){
+   pointRequest=null;
+   if(clock?.job===t.job&&result.times){
+    const {prepare,image,score}=result.times;
+    if([prepare,image,score].every(v=>Number.isInteger(v)&&v>=0&&v<=300000))clock.server={prepare,image,score};
+   }
+   await receive(t,result,s);return;
+  }
   if(result.status==='failed'){
    if(t.batchPending){
     await vault.drop(t,false,true);
@@ -1090,7 +1160,8 @@ async function resume(){
   if(result.status==='queued'){meter(10,'已收到照片，等待处理');schedule(3000);return}
   if(result.status!=='running'||!Number.isInteger(result.count)||result.count<0||result.count>6)throw Error('invalid');
   const n=result.count;
-  if(n>=6)meter(75,'正在传回结果');
+  if(typeof result.draft==='string')void showPoints(t,result);
+  else if(n>=6)meter(75,'正在传回结果');
   else if(n>=4)meter(55,'正在对照两张照片');
   else if(n>=2)meter(35,'正在生成理想照');
   else meter(15,'正在读取正脸照');
@@ -1098,7 +1169,8 @@ async function resume(){
    await showPreview(t,result,s);
    if(s!==serial||document.hidden)return;
   }
-  schedule(result.preview?50:2600);
+  // No sleep between events on the live reader. Reconnects still back off.
+  schedule(vault.connected?.(t)?0:result.preview?50:2600);
  }catch(err){
   if(s!==serial||document.hidden)return;
   if(t&&err.message==='missing'&&!t.confirmed){
@@ -1190,6 +1262,7 @@ async function erase(){
 function act(action){
  if(!action||skipClick)return;
  if(action==='generate')return generate();
+ if(action==='timing')return showTimes();
  if(sheet.open)sheet.close();
  if(action==='camera'||action==='library')return choose(action);
  if(action==='again'||action==='face')return change(action==='face'?'face':mode);
@@ -1245,6 +1318,7 @@ ui.addEventListener('touchend',e=>{
 function hidePrivate(){
  if(stage==='waiting'){
   restorePreview=true;
+  if(clock&&clock.result==null)clock.background=true;
   // Jade already pauses on visibilitychange. Keep its GPU resources.
   clearTimeout(captionTimer);clearTimeout(artTimer);artTimer=null;
   ui.querySelector('.waiting .note').textContent='';
