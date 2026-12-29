@@ -615,6 +615,7 @@ function dayAuth(t){
  return auth(t);
 }
 const daily=Object.freeze({
+ names:Object.freeze(portraitNames),
  create:(blob,pass)=>prepare([blob],pass.invite,null,{consent:'aydew-openai-day-1',ticket:pass.permit},true),
  submit({task,data}){
   if(dayAuth(task).p_job!==data.p_job||task.owner!==data.p_owner)fail('invalid');

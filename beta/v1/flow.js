@@ -275,16 +275,21 @@ bindEntry($('enter'),null,async()=>{
  }
 });
 function capture(){
+ // The optional card must not hold up the opening film.
+ const ratingStyle=$('scoreCardStyle');
+ if(ratingStyle&&ratingStyle.media!=='all')ratingStyle.media='all';
  const c=guide[mode],face=mode==='face';
  if(face&&draft){
   ui.innerHTML='<div class="surface capture preview"><div class="frame">'+
-   '<div id="track" class="track"><img alt="待生成的正脸照" draggable="false"></div></div>'+
+   '<div id="track" class="track"><img alt="已选正脸照" draggable="false"></div></div>'+
    '<div class="bar photo-actions">'+b('again','重选','pill')+
-   b('generate',local?'模拟生成':'OpenAI 生成','pill')+'</div></div>';
+   b('generate',local?'模拟生成':'OpenAI 生成理想照','pill')+
+   (canRate()?b('rate','<span class="rating-label" aria-live="polite"></span>','pill'):'')+'</div></div>';
   ui.querySelector('#track img').src=draft.url;
   const confirm=ui.querySelector('[data-do=generate]');
   if(!local)confirm.setAttribute('aria-description','仅限成年本人。点按将这张照片交给 OpenAI 评分并生成理想照。');
   ui.querySelectorAll('.photo-actions button').forEach(bindPhotoGlass);
+  updateRatingButton();
   if(!water.src)water.src='v1/C.webp';
   return;
  }
@@ -516,7 +521,10 @@ const local=relay?.endpoint?.startsWith('http://127.0.0.1:');
 const guide={face:{example:0},body:{example:0}};
 // The camera and library are local. Only a tap on the preview can submit it.
 let draft=null;
-function clearDraft(){free(draft?.url);draft=null}
+function clearDraft(){
+ if(draft?.ratingTask)releaseRating(draft);
+ free(draft?.url);draft=null;
+}
 let mode='face',stage='boot',pick=null,revision=0,busy=false;
 let ticket=null,pending=null,front=null,ideal=null,report=null,expires=0,bodyPreview=null;
 let alarm,toast,previous='capture',serial=0,queuedUntil=0,view='ideal',problem=null;
@@ -567,6 +575,7 @@ let revisit=false,launchDay=routine.day(),dayPick=null;
 const isActivity=()=>stage==='today'||stage==='plan';
 const enabled=()=>validLink&&proof(pass)&&Date.now()<until;
 const signedTask=()=>ticket&&!ticket.unseen&&ticket.confirmed;
+const canRate=()=>!local&&validLink&&vault.daily?.names?.length===6;
 
 // Retaking is a capture visit, not a deletion. Keep the receipt until admission.
 let retake=null;
@@ -701,6 +710,7 @@ function notice(text,{photoSaved=false}={}){
 }
 function resetOverlay(){
  revision++;pick=dayPick=null;dismissNotice();if(sheet.open)sheet.close();
+ window.AydewScoreCard?.close();
  $('sheetBody').replaceChildren();
 }
 function dialog(title,message,actions=''){
@@ -726,8 +736,9 @@ async function deleteWeek(){
 function privacy(){
  weekToDelete=null;
  dialog('隐私与数据',local?'仅使用测试素材，不发送给 OpenAI。':
- '仅限成年本人。「今日拍照」和「只保存」仅存本机。身材照只在当前页预览。\n\n点「OpenAI 评分」或「保存并评分 · OpenAI」，仅对这张照片评六项。点「OpenAI 生成」才会生成一张理想照，并对原照和理想照评分。\n\n提交前先测试两条线路，不带照片。照片在手机缩小、加密后，只通过选中的一条线路发至 AYDEW 的 Cloudflare 服务，解密后交给 OpenAI 处理，不经过 Mac。备用线路由 Supabase 转发，不解密照片，也不另存副本。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n生成中的点云来自本次预览，不存入相册。耗时仅在本页显示。影像结果在云端加密保留 24 小时。起点、理想照和评分会加密保存在当前浏览器的「我的资料」里，可分别删除。清除网站数据或设备回收存储会丢失本机记录。');
+ '仅限成年本人。「今日拍照」和「只保存」仅存本机。身材照只在当前页预览。\n\n点「OpenAI 评分」或「保存并评分 · OpenAI」，仅对这张照片评六项。点「OpenAI 生成理想照」才会生成一张理想照，并对原照和理想照评分。\n\n提交前先测试两条线路，不带照片。照片在手机缩小、加密后，只通过选中的一条线路发至 AYDEW 的 Cloudflare 服务，解密后交给 OpenAI 处理，不经过 Mac。备用线路由 Supabase 转发，不解密照片，也不另存副本。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n生成中的点云来自本次预览，不存入相册。耗时仅在本页显示。影像结果在云端加密保留 24 小时。起点、理想照和评分会加密保存在当前浏览器的「我的资料」里，可分别删除。清除网站数据或设备回收存储会丢失本机记录。');
  if(!local)$('sheetBody').querySelector('p').textContent+='\n\n七日计划中，点「生成我的定制计划」后，将你选择的偏好、目标及已有的上周反馈加密发至 AYDEW 的 Cloudflare 服务，解密后交给 OpenAI 生成计划，不附照片。只有选择参考时才会附上已有的照片观察文字或另一项计划目标。周计划在本机加密保存，七天后仅保留目标、周次、完成天数和节奏选择作为回顾。备用线路同样由 Supabase 转发加密内容。「本机安排」在手机上完成，不向生成服务提交。';
+ if(!local)$('sheetBody').querySelector('p').textContent+='\n\n选片后单独评分不会替换理想照或写入相册。重选或退出选片后，评分不再保留。分享图只含这张照片、品牌和分数，确认后才交给系统分享。';
  if(!validLink||!vault.weekTicket)return;
  const at=revision;
  vault.weekTicket().then(t=>{
@@ -809,7 +820,7 @@ function render(){
  if(stage!=='waiting')clearPreview();
  if(stage!=='waiting'){stopMeter();restorePreview=false}
  for(const dispose of photoCleanup.splice(0))dispose();
- shell.dataset.mode=mode;shell.dataset.stage=stage;
+ shell.dataset.mode=mode;shell.dataset.stage=stage==='rating'?'pair':stage;
  const arrival=stage==='arrival';
  $('arrival').hidden=!arrival&&!$('arrival').classList.contains('ay-crossing');
  const cover=stage==='intro'||arrival;
@@ -829,6 +840,7 @@ function render(){
   return;
  }
  if(stage==='capture'){capture();warmArtwork();return}
+ if(stage==='rating')return drawRating();
  if(stage==='today')return dayCamera();
  if(stage==='pair'){drawPair();warmArtwork();return}
  if(stage==='plan')return drawPlan();
@@ -840,8 +852,8 @@ function render(){
  }
 }
 function to(next){
- if(next!=='intro'&&next!=='arrival'&&next!=='capture')firstVisit=false;
- if(next!=='capture'){clearDraft();retake=null}
+ if(!['intro','arrival','capture','rating'].includes(next))firstVisit=false;
+ if(next!=='capture'&&next!=='rating'){clearDraft();retake=null}
  releaseBody();
  resetOverlay();stage=next;render();
 }
@@ -872,6 +884,7 @@ function visitToday(){
 }
 function back(){
  if(sheet.open)return sheet.close();
+ if(stage==='rating'&&!busy)return to('capture');
  if(stage==='plan'){
   if(['waiting','pair'].includes(previous)&&ticket)return openPortrait();
   if(previous==='capture'&&enabled())return openCapture();
@@ -1095,6 +1108,114 @@ function choosePhoto(){
  const input=$('library');
  pick={mode,revision};input.value='';input.click();
 }
+// Independent of the portrait slot, the saved daily photograph and the goal.
+// Only this in-memory selection may read the score or export its card.
+function updateRatingButton(){
+ const button=ui.querySelector('[data-do=rate]');
+ if(!button||!draft)return;
+ const {checking,rating,ratingTask}=draft;
+ button.disabled=!!checking;
+ button.setAttribute('aria-busy',String(!!checking));
+ button.querySelector('.rating-label').textContent=checking?'正在评分':rating?'查看评分':ratingTask?'取回评分':'OpenAI 评分';
+ button.setAttribute('aria-description',rating?'查看本次评分':ratingTask?'只取回本次评分':'仅限成年本人。只将所选照片交给 OpenAI 评分，不生成理想照。');
+ ui.querySelector('[data-do=generate]').disabled=!!checking;
+}
+function releaseRating(photo){
+ const task=photo.ratingTask;
+ photo.ratingTask=null;
+ if(task)vault.daily.forget(task).catch(()=>{});
+}
+async function checkDaySource(photo){
+ if(!photo.day)return true;
+ const snap=await (await routine.book()).list();
+ return photo.day===routine.day()&&photo.rev===snap.rev&&routine.eligible();
+}
+// A diary photograph can be removed in another tab while this screen is open.
+async function revisitSource(photo){
+ const valid=await checkDaySource(photo).catch(()=>false);
+ if(photo!==draft)return;
+ if(!valid){directPlan();notice('照片已更新，请重新选择。')}
+ else if(!document.hidden&&stage==='rating')ui.hidden=false;
+}
+async function ratePhoto(recover=false){
+ const photo=draft;
+ const current=()=>photo===draft&&stage==='capture'&&mode==='face';
+ const visible=()=>current()&&!document.hidden&&!sheet.open;
+ if(!photo||busy||photo.checking||!canRate()||!visible())return;
+ if(photo.rating)return to('rating');
+ if(recover&&!photo.ratingTask)return;
+ if(!photo.ratingTask&&!enabled())return notice('请用有效的内测链接重新打开');
+ if(navigator.onLine===false)return notice('请联网后再试');
+ const api=vault.daily;
+ photo.checking=true;dismissNotice();updateRatingButton();
+ try{
+  if(!photo.ratingTask){
+   // The decoder has already stripped metadata and encoded this exact JPEG.
+   const req=await api.create(photo.blob,pass);
+   if(!visible())return;
+   const last=await vault.ticket();
+   if(!visible())return;
+   if(last?.job!==retake?.job||ticket?.job!==retake?.job||!await checkDaySource(photo)){
+    if(visible()){directPlan();notice('照片已更新，请重新选择。')}
+    return;
+   }
+   if(!visible())return;
+   if(!enabled())return notice('请重新打开内测链接');
+   photo.ratingTask=req.task;
+   try{await api.submit(req)}
+   catch(e){
+    if(['busy','quota','invalid','expired','denied','missing','locked','unreachable','stale','incomplete'].includes(e.message)){
+     photo.ratingTask=null;
+     if(visible())notice(({
+      unreachable:'连接失败，照片未提交',quota:'本次内测的评分额度已用完',
+      invalid:'请换一张清晰的正脸照',denied:'请用有效的内测链接重新打开',
+      expired:'请用有效的内测链接重新打开'
+     })[e.message]||'暂时无法评分，请稍后再试');
+     return;
+    }
+    // The upload may have reached the service. Never replay a POST.
+   }
+  }
+  const task=photo.ratingTask;
+  for(let n=0;n<32&&current()&&!document.hidden;n++){
+   if(n)await new Promise(ok=>setTimeout(ok,1900));
+   if(!current()||document.hidden)return;
+   let state;
+   try{state=await api.status(task)}
+   catch(e){
+    if(e.message==='missing'&&Date.now()-task.began<100000){
+     if(n<2)continue;
+     break;
+    }
+    throw e;
+   }
+   if(!current())return;
+   if(state.status==='queued'||state.status==='running')continue;
+   if(state.status!=='done')throw Error('invalid');
+   const value=await api.read(task);
+   if(!current())return;
+   if(!await checkDaySource(photo)){
+    if(current()){directPlan();notice('照片已更新，请重新选择。')}
+    return;
+   }
+   if(!current())return;
+   photo.rating=value;
+   releaseRating(photo);
+   if(visible())to('rating');
+   return;
+  }
+  if(visible())notice('稍后可取回评分');
+ }catch(e){
+  if(!current())return;
+  if(['expired','invalid','missing','denied'].includes(e.message)){
+   releaseRating(photo);
+   notice('未能评分，请重试或换一张正脸照');
+  }else notice(photo.ratingTask?'连接中断，可取回评分':'暂时无法评分，请重试');
+ }finally{
+  photo.checking=false;
+  if(current())updateRatingButton();
+ }
+}
 // A successful replacement retires the old portrait and its text-only
 // handle. Keep recoverable weekly requests on that original receipt.
 async function waitingPlans(){
@@ -1118,7 +1239,7 @@ async function waitingPlans(){
  }finally{book.close()}
 }
 async function generate(){
- if(busy||!draft||mode!=='face'||stage!=='capture'||sheet.open||document.hidden)return;
+ if(busy||!draft||draft.checking||mode!=='face'||stage!=='capture'||sheet.open||document.hidden)return;
  const photo=draft,prior=retake,started=performance.now();
  if(!enabled()){clearDraft();return openCapture()}
  busy=true;
@@ -1130,11 +1251,8 @@ async function generate(){
   if(last?.job!==prior?.job||ticket?.job!==prior?.job){
    clearDraft();ticket=last;retake=null;showDay();return notice('影像已更新');
   }
-  if(photo.day){
-   const snap=await (await routine.book()).list();
-   if(photo.day!==routine.day()||snap.rev!==photo.rev||!routine.eligible()){
-    directPlan();return notice('照片已更新，请重新选择。');
-   }
+  if(photo.day&&!await checkDaySource(photo)){
+   directPlan();return notice('照片已更新，请重新选择。');
   }
   if(entryEdition&&access?.confirmed){
    const plans=await waitingPlans().catch(()=>null);
@@ -1491,21 +1609,36 @@ function drawPair(changed=false){
  if(!front)view='ideal';
  const goal=view==='ideal',tag=goal?'理想的你':'现在的你';
  const compareMark='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M8 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3M16 5h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-3"/></svg>';
- ui.innerHTML='<div class="scroll result'+(changed?' comparing':'')+'" data-view="'+view+'">'+
+ const actions=(front?b('compare',compareMark+(goal?'对照原照':'查看理想照'),'minor'):b('save','保存理想照','minor'))+
+  b('plan','解锁更好的自己'+svg('arrow'),'pill');
+ showReport({tag,goal,changed,actions,url:goal?ideal:front,total:report[view],first:report.first?.[view],
+  rows:report.rows.map(row=>({name:row.name,value:row[view]}))});
+ ui.querySelector('[data-do="plan"]').setAttribute('aria-label','解锁更好的自己');
+}
+function drawRating(){
+ const {total,first,rows}=draft.rating;
+ const icon='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V2m-4 4 4-4 4 4M7 9H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-2"/></svg>';
+ const actions=b('shareRating',icon+'分享','minor')+b('generate','OpenAI 生成理想照','pill');
+ showReport({tag:'现在的你',goal:false,actions,url:draft.url,total,first,
+  rows:rows.map((value,i)=>({name:vault.daily.names[i],value}))});
+ const share=ui.querySelector('[data-do=shareRating]');
+ share.setAttribute('aria-label','分享或保存评分图');
+ share.setAttribute('aria-haspopup','dialog');
+ ui.querySelector('[data-do=generate]').setAttribute('aria-description','将这张照片交给 OpenAI 生成理想照，并对两张照片评分。');
+}
+function showReport({tag,goal,changed,actions,url,total,first,rows}){
+ ui.innerHTML='<div class="scroll result'+(changed?' comparing':'')+(stage==='rating'?' rating':'')+'" data-view="'+(goal?'ideal':'current')+'">'+
  b('enlarge','<img alt="'+tag+'" draggable="false">','portrait')+
  '<div class="summary"><h1>'+tag+'</h1>'+
- b('score',fmt(report[view])+'<small> / 10</small>','total')+'</div>'+
+ b('score',fmt(total)+'<small> / 10</small>','total')+'</div>'+
  '<div class="lines" role="group" aria-label="六项评分"></div>'+
- '<div class="nexts">'+(front?b('compare',compareMark+(goal?'对照原照':'查看理想照'),'minor'):b('save','保存理想照','minor'))+
- b('plan','解锁更好的自己'+svg('arrow'),'pill')+'</div></div>';
+ '<div class="nexts">'+actions+'</div></div>';
  const image=ui.querySelector('.portrait img');
  image.alt=goal?'AI 生成的理想照':'本人原照';
- image.src=goal?ideal:front;
+ image.src=url;
  ui.querySelector('.portrait').setAttribute('aria-label','放大'+image.alt);
- ui.querySelector('[data-do="plan"]').setAttribute('aria-label','解锁更好的自己');
- ui.querySelector('.total').setAttribute('aria-label','查看评分依据，'+fmt(report[view])+' 分');
+ ui.querySelector('.total').setAttribute('aria-label','查看评分依据，'+fmt(total)+' 分');
  const lines=ui.querySelector('.lines');
- const first=report.first?.[view];
  if(first){
   const note=document.createElement('div');
   note.className='first-look';
@@ -1517,13 +1650,31 @@ function drawPair(changed=false){
   lines.before(note);
   note.closest('.result').classList.add('with-look');
  }
- for(const [i,row] of report.rows.entries()){
+ for(const [i,row] of rows.entries()){
   const line=document.createElement('button');line.className='line';line.dataset.do='row'+i;
   const name=document.createElement('span'),value=document.createElement('em');
-  name.textContent=row.name;value.textContent=fmt(row[view]);
+  name.textContent=row.name;value.textContent=fmt(row.value);
   line.setAttribute('aria-label',row.name+' '+value.textContent+' 分');
   line.setAttribute('aria-haspopup','dialog');
   line.append(name,value);lines.append(line);
+ }
+}
+function ratingAction(action){
+ const photo=draft,s=photo?.rating;
+ if(!s)return;
+ if(action==='shareRating'){
+  if(!window.AydewScoreCard)return notice('请联网重新打开后再试');
+  return window.AydewScoreCard.open(photo.url,s,vault.daily.names);
+ }
+ if(action==='enlarge'){
+  dialog('现在的你','','<img class="largePhoto" alt="本人原照">');
+  sheet.querySelector('.largePhoto').src=photo.url;return;
+ }
+ if(action==='score')return dialog('评分依据',(s.first?'第一印象 '+fmt(s.first.mark/10)+' 分，占 70%。六项各占 5%。':
+  '前五项各占 14%，个人辨识度与气质占 30%。')+'\n\n只评价这张照片的呈现效果。');
+ if(/^row[0-5]$/.test(action)){
+  const i=Number(action.slice(-1));
+  dialog(vault.daily.names[i]+'  '+fmt(s.rows[i]),s.tips[i]);
  }
 }
 function sameGoal(){
@@ -1561,7 +1712,11 @@ async function erase(){
 }
 function act(action){
  if(!action||skipClick)return;
- if(action==='generate')return generate();
+ if(action==='rate')return ratePhoto();
+ if(action==='generate'){
+  if(stage==='rating'&&draft?.rating&&!busy&&!sheet.open&&!document.hidden)to('capture');
+  return generate();
+ }
  if(action==='timing')return showTimes();
  if(sheet.open)sheet.close();
  if(action==='library')return choosePhoto();
@@ -1589,6 +1744,7 @@ function act(action){
  if(action==='replacePair')return replaceArchive();
  if(action==='delete'&&ticket)return dialog('删除本次任务？','将清除中转记录、本次生成资格和计划目标。保留资料里的照片、评分与打卡。',b('erase','确认删除'));
  if(action==='erase')return erase();
+ if(stage==='rating')return ratingAction(action);
  if(!report)return;
  if(action==='compare'&&front) {view=view==='ideal'?'current':'ideal';return drawPair(true)}
  if(action==='enlarge'){
@@ -1626,10 +1782,16 @@ function hidePrivate(){
   ui.querySelector('.waiting .note').textContent='';
  }
  clearPreview();++serial;clearTimeout(alarm);
+ if(stage==='rating'){ui.hidden=true;resetOverlay()}
  if(report&&stage==='pair'){ui.hidden=true;resetOverlay()}
 }
 function wake(foreground=false){
  if(document.hidden||busy||stage==='boot'||stage==='intro'||stage==='arrival')return;
+ if(stage==='rating'){
+  if(draft?.day)return revisitSource(draft);
+  ui.hidden=false;return;
+ }
+ if(stage==='capture'&&draft?.ratingTask){ratePhoto(true);return}
  if(stage!=='waiting'&&(pick||dayPick||draft||bodyPreview||firstVisit)&&launchDay===routine.day())return;
  if(foreground&&!ticket?.unseen&&stage!=='waiting'){
   if(launchDay!==routine.day()||stage==='today'&&!revisit&&routine.handled()){
@@ -1653,7 +1815,7 @@ function wake(foreground=false){
 document.addEventListener('visibilitychange',()=>document.hidden?hidePrivate():wake(true));
 window.addEventListener('pagehide',()=>{
  hidePrivate();pick=dayPick=null;revision++;
- if(draft||bodyPreview){clearDraft();releaseBody();if(stage==='capture')render()}
+ if(draft||bodyPreview){clearDraft();releaseBody();if(stage==='rating')to('capture');else if(stage==='capture')render()}
 });
 window.addEventListener('pageshow',e=>{if(e.persisted)wake(true)});
 window.addEventListener('online',()=>{wake();recoverAlbum()});
@@ -1662,6 +1824,7 @@ window.addEventListener('storage',e=>{
   sessionStorage.removeItem(editionKey);return location.reload();
  }
  if(e.key===routine.dayKey||e.key==='aydew-album-change'||e.key===routine.diaryKey){
+  if(e.key==='aydew-album-change'&&draft?.day)revisitSource(draft);
   if(e.key==='aydew-album-change'&&isActivity()&&report)discard();
   if(e.key==='aydew-album-change'&&stage==='pair'&&ticket&&expires===Infinity){
    const t=ticket;
@@ -1683,7 +1846,7 @@ window.addEventListener('storage',e=>{
    vault.ticket().then(t=>{if(isActivity()&&!busy)ticket=t}).catch(()=>{});
    return;
   }
-  if(report){ui.hidden=true;resetOverlay()}
+  if(report&&stage==='pair'){ui.hidden=true;resetOverlay()}
   if(!document.hidden&&!busy)resume();
  }
 });

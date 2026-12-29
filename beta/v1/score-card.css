@@ -1,0 +1,99 @@
+/* Keep the photo and the two existing actions together. Only the face
+   confirmation receives a second row. The body and example pages are local. */
+#shell #scene .capture.preview:has([data-do=rate]){
+ --base:clamp(16px,5.2cqh,56px);
+ --bh:clamp(46px,6.4cqh,61px);
+ --between:clamp(10px,1.65cqh,18px);
+ padding-bottom:calc(var(--base) + var(--bh) * 2 + var(--between));
+ grid-template-rows:min(105cqw,54cqh,calc(100% - 48px));
+}
+#shell #scene .capture.preview:has([data-do=rate]) .bar.photo-actions{
+ left:10cqw;right:10cqw;gap:var(--between) 3.8cqw;grid-template-columns:1fr 2.15fr;
+}
+#shell #scene .capture.preview .photo-actions [data-do=rate]{
+ grid-column:1/-1;background:linear-gradient(119deg,#f7feff8c,#e2f4fa55);
+}
+#shell #scene .capture.preview .photo-actions [data-do=generate]{
+ background:linear-gradient(117deg,#fff9eabf,#fbe7bf94);letter-spacing:.025em;
+}
+#shell #scene .capture.preview button[data-do=rate][aria-busy=true]{
+ opacity:1;cursor:progress;
+}
+.rating-label{display:inline-flex;align-items:center;justify-content:center;gap:.62em}
+[aria-busy=true] .rating-label:before{
+ content:'';width:.83em;height:.83em;border:1.5px solid #365d6a40;border-top-color:#214459;border-radius:50%;
+}
+@media(prefers-reduced-motion:no-preference){
+ [aria-busy=true] .rating-label:before{animation:rating-turn 1s linear infinite}
+}
+@keyframes rating-turn{to{transform:rotate(1turn)}}
+#shell #scene .result.rating .nexts{grid-template-columns:1fr 1.9fr;gap:3cqw}
+#shell #scene .result.rating .nexts .pill{font-size:clamp(14px,4.05cqw,19px);letter-spacing:.03em;white-space:nowrap}
+#shell #scene .result.rating .nexts .minor{font-size:clamp(15px,4.05cqw,19px)}
+#shell #scene .result.rating .nexts .minor svg{stroke-width:1.55}
+@container(max-height:610px){
+ #shell #scene .capture.preview:has([data-do=rate]){
+  --base:14px;--bh:44px;--between:10px;grid-template-rows:min(93cqw,calc(100% - 34px));
+ }
+}
+@container(max-height:460px){
+ #shell #scene .capture.preview:has([data-do=rate]){grid-template-rows:min(84cqw,calc(100% - 20px))}
+}
+#scoreCard{
+ box-sizing:border-box;width:min(89vw,404px,calc(67.5dvh - 90px));min-width:min(88vw,232px);
+ max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 12px);
+ padding:44px 14px 14px;color:#193c4e;border:1px solid #ffffffdb;
+ background:linear-gradient(140deg,#fdfefef7,#e9f6f9ee);border-radius:26px;
+}
+#scoreCard::backdrop{background:#12304357;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+#scoreCard:focus{outline:0}
+@supports selector(body:has(dialog[open])){
+ body:has(#scoreCard[open]) #shell{filter:blur(6px)}
+ #scoreCard::backdrop{backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+#scoreCard .card-close{position:absolute;right:5px;top:0;width:44px;height:44px;min-height:44px;border:0;border-radius:50%;outline-offset:-5px}
+#scoreCard p{font-size:14px;line-height:1.5;text-align:center;padding:5px 0 13px}
+#scoreCard img{
+ width:100%;height:auto;aspect-ratio:3/4;border-radius:13px;
+ box-shadow:0 4px 22px #203e5012;user-select:auto;-webkit-user-select:auto;-webkit-touch-callout:default;
+}
+#scoreCard .card-actions{display:flex;gap:12px;margin-top:14px}
+#scoreCard .card-actions>*{
+ min-height:46px;font-size:16px;border:0;border-radius:32px;
+ box-shadow:var(--dew-shadow);background:linear-gradient(116deg,#fff9,#effcfe99);
+}
+#scoreCard .card-actions button{background:linear-gradient(120deg,#fffaf0,#f8e4bfc9)}
+@media(max-height:470px) and (min-width:470px){
+ #scoreCard[open]:has(img:not([hidden])){
+  display:grid;grid-template-columns:auto 138px;grid-template-rows:minmax(38px,1fr) auto 1fr;gap:0 18px;align-items:center;
+  width:max-content;max-width:91vw;padding:14px;
+ }
+ #scoreCard img{grid-area:1/1/4/2;width:min(47vw,calc(75dvh - 58px))}
+ #scoreCard .card-actions{grid-area:2/2;flex-direction:column;margin-top:0}
+ #scoreCard p{grid-area:3/2;font-size:13px;align-self:start;padding-top:12px}
+}
+@media(max-height:500px) and (min-width:560px){
+ #shell[data-stage=pair]:has(.result.rating){width:min(100vw,720px)}
+ #shell[data-stage=pair] #scene .result.rating{
+  display:grid;grid-template-columns:minmax(0,.74fr) minmax(0,1.26fr);
+  align-content:safe center;gap:0 18px;padding:0 3cqw 10px;
+  --edge:0px;--measure:clamp(46px,13cqh,58px);--caption:48px;--rail-h:44px;
+ }
+ #shell .rating .portrait{grid-area:1/1/6/2;height:calc(100cqh - var(--header-h) - var(--bot) - 26px)}
+ #shell .rating .portrait img{object-position:center}
+ #shell .rating .lines{width:100%}
+ #shell .rating h1{font-size:21px}
+ #shell .rating .summary .total{font-size:34px}
+ #shell .rating .summary small{font-size:12px}
+ #shell .rating .first-look{font-size:13px;margin-bottom:6px}
+ #shell .rating .line em{font-size:19px}
+ #shell .rating .line span{font-size:12px}
+ #shell .rating .line:last-child span{font-size:11px}
+ #shell #scene .result.rating .nexts :is(.minor,.pill){font-size:15px;gap:6px}
+ #shell .rating .minor svg{width:18px;height:18px}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ #scoreCard,#scoreCard .card-actions>*,#shell #scene .capture.preview .photo-actions button.pill{
+  background:#fff;box-shadow:inset 0 0 0 1px currentColor;
+ }
+}
