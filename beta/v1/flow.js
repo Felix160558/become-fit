@@ -588,8 +588,8 @@ const param=new URLSearchParams(location.search),hash=new URLSearchParams(locati
 const id=param.get('pilot'),until=Number(param.get('until'))*1000;
 const validLink=vault?.batch&&/^[a-f0-9]{16}$/.test(id)&&Number.isSafeInteger(until)&&until>0;
 const entry='aydew-pilot-entry-'+id;
-// Only the beta shell opts into the first visit per release. Ignore the QR's
-// old cache query. Never call restartLocal, remove a receipt or renew a quota.
+// Edition controls the installed app and the weekly milestones. A shared
+// link starts a visit, never a data reset or a new allowance.
 const release=document.querySelector('meta[name="aydew-beta-release"]')?.content;
 const entryEdition=/^[1-9]\d{0,5}$/.test(release)?release:'',editionKey='aydew.beta.entry.edition';
 let firstVisit=false;
@@ -600,7 +600,14 @@ function enteredEdition(){
 }
 const clean=location.pathname+'?v='+(entryEdition||'64')+'&pilot='+id+'&batch=1&until='+until/1000;
 const proof=o=>/^[a-f0-9]{64}$/.test(o?.invite)&&/^[a-f0-9]{64}$/.test(o?.permit);
-let pass={invite:hash.get('join'),permit:hash.get('ticket')};
+const invitation=h=>({invite:h.get('join'),permit:h.get('ticket')});
+let pass=invitation(hash);
+const fromInvite=validLink&&proof(pass);
+// Safari may reuse an existing document when only the QR fragment changes.
+// Re-enter through the normal validation path. Never put a proof in a query.
+window.addEventListener('hashchange',()=>{
+ if(validLink&&proof(invitation(new URLSearchParams(location.hash.slice(1)))))location.reload();
+});
 // For the installation QR only, keep its fragment through Add to Home
 // Screen. A fragment is never sent to Pages. Clear on first entry or as
 // soon as the standalone window boots, before accepting any photograph.
@@ -630,7 +637,8 @@ const theme=document.querySelector('meta[name="theme-color"]');
 let revisit=false,launchDay=routine.day(),dayPick=null;
 const isActivity=()=>stage==='today'||stage==='plan';
 const enabled=()=>validLink&&proof(pass)&&Date.now()<until;
-const signedTask=()=>ticket&&!ticket.unseen&&ticket.confirmed;
+const outstanding=t=>!!t&&(!t.confirmed||t.unseen||t.batchPending);
+const signedTask=()=>ticket&&!outstanding(ticket);
 const canRate=()=>!local&&validLink&&vault.daily?.names?.length===6;
 
 // Retaking is a capture visit, not a deletion. Keep the receipt until admission.
@@ -639,7 +647,9 @@ function clearAccess(){
  pass=null;try{sessionStorage.removeItem(entry)}catch{}
 }
 function startOver(){
- if(busy||ticket&&!signedTask())return;
+ // A fresh visit may browse the camera while a prior job is protected.
+ // Only generate() can replace a *delivered* job, after a deliberate tap.
+ if(busy||(!firstVisit&&outstanding(ticket)))return;
  if(!enabled())return dialog('请打开原内测链接','请用完整链接进入，再从「更多」选择生成理想照。');
  clearTimeout(alarm);++serial;retake=ticket;mode='face';openCapture();
 }
@@ -852,7 +862,7 @@ function menu(){
  const pair=!!report;
  const choices=[
   stage==='today'&&b('useFile','从相册选择'),
-  isActivity()&&ticket&&b('portraitHome',ticket.unseen?'查看生成进度':'查看我的影像'),
+  (isActivity()||stage==='capture'&&firstVisit)&&ticket&&b('portraitHome',outstanding(ticket)?'查看生成进度':'查看我的影像'),
   (isActivity()||stage==='pair'||stage==='issue')&&(!ticket||signedTask())&&b('initial',ticket?'重新拍摄理想照':'生成理想照'),
   stage==='plan'&&enabled()&&routine.eligible()&&routine.wasPhoto()&&(!ticket||signedTask())&&b('useToday','用今日照生成'),
   stage==='pair'&&albumCopy?.pair&&b('archive','存入我的资料'),
@@ -1304,7 +1314,12 @@ async function generate(){
   const access=entryEdition&&vault.weekTicket?await vault.weekTicket():await vault.ticket();
   const last=access?.until?null:access;
   if(photo!==draft||document.hidden||stage!=='capture')return;
+  if(outstanding(last)){
+   ticket=retake=last;
+   return dialog('上次的理想照还没取回','这张照片尚未提交。',b('portraitHome','查看生成进度')+b('dismiss','取消','dim'));
+  }
   if(last?.job!==prior?.job||ticket?.job!==prior?.job){
+   if(firstVisit){ticket=retake=last;return notice('影像已更新，请确认后重试。')}
    clearDraft();ticket=last;retake=null;showDay();return notice('影像已更新');
   }
   if(photo.day&&!await checkDaySource(photo)){
@@ -1896,6 +1911,14 @@ window.addEventListener('storage',e=>{
  }
  if(validLink&&(!e.key||e.key==='aydew-receipt-change'||e.key==='aydew-pilot-v1-'+id+':direct')){
   if(stage==='intro'||stage==='arrival'||stage==='boot')return;
+  // Another tab's progress must not navigate away from the new visit.
+  if(firstVisit&&(stage==='capture'||stage==='rating')){
+   const at=revision;
+   vault.ticket().then(t=>{
+    if(firstVisit&&at===revision&&!busy&&!draft)ticket=retake=t||null;
+   }).catch(()=>{});
+   return;
+  }
   clearPreview();
   if(isActivity()){
    if(report){discard();resetOverlay()}
@@ -1922,8 +1945,11 @@ window.addEventListener('storage',e=>{
   if(enabled())await vault.batchAccess(until,pass);
   else if(!hash.toString()||Date.now()>=until)pass=await vault.batchAccess(until);
  }catch{}
- // A pending receipt must resume, never be submitted a second time.
- if(enabled()&&(!ticket||signedTask()&&!ticket.batchPending)&&!enteredEdition()){
+ // A new navigation (even the same QR and release) always starts at the
+ // opening. Reloading an in-flight job in its own tab still recovers it.
+ const navigation=performance.getEntriesByType?.('navigation')?.[0]?.type;
+ const resumeReload=navigation==='reload'&&outstanding(ticket)&&!fromInvite;
+ if(enabled()&&!resumeReload&&(fromInvite||!routine.installed||!enteredEdition())){
   firstVisit=true;
   return to('intro');
  }
