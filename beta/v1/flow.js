@@ -5,17 +5,78 @@ const svg=icon=>`<svg aria-hidden="true"><use href="#${icon}"></use></svg>`;
 const b=(id,name,cl='')=>`<button type="button" data-do="${id}" class="${cl}">${name}</button>`;
 let filmId=0,startY=0,ended=false,watchdog,skipClick=false,filmStart;
 const reduced=matchMedia('(prefers-reduced-motion:reduce)');
-function finishFilm(){
+// Begin decoding offscreen. Only bound a wait once the user needs the page,
+// so a slow download during playback cannot prematurely open the next screen.
+function within(ready,ms=7800){
+ let timeout;
+ return Promise.race([ready,new Promise(ok=>timeout=setTimeout(()=>ok(false),ms))])
+   .finally(()=>clearTimeout(timeout));
+}
+let coverReady,cameraReady,filmVisibility;
+function prepareCover(){
+ if(!coverReady){
+  still.fetchPriority='low';still.src='../assets/alpine.webp?v=4';
+  const artwork=still.decode().then(()=>still.naturalWidth>0,()=>false);
+  const labels=Promise.allSettled([$('arrival').querySelector('.ay-brand').decode(),
+    document.fonts?.load('500 18px Song',$('enter').textContent)]);
+  coverReady=Promise.all([artwork,within(labels,3200)]).then(([ok])=>ok);
+ }
+ return coverReady;
+}
+function prepareCamera(){
+ if(!cameraReady){
+  const light=new Image();
+  const images=[[sample,'M'],[water,'C'],[light,'B']];
+  cameraReady=Promise.allSettled(images.map(([img,name])=>{
+   if(!img.src){img.fetchPriority='low';img.src='v1/'+name+'.webp'}
+   return img.decode();
+  }));
+ }
+ return cameraReady;
+}
+async function mountain(){
+ // Image dimensions alone don't prove the bytes have finished decoding.
+ if(!await within(prepareCover())){
+  still.src='../assets/horizon.webp';
+  if(!await within(still.decode().then(()=>still.naturalWidth>0,()=>false),3200))return false;
+  $('arrival').style.setProperty('--mountain','url("'+still.src+'")');
+ }
+ const brand=$('arrival').querySelector('.ay-brand');
+ brand.hidden=!brand.naturalWidth;
+ return true;
+}
+function entryFailure(){
+ const first=firstVisit;coverReady=null;
+ issue('山景未能载入','请检查网络后重试。','重新加载',()=>{
+  firstVisit=first;
+  to('intro');
+ });
+ const next=ui.querySelector('.nexts');
+ const skip=document.createElement('button');
+ skip.type='button';skip.className='minor';skip.textContent='直接拍摄';
+ skip.onclick=()=>{firstVisit=first;afterCover()};
+ next.append(skip);
+}
+async function finishFilm(){
  if(stage!=='intro'||ended)return;
- ended=true;clearTimeout(watchdog);clearTimeout(filmStart);filmId++;
- movie.onprogress=movie.onerror=movie.ontimeupdate=movie.onended=null;
- movie.pause();$('film').inert=true;$('film').classList.add('out');
+ ended=true;clearTimeout(watchdog);clearTimeout(filmStart);
+ const id=++filmId;
+ document.removeEventListener('visibilitychange',filmVisibility);
+ movie.onprogress=movie.oncanplay=movie.oncanplaythrough=movie.onerror=movie.ontimeupdate=movie.onended=null;
+ movie.pause();$('film').inert=true;
+ // Keep the last frame painted while the mountain and wordmark decode.
+ const ready=await mountain();
+ if(id!==filmId||stage!=='intro')return;
+ if(!ready)return entryFailure();
+ $('film').classList.add('out');
  to('arrival');
- const id=filmId;setTimeout(()=>{
+ $('arrival').inert=true;
+ setTimeout(()=>{
   if(id!==filmId||stage==='intro')return;
   $('film').hidden=true;
+  if(stage==='arrival')$('arrival').inert=false;
   // Stop a skipped movie competing with the camera. Wait for the crossfade.
-  if(!movie.ended){movie.removeAttribute('src');movie.load()}
+  if(movie.hasAttribute('src')&&!movie.ended){movie.removeAttribute('src');movie.load()}
  },reduced.matches?5:910)
 }
 function compactFilm(){
@@ -34,58 +95,75 @@ function compactFilm(){
   return bytes*.008/ms<2.9;
  });
 }
-function armFilm(){
- clearTimeout(watchdog);
- if(!document.hidden)watchdog=setTimeout(finishFilm,7800);
-}
 function intro(){
+ const skip=reduced.matches||ended; // Retrying the cover must not replay the film.
  movie.poster='v1/first.webp';
  const id=++filmId;ended=false;$('film').inert=false;$('film').hidden=false;$('film').classList.remove('out');$('header').hidden=true;ui.hidden=true;
- let started=false;
+ if(skip)return finishFilm();
+ let started=false,hinted=false;
+ const armFilm=()=>{
+  clearTimeout(watchdog);
+  if(document.hidden||id!==filmId)return;
+  // A stall is not an ending. Retry in place; never restart a visible film.
+  watchdog=setTimeout(()=>{
+   if(document.hidden||id!==filmId||stage!=='intro')return;
+   if(!movie.currentTime&&movie.readyState<2&&movie.src.includes('phone'))return load(true);
+   if(!hinted){hinted=true;notice('影片加载较慢，可上滑跳过')}
+   if(movie.paused){started=false;play()}
+   armFilm();
+  },7800);
+ };
  const play=async()=>{
   if(started||stage!=='intro'||id!==filmId||document.hidden)return;
   started=true;clearTimeout(filmStart);
   try{await movie.play()}catch{
-   if(stage!=='intro'||id!==filmId||movie.error||!movie.paused)return;
+   if(document.hidden||stage!=='intro'||id!==filmId||movie.error||!movie.paused)return;
    movie.muted=true;try{await movie.play()}catch{}
   }
  };
  const ahead=()=>{
   const ranges=movie.buffered;
-  return ranges.length?ranges.end(ranges.length-1)-movie.currentTime:0;
+  const t=movie.currentTime;
+  for(let i=0;i<ranges.length;i++){
+   if(ranges.start(i)<=t+.05&&ranges.end(i)>t)return ranges.end(i)-t;
+  }
+  return 0;
+ };
+ const buffered=()=>{
+  if(movie.readyState>=3&&(ahead()>=1.6||movie.readyState===4))play();
  };
  const load=lite=>{
   started=false;armFilm();clearTimeout(filmStart);
   movie.src=lite?'../assets/bloom-compact.mp4?v=7':'../assets/bloom-phone.mp4?v=6';
-  // Give progressive playback a head start. Some browsers preload metadata only.
-  filmStart=setTimeout(play,760);
+  // Metadata-only preload needs a play request. Never force a thin buffer to start.
+  filmStart=setTimeout(()=>{
+   if(movie.networkState===1&&movie.readyState<3)play();
+   else buffered();
+  },760);
  };
  movie.onerror=()=>{if(id!==filmId)return;if(movie.src.includes('phone'))load(true);else finishFilm()};
  movie.onended=()=>{if(id===filmId)finishFilm()};
- movie.onprogress=()=>{if(ahead()>=1.6)play()};
+ movie.onprogress=movie.oncanplay=movie.oncanplaythrough=buffered;
  movie.ontimeupdate=()=>{
   if(stage!=='intro'||id!==filmId||!movie.currentTime)return;
+  if(hinted){hinted=false;dismissNotice()}
   armFilm();
-  if(!still.src&&movie.currentTime>=3&&
-    (ahead()>=4||movie.duration-movie.currentTime<=1.6)){
-   still.fetchPriority='low';still.src='../assets/alpine.webp?v=4';
-  }
+  if(!coverReady&&movie.currentTime>=3&&(ahead()>=4||movie.duration-movie.currentTime<=1.6))prepareCover();
+  if(!cameraReady&&!navigator.connection?.saveData&&coverReady&&movie.currentTime+ahead()>=movie.duration-.1)prepareCamera();
  };
+ filmVisibility=()=>{
+  if(id!==filmId||stage!=='intro')return;
+  if(document.hidden){clearTimeout(watchdog);movie.pause();return}
+  armFilm();
+  if(movie.paused){started=false;play()}
+ };
+ document.addEventListener('visibilitychange',filmVisibility);
  movie.muted=false;load(compactFilm());
 }
 $('film').addEventListener('touchstart',e=>{startY=e.changedTouches[0].clientY},{passive:true});
 $('film').addEventListener('touchend',e=>{if(startY-e.changedTouches[0].clientY>32){skipClick=true;finishFilm();setTimeout(()=>skipClick=false,120)}},{passive:true});
-$('film').onclick=()=>{if(skipClick||stage!=='intro')return;clearTimeout(filmStart);movie.muted=false;movie.play().catch(()=>{})};
+$('film').onclick=()=>{if(skipClick||ended||stage!=='intro')return;clearTimeout(filmStart);movie.muted=false;movie.play().catch(()=>{})};
 $('film').onkeydown=e=>{if(['ArrowUp','Escape','Enter'].includes(e.key))finishFilm()};
-document.addEventListener('visibilitychange',()=>{
- if(stage!=='intro')return;
- if(document.hidden){clearTimeout(watchdog);movie.pause();return}
- armFilm();
- if(movie.paused)movie.play().catch(()=>{
-  if(stage!=='intro'||document.hidden)return;
-  movie.muted=true;movie.play().catch(finishFilm)
- });
-});
 const still=new Image(),sample=new Image();
 let artReady=false;
 function warmArtwork(){
@@ -104,8 +182,13 @@ function endCrossing(){
  $('arrival').inert=false;
  $('arrival').hidden=stage!=='arrival';
 }
-bindEntry($('enter'),still,()=>{
+bindEntry($('enter'),still,async()=>{
  if(stage!=='arrival'||document.hidden)return;
+ $('arrival').inert=true;
+ await within(prepareCamera());
+ if(stage!=='arrival')return;
+ $('arrival').inert=false;
+ if(document.hidden)return;
  const fade=!reduced.matches;
  if(fade){
    $('arrival').classList.add('ay-crossing');
@@ -672,10 +755,7 @@ function render(){
  if(!$('film').classList.contains('out')){$('film').hidden=true;movie.pause()}
  if(arrival){
   endCrossing();ui.replaceChildren();
-  if(!still.src)still.src='../assets/alpine.webp?v=4';
-  if(!sample.src&&!navigator.connection?.saveData){
-   sample.fetchPriority='low';sample.src='v1/M.webp';
-  }
+  if(!navigator.connection?.saveData)prepareCamera();
   return;
  }
  if(stage==='capture')return capture();
@@ -739,7 +819,7 @@ function back(){
   if(draft.day)return directPlan();
   clearDraft();return openCapture();
  }
- if(stage==='capture'&&firstVisit)return to('arrival');
+ if(stage==='capture'&&firstVisit)return coverReady?to('arrival'):entryFailure();
  if(stage==='capture'&&retake)return directPlan();
  if(stage==='pair'){
   if(view==='current'){view='ideal';return drawPair()}
@@ -1502,7 +1582,7 @@ window.addEventListener('storage',e=>{
  // A pending receipt must resume, never be submitted a second time.
  if(enabled()&&(!ticket||signedTask())&&!enteredEdition()){
   firstVisit=true;
-  return to(reduced.matches?'arrival':'intro');
+  return to('intro');
  }
  if(ticket){
   routine.remember();
@@ -1522,6 +1602,6 @@ window.addEventListener('storage',e=>{
  }
  if(!enabled())return openCapture();
  routine.remember();
- to(reduced.matches?'arrival':'intro');
+ to('intro');
 })();
 })();

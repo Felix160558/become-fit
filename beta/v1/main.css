@@ -161,7 +161,7 @@ h1{font-size:clamp(21px,6.1cqw,28px);font-weight:560;letter-spacing:.09em;line-h
 
 #arrival{
  --dawn-width:100cqw;--dawn-height:100cqh;
- background:linear-gradient(180deg,#03101a90 1%,transparent 18%,transparent 49%,#0012210c 60%,#02142339 72%,#02121f78 95%,#020c18b0 100%),#051321 url(../../assets/alpine.webp?v=4) center / cover no-repeat;
+ background:linear-gradient(180deg,#03101a90 1%,transparent 18%,transparent 49%,#0012210c 60%,#02142339 72%,#02121f78 95%,#020c18b0 100%),#051321 var(--mountain,url(../../assets/alpine.webp?v=4)) center / cover no-repeat;
 }
 #arrival .ay-brand{position:absolute;top:max(calc(var(--top) + 29px),calc(4.4cqh + 14px));left:clamp(19px,6.1cqw,32px);width:clamp(62px,17.6cqw,78px);height:auto}
 #shell[data-stage=arrival]{background:#061422}
