@@ -280,19 +280,20 @@ button:has(> .ay-caustic):active:enabled{transform:none}
 }
 @keyframes ay-guide{from{opacity:.28;translate:var(--guide-x,-7px) 0}to{opacity:1;translate:0 0}}
 
-/* Capture actions keep their accessible names on the buttons. */
-#shell #scene .capture .bar.photo-actions{
-  --action-width:clamp(95px,29cqw,132px);
+/* One native chooser for both example tabs. The review and diary keep their own controls. */
+#shell #scene .capture .bar.add-photo{
   left:0;right:0;justify-content:center;
-  grid-template-columns:repeat(2,var(--action-width));gap:clamp(22px,7cqw,34px);
+  grid-template-columns:min(88%,clamp(184px,57cqw,258px));
 }
-#scene .photo-actions .pill svg{
-  width:clamp(26px,7.55cqw,34px);height:clamp(26px,7.55cqw,34px);
-  stroke-width:1.52;
+#shell #scene .add-photo button.pill{
+  gap:clamp(9px,2.6cqw,12px);text-indent:0;white-space:nowrap;
+  font-size:clamp(17px,4.65cqw,21px);letter-spacing:.11em;line-height:1.25;
 }
-#scene .photo-actions .pill[data-do=library] svg{scale:1.026}
-@container (max-height:498px){
-  #scene .photo-actions .pill svg{width:24px;height:24px}
+#scene .add-photo .pill svg{width:1.23em;height:1.23em;stroke-width:1.55}
+#scene .add-photo .pill span:last-child{margin-right:-.11em}
+#add-photo .add-mark{stroke:#b47c31;stroke-width:1.95}
+@media(prefers-contrast:more),(forced-colors:active){
+  #add-photo .add-mark{stroke:currentColor}
 }
 
 /* E · 微澜. The water is confined to the lower part of the capture page. */
@@ -306,7 +307,7 @@ button:has(> .ay-caustic):active:enabled{transform:none}
   filter:saturate(.9) hue-rotate(12deg);
 }
 
-/* Same clear material on both buttons, including the two-column capture layout. */
+/* Shared glass surface for the picker, review and diary. */
 #shell #scene .capture .photo-actions button.pill{
   isolation:isolate;position:relative;overflow:hidden;
   color:var(--ink);background:transparent;text-shadow:none;

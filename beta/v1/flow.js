@@ -287,21 +287,18 @@ function capture(){
   return;
  }
  const hint=face?(local?'仅限测试素材':''):'仅在本机查看';
- const picks=`<button type="button" class="pill" data-do="camera" aria-label="拍照">${svg('take')}</button>
- <button type="button" class="pill" data-do="library" aria-label="相册">${svg('album')}</button>`;
+ const addPhoto=`<button type="button" class="pill" data-do="library">${svg('add-photo')}<span>添加照片</span></button>`;
  const alt=face?'正脸，目视镜头':'正面站立，从头到脚完整入镜';
  const photos=(face?['M','F']:['full0','full1']).map((k,i)=>`<img src="v1/${k}.webp" alt="${alt}，示例${i+1}" draggable="false">`).join('');
  const sample=`<div class="frame"><div id="track" tabindex="0" aria-label="左右滑动切换示例" class="track">${photos}</div><span class="label">示例</span></div>
  <div class="dots"><button aria-label="示例一" data-i="0"></button><button aria-label="示例二" data-i="1"></button></div>`;
  ui.innerHTML=`<div class="surface capture">${sample}
 
- <div class="bar photo-actions">${picks}</div>${hint?'<div id="useHint" class="use-hint">'+hint+'</div>':''}</div>`;
+ <div class="bar photo-actions add-photo">${addPhoto}</div>${hint?'<div id="useHint" class="use-hint">'+hint+'</div>':''}</div>`;
  if(!water.src)water.src='v1/C.webp';
- ui.querySelectorAll('.photo-actions button').forEach(el=>{
-   if(hint)el.setAttribute('aria-describedby','useHint');
-   bindPhotoGlass(el);
- });
- $('camera').setAttribute('capture',face?'user':'environment');
+ const add=ui.querySelector('[data-do=library]');
+ if(hint)add.setAttribute('aria-describedby','useHint');
+ bindPhotoGlass(add);
 
  const track=$('track'),dots=ui.querySelectorAll('.dots button');
  const select=i=>{c.example=i;dots.forEach((d,n)=>d.setAttribute('aria-current',String(n===i)))};
@@ -1096,11 +1093,11 @@ function meter(n,title){
  illustrate(node,title,n===35?portraitNotes:n===55?scoreNotes:null);
  try{sculpture?.update(n)}catch{sculpture?.stop();sculpture=null;node.classList.add('no-gl')}
 }
-function choose(which){
+function choosePhoto(){
  if(busy||draft||ticket&&ticket!==retake||stage!=='capture'||!validLink)return;
  if(Date.now()>=until)return openCapture();
- const input=$(which);
- pick={input,mode,revision};input.value='';input.click();
+ const input=$('library');
+ pick={mode,revision};input.value='';input.click();
 }
 // A successful replacement retires the old portrait and its text-only
 // handle. Keep recoverable weekly requests on that original receipt.
@@ -1186,11 +1183,12 @@ async function useToday(){
  }catch{notice('暂时无法读取本机相册')}
  finally{free(image?.url);busy=false}
 }
-for(const input of [$('camera'),$('library')]){
- input.oncancel=()=>{if(pick?.input===input)pick=null};
+{
+ const input=$('library');
+ input.oncancel=()=>{pick=null};
  input.onchange=async()=>{
   const stamp=pick,file=input.files?.[0];input.value='';pick=null;
-  const current=()=>stamp?.input===input&&stamp.mode===mode&&stamp.revision===revision&&stage==='capture'&&(!ticket||ticket===retake);
+  const current=()=>stamp?.mode===mode&&stamp.revision===revision&&stage==='capture'&&(!ticket||ticket===retake);
   if(!file||busy||!current())return;
   busy=true;
   let image;
@@ -1555,7 +1553,7 @@ function act(action){
  if(action==='generate')return generate();
  if(action==='timing')return showTimes();
  if(sheet.open)sheet.close();
- if(action==='camera'||action==='library')return choose(action);
+ if(action==='library')return choosePhoto();
  if(action==='again'||action==='face')return change(action==='face'?'face':mode);
  if(action==='shoot')return todayChooser('todayCamera');
  if(action==='useFile')return todayChooser('todayFile');
