@@ -283,14 +283,12 @@ button:has(> .ay-caustic):active:enabled{transform:none}
 /* One native chooser for both example tabs. The review and diary keep their own controls. */
 #shell #scene .capture .bar.add-photo{
   left:0;right:0;justify-content:center;
-  grid-template-columns:min(88%,clamp(184px,57cqw,258px));
+  grid-template-columns:var(--bh);
 }
 #shell #scene .add-photo button.pill{
-  gap:clamp(9px,2.6cqw,12px);text-indent:0;white-space:nowrap;
-  font-size:clamp(17px,4.65cqw,21px);letter-spacing:.11em;line-height:1.25;
+  width:var(--bh);padding:0;border-radius:50%;
 }
-#scene .add-photo .pill svg{width:1.23em;height:1.23em;stroke-width:1.55}
-#scene .add-photo .pill span:last-child{margin-right:-.11em}
+#scene .add-photo .pill svg{width:52%;height:52%;stroke-width:1.55}
 #add-photo .add-mark{stroke:#b47c31;stroke-width:1.95}
 @media(prefers-contrast:more),(forced-colors:active){
   #add-photo .add-mark{stroke:currentColor}

@@ -287,7 +287,7 @@ function capture(){
   return;
  }
  const hint=face?(local?'仅限测试素材':''):'仅在本机查看';
- const addPhoto=`<button type="button" class="pill" data-do="library">${svg('add-photo')}<span>添加照片</span></button>`;
+ const addPhoto=`<button type="button" class="pill" data-do="library" aria-label="添加照片">${svg('add-photo')}</button>`;
  const alt=face?'正脸，目视镜头':'正面站立，从头到脚完整入镜';
  const photos=(face?['M','F']:['full0','full1']).map((k,i)=>`<img src="v1/${k}.webp" alt="${alt}，示例${i+1}" draggable="false">`).join('');
  const sample=`<div class="frame"><div id="track" tabindex="0" aria-label="左右滑动切换示例" class="track">${photos}</div><span class="label">示例</span></div>
