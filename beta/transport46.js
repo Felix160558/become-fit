@@ -182,9 +182,12 @@ function offline(root){
  if(route?.root===root)route=null;
  disfavoured={root,until:Date.now()+45000};
 }
-async function selectRoute(send,signal){
+async function selectRoute(send,signal,weekSend=false){
  if(!send&&route&&Date.now()<route.until)return route.root;
- const preferred=disfavoured&&Date.now()<disfavoured.until?other(disfavoured.root):endpoint;
+ // Recheck health before every write. For a week submission give the
+ // recently working route a lead over a fast health-only endpoint.
+ const recent=weekSend&&route&&Date.now()<route.until?route.root:null;
+ const preferred=recent||(disfavoured&&Date.now()<disfavoured.until?other(disfavoured.root):endpoint);
  const controller=new AbortController(),stop=()=>controller.abort();
  let delay,limit;
  signal?.addEventListener('abort',stop,{once:true});
@@ -199,7 +202,7 @@ async function selectRoute(send,signal){
   };
   // Start the second probe immediately on a refusal, or after a small head start.
   let start;
-  const second=new Promise(resolve=>{start=resolve;delay=setTimeout(resolve,200)});
+  const second=new Promise(resolve=>{start=resolve;delay=setTimeout(resolve,recent?1500:200)});
   const first=check(preferred).catch(e=>{start();throw e});
   const timeout=new Promise((_,reject)=>{
    controller.signal.addEventListener('abort',()=>reject(Error('network')),{once:true});
@@ -240,7 +243,7 @@ async function rpc(name,args,signal,probe=false,live=false,onRoute){
   const image=v?.images?.[args.p_index]??(args.p_index===0?v?.preview:null);
   if(typeof image==='string')return {ok:true,image};
  }
- const root=await selectRoute(send,signal);
+ const root=await selectRoute(send,signal,name==='week_send');
  if(signal?.aborted)fail('aborted');
  onRoute?.(root===endpoint?'直连':'备用线路');
  try{
@@ -267,7 +270,10 @@ async function rpc(name,args,signal,probe=false,live=false,onRoute){
 async function transfer(root,name,args,signal,probe,live,key,send){
  if(signal?.aborted)fail('aborted');
  const controller=new AbortController(),stop=()=>controller.abort();
- let timer=setTimeout(stop,send?24000:9000),handedOff=false;
+ // Bound the whole week read, including a stalled JSON body, so an
+ // unresponsive cached route leaves time for the other receipt endpoint.
+ const weekRead=name==='week_ready'||name==='week_read';
+ let timer=setTimeout(stop,weekRead?4000:send?24000:9000),handedOff=false;
  signal?.addEventListener('abort',stop,{once:true});
  const finish=()=>{clearTimeout(timer);signal?.removeEventListener('abort',stop)};
  try{
@@ -291,7 +297,7 @@ async function transfer(root,name,args,signal,probe,live,key,send){
   }
   if(!r.ok||type!=='application/json')fail('network');
   // A large encrypted photo can take longer than the first response header.
-  clearTimeout(timer);timer=setTimeout(stop,25000);
+  if(!weekRead){clearTimeout(timer);timer=setTimeout(stop,25000)}
   const v=checked(await r.json());
   if(!probe&&done(v)&&['status','week_read','pilot_submit','week_send'].includes(name)){
    evict(key);

@@ -15,18 +15,18 @@ const host=(()=>{
 })();
 const beta=!!host;
 const link=()=>beta?root.parent.AydewWeekLink:null;
-async function available(module){
- if(!beta)return live;
- let timer;
- try{return true===await Promise.race([link()?.available(module),new Promise(ok=>{timer=setTimeout(()=>ok(false),6000)})])}
- catch{return false}finally{clearTimeout(timer)}
-}
-async function moveAccess(){
+async function available(module){return await access(module)==='ready'}
+function moveAccess(){return access('move')}
+async function access(module){
+ if(!beta)return live?'ready':'network';
  let timer;
  try{
   const bridge=link();
-  if(typeof bridge?.moveAccess!=='function')return await available('move')?'ready':'network';
-  return await Promise.race([bridge.moveAccess(),new Promise(ok=>{timer=setTimeout(()=>ok('network'),6000)})]);
+  // Support an older parent until both documents have been refreshed.
+  const check=typeof bridge?.access==='function'?bridge.access(module):
+   module==='move'&&typeof bridge?.moveAccess==='function'?bridge.moveAccess():
+   Promise.resolve(bridge?.available(module)).then(ok=>ok===true?'ready':'network');
+  return await Promise.race([check,new Promise(ok=>{timer=setTimeout(()=>ok('network'),16000)})]);
  }catch{return 'network'}finally{clearTimeout(timer)}
 }
 const route='/api/aydew/plan';
@@ -91,5 +91,5 @@ async function read(job,onCard,signal,resume=false){
   throw Error('aborted');
  }finally{signal.removeEventListener('abort',cancel);await cancel()}
 }
-root.AydewPlanStream=Object.freeze({create,read,demo,live,beta,host,available,moveAccess,enabled:demo||live||beta});
+root.AydewPlanStream=Object.freeze({create,read,demo,live,beta,host,access,available,moveAccess,enabled:demo||live||beta});
 })(globalThis);

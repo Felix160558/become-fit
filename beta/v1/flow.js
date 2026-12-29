@@ -456,13 +456,15 @@ const param=new URLSearchParams(location.search),hash=new URLSearchParams(locati
 const id=param.get('pilot'),until=Number(param.get('until'))*1000;
 const validLink=vault?.batch&&/^[a-f0-9]{16}$/.test(id)&&Number.isSafeInteger(until)&&until>0;
 const entry='aydew-pilot-entry-'+id;
-// A pinned URL can be several releases old. Bump on a new first-run experience,
-// independently of the invite, the daily log, and the media cache.
-const entryEdition='52',editionKey='aydew.beta.entry.edition';
+// Only the beta shell opts into the first visit per release. Ignore the QR's
+// old cache query. Never call restartLocal, remove a receipt or renew a quota.
+const release=document.querySelector('meta[name="aydew-beta-release"]')?.content;
+const entryEdition=/^[1-9]\d{0,5}$/.test(release)?release:'',editionKey='aydew.beta.entry.edition';
 let firstVisit=false;
 function enteredEdition(){
- try{if(localStorage.getItem(editionKey)===entryEdition)return true}catch{}
- try{return sessionStorage.getItem(editionKey)===entryEdition}catch{return false}
+ if(!entryEdition)return routine.seen();
+ try{if(Number(localStorage.getItem(editionKey))>=Number(entryEdition))return true}catch{}
+ try{return Number(sessionStorage.getItem(editionKey))>=Number(entryEdition)}catch{return false}
 }
 const clean=location.pathname+'?v=64&pilot='+id+'&batch=1&until='+until/1000;
 const proof=o=>/^[a-f0-9]{64}$/.test(o?.invite)&&/^[a-f0-9]{64}$/.test(o?.permit);
@@ -609,8 +611,8 @@ routine.connect({
   status:vault.daily.status,read:vault.daily.read,forget:vault.daily.forget
  }):null,
  hasTicket:()=>!!ticket,canStart:enabled,portrait:openPortrait,
- weekMenu(){
-  if(stage==='plan'&&!busy)dialog('AYDEW','',b('weekHome','四项')+b('info','隐私与数据')+resetButton());
+ weekMenu(canLocal){
+  if(stage==='plan'&&!busy)dialog('AYDEW','',(canLocal?b('weekLocal','本机安排'):'')+b('weekHome','四项')+b('info','隐私与数据')+resetButton());
  },
  profileOpened(){if(savedNotice)dismissNotice()},
  weekSaveError(){notice('这次打卡未保存，请重试。')},
@@ -657,7 +659,7 @@ function privacy(){
  weekToDelete=null;
  dialog('隐私与数据',local?'仅使用测试素材，不发送给 OpenAI。':
  '仅限成年本人。「今日拍照」和「只保存」仅存本机。身材照只在当前页预览。\n\n点「OpenAI 评分」或「保存并评分 · OpenAI」，仅对这张照片评六项。点「OpenAI 生成」才会生成一张理想照，并对原照和理想照评分。\n\n提交前先测试两条线路，不带照片。照片在手机缩小、加密后，只通过选中的一条线路发至 AYDEW 的 Cloudflare 服务，解密后交给 OpenAI 处理，不经过 Mac。备用线路由 Supabase 转发，不解密照片，也不另存副本。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n生成中的点云来自本次预览，不存入相册。耗时仅在本页显示。影像结果在云端加密保留 24 小时。起点、理想照和评分会加密保存在当前浏览器的「我的资料」里，可分别删除。清除网站数据或设备回收存储会丢失本机记录。');
- if(!local)$('sheetBody').querySelector('p').textContent+='\n\n七日计划中，点「OpenAI 生成」后，将本页确认的选择、目标及已有的上周反馈加密发至 AYDEW 的 Cloudflare 服务，解密后交给 OpenAI 生成计划，不附照片。可在确认页关闭照片分析文字或另一项计划目标。周计划在本机加密保存，七天后仅保留目标、周次、完成天数和节奏选择作为回顾。备用线路同样由 Supabase 转发加密内容。「本机安排」在手机上完成，不向生成服务提交。';
+ if(!local)$('sheetBody').querySelector('p').textContent+='\n\n七日计划中，点「生成我的定制计划」后，将你选择的偏好、目标及已有的上周反馈加密发至 AYDEW 的 Cloudflare 服务，解密后交给 OpenAI 生成计划，不附照片。只有选择参考时才会附上已有的照片观察文字或另一项计划目标。周计划在本机加密保存，七天后仅保留目标、周次、完成天数和节奏选择作为回顾。备用线路同样由 Supabase 转发加密内容。「本机安排」在手机上完成，不向生成服务提交。';
  if(!validLink||!vault.weekTicket)return;
  const at=revision;
  vault.weekTicket().then(t=>{
@@ -1027,13 +1029,37 @@ function choose(which){
  const input=$(which);
  pick={input,mode,revision};input.value='';input.click();
 }
+// A successful replacement retires the old portrait and its text-only
+// handle. Keep recoverable weekly requests on that original receipt.
+async function waitingPlans(){
+ const book=await window.AydewWeekBook.open();
+ try{
+  const data=await within(book.read(),4000);
+  if(data===false)throw Error('storage');
+  if(![1,2].includes(data?.v)||!data.pending)return [];
+  const names={food:'饮食',skin:'护肤',hair:'发型',move:'运动'};
+  const today=Date.parse(routine.day());
+  return Object.keys(names).filter(m=>{
+   const item=data.pending[m],r=item?.request;
+   if(r?.module!==m||!/^[a-f0-9]{32}$/.test(r.requestId))return false;
+   const age=today-Date.parse(item.date);
+   if(!(age>=0&&age<7*86400000))return false;
+   // The journal lasts seven days, but week-link can only resume a
+   // request while its shorter-lived local credential is still present.
+   const key=localStorage.getItem('aydew-week-key-1:'+r.requestId);
+   return /^\d{13}\..+/.test(key)&&Number(key.slice(0,13))>Date.now();
+  }).map(m=>names[m]);
+ }finally{book.close()}
+}
 async function generate(){
  if(busy||!draft||mode!=='face'||stage!=='capture'||sheet.open||document.hidden)return;
  const photo=draft,prior=retake,started=performance.now();
  if(!enabled()){clearDraft();return openCapture()}
  busy=true;
  try{
-  const last=await vault.ticket();
+  // One receipt lookup also covers a retired portrait with week-only access.
+  const access=entryEdition&&vault.weekTicket?await vault.weekTicket():await vault.ticket();
+  const last=access?.until?null:access;
   if(photo!==draft||document.hidden||stage!=='capture')return;
   if(last?.job!==prior?.job||ticket?.job!==prior?.job){
    clearDraft();ticket=last;retake=null;showDay();return notice('影像已更新');
@@ -1043,6 +1069,14 @@ async function generate(){
    if(photo.day!==routine.day()||snap.rev!==photo.rev||!routine.eligible()){
     directPlan();return notice('照片已更新，请重新选择。');
    }
+  }
+  if(entryEdition&&access?.confirmed){
+   const plans=await waitingPlans().catch(()=>null);
+   if(photo!==draft||document.hidden||stage!=='capture'||!enabled())return;
+   if(!plans)return notice('暂时无法读取本机计划，照片未提交，请重试。');
+   if(plans.length)return dialog('先取回上次的计划？',
+    '换照后将无法取回原进度。请先打开「'+plans.join('」「')+'」，查看原进度后再换照。',
+    b('recoverPlans','打开四项计划')+b('dismiss','取消','dim'));
   }
   if(photo!==draft||document.hidden||!enabled())return;
   await enqueuePortrait(photo.blob,prior,started);
@@ -1210,6 +1244,9 @@ async function receive(t,state,s){
   if(before)settlePortrait(asset.image,before);
   mark(t,'photo');
   mark(t,'result');
+  // A successfully delivered new portrait unlocks a fresh week once per
+  // test edition. Reopening an old pair, cancelling or failing does not.
+  if(t.unseen&&entryEdition&&enabled()&&enteredEdition())routine.week.startEdition(entryEdition);
   if(expires!==Infinity)schedule(60000);
   if(saved.state==='held'&&t.unseen)offerArchive();
   if(saved.state==='error')notice('本机未存入，可在「更多」重试。');
@@ -1450,6 +1487,8 @@ function act(action){
  if(action==='initial')return startOver();
  if(action==='useToday')return useToday();
  if(action==='portraitHome')return openPortrait();
+ if(action==='recoverPlans'&&stage==='capture'&&draft&&!busy){revealFour=true;return directPlan()}
+ if(action==='weekLocal'&&stage==='plan')return routine.week.local();
  if(action==='weekHome'&&stage==='plan')return routine.week.home();
  if(action==='info')return privacy();
  if(action==='restartLocal'&&enabled()&&!busy)return dialog('重新开始？','清空本机的照片、评分、资料、计划和打卡。保留入口，无法撤销。',b('confirmLocal','清空并重新开始')+b('dismiss','取消','dim'));
@@ -1580,7 +1619,7 @@ window.addEventListener('storage',e=>{
   else if(!hash.toString()||Date.now()>=until)pass=await vault.batchAccess(until);
  }catch{}
  // A pending receipt must resume, never be submitted a second time.
- if(enabled()&&(!ticket||signedTask())&&!enteredEdition()){
+ if(enabled()&&(!ticket||signedTask()&&!ticket.batchPending)&&!enteredEdition()){
   firstVisit=true;
   return to('intro');
  }
@@ -1588,7 +1627,7 @@ window.addEventListener('storage',e=>{
   routine.remember();
   // Only resume work the user hasn't seen. A previous result remains
   // accessible from More, without forcing another round trip at launch.
-  if(!signedTask())return resume();
+  if(!signedTask()||ticket.batchPending)return resume();
   if(routine.day(new Date(ticket.began))===launchDay)routine.mark(launchDay);
   showDay();recoverAlbum();return;
  }

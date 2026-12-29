@@ -145,7 +145,7 @@ window.AydewRoutine=(()=>{
    addEventListener('online',failed,{once:true});
    w.onload=()=>done(true);
    w.onerror=failed;
-   w.src='../daily/choose/index.html?v=week67';
+   w.src='../daily/choose/index.html?v=week68';
    byId('shell').append(w);
   });
   pendingWeek=pending;
@@ -333,15 +333,26 @@ window.AydewRoutine=(()=>{
   latest={live,aim,at};
   weekView()?.measure?.();
  }
+ const weekEditionKey='aydew.beta.week.edition';
+ let delivered=read(weekEditionKey)||'';
+ const edition=()=>document.querySelector('meta[name="aydew-beta-release"]')?.content;
  const week=Object.freeze({
   earned,
+  edition:()=>delivered&&delivered===edition()?Number(delivered):0,
+  startEdition(v){
+   if(v!==edition()||!/^\d{1,6}$/.test(v)||Number(delivered)>=Number(v))return;
+   delivered=v;save(weekEditionKey,v);
+   // Never dispose a mounted sheet with an active or recoverable job.
+   if(weekly&&!weekView()?.hasPending?.())closeWeek(true);
+  },
   profile:module=>active()?window.AydewWeekLink?.profile?.(module):null,
   measure:prev=>window.AydewAscent?.advance(prev,latest),
   project:(counts,done,s)=>window.AydewAscent?.map(window.AydewAscent.read(),counts,done,s),
   growth:()=>weekView()?.growth?.()||null,
   more(){
-   if(active()&&weekly&&!weekly.hidden)actions.weekMenu?.();
+   if(active()&&weekly&&!weekly.hidden)actions.weekMenu?.(weekView()?.canLocal?.());
   },
+  local(){if(active()&&weekly&&!weekly.hidden)weekView()?.local?.()},
   home(){if(active()&&weekly&&!weekly.hidden)weekView()?.show(null)},
   context:weekContext,leave:()=>closeWeek(),chapter:()=>fromChapter,
   changed:updateHome,failed:()=>actions.weekSaveError(),

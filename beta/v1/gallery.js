@@ -34,7 +34,7 @@ window.AydewGallery=(root,{keys,rows,tiles,slot,focus,pick,open,history,personal
    const current=n===i;
    b.setAttribute('aria-pressed',String(current));
    cards[n].classList.toggle('in-view',current);
-   cards[n].setAttribute('aria-label',labels[n]+(current?(rows[n]?'，查看照片':n===1?'，拍照':'，从相册添加'):'，移到中间'));
+   cards[n].setAttribute('aria-label',labels[n]+(current?(rows[n]?'，查看照片':'，从相册添加'):'，移到中间'));
   });
   const row=rows[i],score=title(i);
   const text=!row?(i===1?'从相册选择':'从相册添加'):
@@ -191,7 +191,7 @@ window.AydewGallery=(root,{keys,rows,tiles,slot,focus,pick,open,history,personal
    event.stopPropagation();options(false);
    if(i!==active||Math.abs(strip.scrollLeft-center(i))>2)return go(i);
    if(rows[i])open('portrait:'+keys[i]);
-   else pick(i,i===1);
+   else pick(i,false);
   };
   tabs[i].onclick=()=>go(i);
  });

@@ -39,26 +39,48 @@ function local(m,facts,date,coach){
 function carry(counts,done){
  for(const m of ids)if(done.includes(m))counts[m]=Math.min(280,(counts[m]||0)+1);
 }
+function choices(m,a){
+ const opts={};
+ for(const q of Q.questions[m]){
+  if(q.key==='adult'||!Object.hasOwn(a,q.key))continue;
+  C.check(typeof a[q.key]==='string'&&Object.hasOwn(q.choices,a[q.key]));
+  opts[q.key]=a[q.key];
+ }
+ return opts;
+}
+// One previous summary and one expiring set of selections per module.
+// This stays inside the sealed book, never in the view or a model request.
+function archive(old,stamp,leaving){
+ const out={};
+ for(const m of ids){
+  const review=summary(leaving?.reviews[m])||summary(old?.[m]?.review);
+  const prior=leaving?.answers[m]&&!leaving.pending[m]?
+   {answers:leaving.answers[m],date:leaving.dates[m],adult:leaving.adult}:old?.[m];
+  const row={};
+  if(review)row.review=review;
+  if(prior?.answers&&retained(prior.date,stamp)){
+   row.answers=choices(m,prior.answers);row.date=prior.date;
+   if((m==='food'||m==='move')&&['yes','no','unknown'].includes(prior.adult))row.adult=prior.adult;
+  }
+  if(review||row.answers)out[m]=row;
+ }
+ return out;
+}
 function restore(raw,stamp){
  const out={reviews:{},answers:{},plans:{},pending:{},chosen:[],bank:{},history:{},adult:undefined,dates:{}};
  if(raw==null)return out;
- C.check(raw.v===1);
+ C.check(raw.v===1||raw.v===2);
  out.look=raw.look||null;
  for(const m of ids){
   const a=raw.answers[m],p=raw.plans[m],r=raw.pending[m];
   const review=summary(raw.reviews?.[m]);
   if(review)out.reviews[m]=review;
-  if(p&&age(p.date,stamp)>=7){
+  if(p&&!raw.parked?.includes?.(m)&&age(p.date,stamp)>=7){
    out.reviews[m]=finish(m,{date:p.date,coach:summary(p.coach)},raw.history);
   }
   if(a&&retained(raw.dates[m],stamp)){
    out.dates[m]=raw.dates[m];
-   const opts=out.answers[m]={};
-   for(const q of Q.questions[m]){
-    if(q.key==='adult'||!Object.hasOwn(a,q.key))continue;
-    C.check(typeof a[q.key]==='string'&&Object.hasOwn(q.choices,a[q.key]));
-    opts[q.key]=a[q.key];
-   }
+   out.answers[m]=choices(m,a);
   }
   if(p&&retained(p.date,stamp)){
    if(p.source==='live'){
@@ -90,6 +112,14 @@ function restore(raw,stamp){
 }
 function connect(hooks){
  let book,ready=false,blocked=false,chain=Promise.resolve(),sync=false,epoch=0;
+ let saved={};
+ // After migration, v1-only tabs refuse to edit the new format. The book
+ // transaction also rejects their in-flight writes against a stale revision.
+ function pack(raw,stamp){
+  if(!raw?.edition)return raw;
+  saved=archive(saved,stamp);
+  return {...raw,v:2,archive:saved};
+ }
  function queue(run){
   chain=chain.then(run).catch(e=>{
    if(e.message==='conflict'){reload();return false}
@@ -101,12 +131,32 @@ function connect(hooks){
   const data=await book.read();
   const {stamp}=host.context();
   const state=restore(data,stamp);
+  const release=host.edition?.()||0;
+  const previous=Number.isSafeInteger(data?.edition)?data.edition:0;
+  const fresh=release>previous;
+  state.edition=fresh?release:previous;
+  state.parked=Object.keys(state.plans).filter(m=>fresh||data?.parked?.includes?.(m));
+  saved=archive(data?.archive,stamp,fresh?state:null);
+  if(fresh){
+   state.answers={};state.dates={};state.adult=undefined;state.reviews={};state.chosen=[];
+   // Keep only validated submissions recoverable, with their original dates.
+   // Commit the edition now so settling a receipt never resets newer work.
+   for(const [m,r] of Object.entries(state.pending)){
+    const {adult,...answers}=r.request.answers;
+    state.answers[m]=answers;state.dates[m]=r.date;
+    if(adult)state.adult=adult;
+   }
+   if(state.history[stamp])state.history[stamp].stronger=false;
+  }
   // Remove expired text from disk even if the user only opens the app.
-  if(data&&[...Object.values(data.plans),...Object.values(data.pending)].some(p=>p&&age(p.date,stamp)>=7)){
-   const cleaned={...data,answers:state.answers,dates:state.dates,adult:state.adult,
+  const expired=date=>age(date,stamp)>=7;
+  if(data&&(fresh||state.edition&&data.v===1||
+   Object.values(data.dates).some(expired)||Object.keys(data.history).some(expired)||
+   [...Object.values(data.plans),...Object.values(data.pending),...Object.values(data.archive||{})].some(p=>p?.date&&expired(p.date)))){
+   const cleaned={...data,edition:state.edition,parked:state.parked,answers:state.answers,dates:state.dates,adult:state.adult,
     pending:state.pending,chosen:state.chosen,history:state.history,bank:state.bank,reviews:state.reviews,
     plans:Object.fromEntries(Object.keys(state.plans).map(m=>[m,data.plans[m]]))};
-   await book.save(cleaned);
+   await book.save(pack(cleaned,stamp));
   }
   hooks.load(state,stamp);
   ready=true;blocked=false;
@@ -127,7 +177,8 @@ function connect(hooks){
   const token=epoch;
   return queue(async()=>{
    if(blocked||token!==epoch)return false;
-   await book.save(raw);
+   await book.save(pack(raw,host.context().stamp));
+   if(clear)saved={};
    return token===epoch;
   });
  }

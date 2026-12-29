@@ -82,20 +82,28 @@ function sentence(s){
 }
 function compare(report){
  if(!Array.isArray(report?.rows))return null;
- const extract=(axis,pattern)=>{
-  const focus=sentence(report.rows.find(row=>row.name===axis)?.tip);
-  const side=part=>{
-   const a=sentence(part.highlight),b=sentence(part.change);
-   // Use only confirmed observations. Never turn a suggestion into an
-   // observed trait or a prediction of physical change.
-   const line=[a,pattern.test(b)?'可试：'+b:''].filter(Boolean).join(' ');
-   return line.length<=96?line:a;
+ // Axis tips sometimes contain an explicit two-sided observation. Extract
+ // those clauses only if the source labels are present. Never promote a
+ // styling suggestion, lens reflection or the other axis to an observation.
+ const hair=/发型|头发|发丝|发量|发际|发流|刘海|额前|鬓角|分缝|发缝|发根|头顶|发尾|侧分|卷度|发束|发质/;
+ const skin=/肤质|肤色|皮肤|肌肤|毛孔|泛红|肤感|肤理|油光|痘印|肤况|面颊纹理|面部纹理|脸颊光泽/;
+ const advice=/建议|可以|可试|试试|不妨|尝试|用柔光|把手机|避免|推荐|宜用|记得/;
+ const extract=(axis,topic,other)=>{
+  const tip=sentence(report.rows.find(row=>row?.name===axis)?.tip);
+  const parts=tip.split(/[，；。！？]/u).map(x=>x.trim()).filter(x=>x&&!advice.test(x)&&!other.test(x));
+  const first=parts.find(x=>/^(?:原照|实拍|原图|当前照|原片)/u.test(x));
+  const second=parts.find(x=>/^(?:理想照|预览|目标照|理想图|效果图)/u.test(x));
+  const relevant=x=>topic.test(x)||(topic===skin&&/纹理|质感|均匀|细腻|光泽/.test(x));
+  const pair=first&&second&&relevant(first+second);
+  const side=key=>{
+   const text=sentence(report.first?.[key]?.highlight);
+   return text.split(/[。；！？]/u).find(x=>topic.test(x)&&!other.test(x)&&!advice.test(x))?.trim()||'';
   };
-  const current=side(report.first?.current||{}),ideal=side(report.first?.ideal||{});
-  return focus||current&&ideal?Object.freeze({current,ideal,focus}):null;
+  const current=pair?first:side('current'),ideal=pair?second:side('ideal');
+  const focus=parts.filter(x=>relevant(x)&&x!==current&&x!==ideal).join('，');
+  return focus||current||ideal?Object.freeze({current,ideal,focus}):null;
  };
- return {hair:extract('发型适配',/发型|发丝|发流|刘海|额前|鬓|发缝|发根|头顶|耳侧|发尾/),
-         skin:extract('肤质观感',/光|肤|质感|泛红|面颊|皮肤|油亮/)};
+ return {hair:extract('发型适配',hair,skin),skin:extract('肤质观感',skin,hair)};
 }
 function forgetProfile(){generation++;profileCache=null}
 function matchesGoal(report){
@@ -219,28 +227,23 @@ function accessState(r,module){
  // The Worker uses one flag for both its budget and concurrency checks.
  return r.available?'ready':'limited';
 }
-async function available(module){
- try{
-  if(module!==undefined&&!valid(module))return false;
-  return await bounded(null,4900,async signal=>{
-   const h=setup(),t=await receipt(h,signal);
-   return accessState(await rpc(h,t,signal,'ready'),module)==='ready';
-  });
- }catch{return false}
-}
+async function available(module){return await access(module)==='ready'}
+function moveAccess(){return access('move')}
 // Only a reason code crosses into the questionnaire. Readiness sends no answers.
-async function moveAccess(){
+async function access(module){
+ if(module!==undefined&&!valid(module))return 'invalid';
  if(!window.vault?.batch)return 'entry';
  let h;
  try{h=setup()}catch{return 'device'}
  try{
-  return await bounded(null,4900,async signal=>{
+  // Leave room for health (4.8s), two bounded reads (4s each) and local receipt checks.
+  return await bounded(null,15000,async signal=>{
    let row;
    try{row=await readTicket(h,signal)}catch{return 'storage'}
    if(!row)return 'absent';
    if(row.confirmed!==true)return 'pending';
    const t=verifyReceipt(h,row);
-   try{return accessState(await rpc(h,t,signal,'ready'),'move')}
+   try{return accessState(await rpc(h,t,signal,'ready'),module)}
    catch(e){
     // A portrait in progress also fails the service's completed-parent test.
     if(e.message==='expired'&&row.batchPending)return 'pending';
@@ -348,5 +351,5 @@ async function connect(input,signal,resume=false){
   }
  });
 }
-window.AydewWeekLink=Object.freeze({available,moveAccess,connect,profile,prepareProfile,forgetProfile});
+window.AydewWeekLink=Object.freeze({access,available,moveAccess,connect,profile,prepareProfile,forgetProfile});
 })();
