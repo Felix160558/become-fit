@@ -12,10 +12,54 @@ img{display:block;-webkit-user-drag:none;-webkit-touch-callout:none;user-select:
 .light{z-index:-2;background:#f6f8f9 url(./B.webp) 56% 46% /230% 190% no-repeat}
 .light:before{background:linear-gradient(180deg,#fcfdff40 0%,#ffffff03 22%,#ffffff05 42%,#f7fcfdb3 61%,#f7fcfddc 76%,#f1fbfb66 91%,#fafdfc66)}
 .light:after{background:url(./C.webp) 48% 36% / cover no-repeat;--tide:linear-gradient(169deg,transparent 32%,#00000006 43%,#00000023 56%,#00000070 71%,#00000090 80%,#00000047 98%);mask-image:var(--tide);-webkit-mask-image:var(--tide)}
-#film,#movie{position:absolute;inset:0;background:#060f17;width:100%;height:100%;z-index:9;touch-action:none;cursor:pointer}
-#film{transition:opacity .86s ease-in-out}#film.out{pointer-events:none;opacity:0}
-#movie{pointer-events:none;object-fit:cover}
-@media(max-aspect-ratio:9/20){#movie{object-fit:contain}}
+/* The last frame and the film share one 6:13 artboard, including on short
+   screens. Only the empty margins may extend beyond the viewport. */
+html:has(#shell:is([data-stage=intro],[data-stage=arrival])),
+body:has(#shell:is([data-stage=intro],[data-stage=arrival])),
+#shell:is([data-stage=intro],[data-stage=arrival]){background:#f9fafc}
+#shell:is([data-stage=intro],[data-stage=arrival]) .light{display:none}
+#film,#arrival{
+ position:absolute;inset:0;overflow:hidden;
+ --plate:min(100cqw,calc((100cqh - var(--top) - var(--bot)) * .56));
+ background:radial-gradient(ellipse at 2% 45%,#fffbf3,transparent 72%),
+   radial-gradient(ellipse at 100% 55%,#cfe3ec,transparent 72%),linear-gradient(165deg,#fafafa,#e0eff3 92%);
+}
+#film{z-index:9;touch-action:none;cursor:pointer;transition:opacity .32s ease}
+#film.out{pointer-events:none;opacity:0}
+#film.finished{transition-duration:.12s}
+#movie,.ay-frame{
+ position:absolute;left:0;right:0;margin:auto;top:calc(50% + (var(--top) - var(--bot)) * .5);
+ transform:translateY(-50%);width:var(--plate);height:auto;aspect-ratio:6/13;pointer-events:none;
+}
+#movie{object-fit:contain;background:#f9f9fc}
+/* Feather the outermost margins only where the viewport extends past them. */
+@container (aspect-ratio > 14/25){
+ #movie,.ay-frame{mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+}
+@container (aspect-ratio < 6/13){
+ #movie,.ay-frame{mask-image:linear-gradient(transparent,#000 4%,#000 96%,transparent)}
+}
+#arrival{pointer-events:none}
+#homeArt{width:100%;height:100%;visibility:hidden}
+#arrival.ready #homeArt{visibility:visible}
+#arrival .ay-word{
+ position:absolute;left:50%;top:32.6%;transform:translate(-50%,-50%);width:41.4%;
+ font:600 6cqw sans-serif;text-align:center;
+}
+/* The master paints the label and rim. Leave a real native button at the
+   exact same position; the HTML label also works if the still cannot load. */
+#arrival .ay-enter{
+ position:absolute;isolation:isolate;left:16.75%;top:83.23846%;translate:0 -50%;
+ width:66.5%;height:6.92308%;min-height:44px;border-radius:99px;
+ pointer-events:auto;white-space:nowrap;font-size:clamp(14px,4.85cqw,22px);letter-spacing:.12em;
+}
+#arrival.ready :is(.ay-word,.ay-enter .ay-label){visibility:hidden}
+#arrival:not(.ready) .ay-enter{
+ background:#ffffff62;border:1px solid #fffb;
+ box-shadow:inset 0 -3px 6px #66889a19,0 6px 22px #1538491f;
+}
+#arrival .ay-enter:focus-visible{outline:2px solid #326681;outline-offset:4px}
+@media (prefers-reduced-motion:reduce){#film{transition:none}}
 header{position:absolute;top:calc(var(--top) + clamp(5px,3.1cqh,34px));left:6.1cqw;right:5.1cqw;height:46px;display:flex;align-items:center;justify-content:space-between;z-index:5}
 #back{gap:3.3cqw;padding:0 0 0 2px;flex:none}
 #back img{width:clamp(54px,17.7cqw,82px);height:auto}
@@ -109,67 +153,6 @@ h1{font-size:clamp(21px,6.1cqw,28px);font-weight:560;letter-spacing:.09em;line-h
 @container (max-height:498px){.capture.with-result{padding-bottom:106px}.capture.with-result .frame{height:calc(100% - 40px)}.capture.with-result .resume{bottom:58px!important}.dots button{min-height:30px}}
 
 
-/* The still continues the film. One line, one hit target. */
-.ay-arrival{
-  position:absolute;inset:0;--dawn-bottom:env(safe-area-inset-bottom,0px);
-  --dawn-height:100vh;--dawn-height:100dvh;--dawn-width:100vw;
-  pointer-events:none;
-}
-.ay-arrival .ay-enter{
-  --rim:linear-gradient(110deg,#ffedcae0 0%,#fff3db96 15%,#fff7df42 39%,#e5f3ff30 58%,#c1dcec61 82%,#e5f3ff8a);
-  position:absolute;isolation:isolate;display:flex;align-items:center;justify-content:center;
-  left:0;right:0;margin:0 auto;bottom:max(calc(var(--dawn-height)*.133),calc(var(--dawn-bottom) + var(--dawn-height)*.088));
-  width:clamp(224px,calc(var(--dawn-width)*.665),304px);max-width:84%;
-  height:clamp(54px,calc(var(--dawn-width)*.15),66px);min-height:0;
-  padding:0;border:0;border-radius:99px;
-  color:#fff6e4;letter-spacing:.205em;text-indent:.205em;
-  font-family:inherit;
-  font-size:clamp(17px,calc(var(--dawn-width)*.0485),22px);font-weight:500;line-height:1.4;
-  text-shadow:0 1px 7px #00132392;white-space:nowrap;text-decoration:none;
-  background:linear-gradient(117deg,#f5d8a820 0%,#e8eeec06 48%,#b9d9ee0a 100%),linear-gradient(175deg,#c5d8e51a,#132d4380 92%);
-  box-shadow:inset 0 1px 6px #fff4d70c,0 6px 22px #0413241f;
-  -webkit-backdrop-filter:blur(12px) saturate(1.07);backdrop-filter:blur(12px) saturate(1.07);
-  user-select:none;-webkit-user-select:none;pointer-events:auto;cursor:pointer;
-  transition:transform .32s cubic-bezier(.18,.74,.24,1),background-color .33s ease,box-shadow .4s ease;
-}
-.ay-arrival .ay-enter:before{
-  content:"";position:absolute;inset:0;padding:1px;border-radius:inherit;
-  background:var(--rim);pointer-events:none;
-  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
-  -webkit-mask-composite:xor;mask-composite:exclude;
-}
-.ay-arrival .ay-enter:after{
-  content:"";position:absolute;left:15%;width:37%;height:1px;top:0;pointer-events:none;
-  background:linear-gradient(90deg,transparent,#fff3d5bc 43%,transparent);
-  filter:drop-shadow(0 0 4px #ffda9680);
-}
-.ay-arrival .ay-enter:focus-visible{outline:1.5px solid #ffebc4;outline-offset:5px}
-@supports not (mask-composite:exclude) {
-  @supports not (-webkit-mask-composite:xor) {
-    .ay-enter:before{display:none}.ay-arrival .ay-enter{border:1px solid #fff3d97d}
-  }
-}
-@keyframes ay-still{from{opacity:0;translate:0 9px}to{opacity:1;translate:0 0}}
-@media (prefers-reduced-motion:no-preference){
-  .ay-arrival .ay-enter{animation:ay-still .96s .14s cubic-bezier(.16,.75,.28,1) both}
-}
-@media (max-height:450px) and (orientation:landscape){
-  .ay-arrival .ay-enter{height:46px;bottom:calc(var(--dawn-bottom) + 6.5dvh);font-size:17px;width:230px}
-}
-
-
-#arrival{
- --dawn-width:100cqw;--dawn-height:100cqh;
- background:linear-gradient(180deg,#03101a90 1%,transparent 18%,transparent 49%,#0012210c 60%,#02142339 72%,#02121f78 95%,#020c18b0 100%),#051321 var(--mountain,url(../../assets/alpine.webp)) center / cover no-repeat;
-}
-#arrival .ay-brand{position:absolute;top:max(calc(var(--top) + 29px),calc(4.4cqh + 14px));left:clamp(19px,6.1cqw,32px);width:clamp(62px,17.6cqw,78px);height:auto}
-#shell[data-stage=arrival]{background:#061422}
-/* The film and the welcome have opaque backdrops. Start the camera artwork
-   only after playback has a buffer, then reuse it during the crossfade. */
-#shell[data-stage=intro]{background:#060f17}
-#shell:is([data-stage=intro],[data-stage=arrival]) .light{display:none}
-@media(prefers-reduced-motion:no-preference){#arrival .ay-brand{animation:in 1.05s var(--ease) both}}
-
 /* Clear, unpigmented button surfaces. Feedback is attached to the pressed control. */
 :root{
   --dew-clear:linear-gradient(123deg,#fff4,transparent 36%,transparent 70%,#ffffff24);
@@ -240,7 +223,6 @@ button:has(> .ay-caustic):active:enabled{transform:none}
 
 /* The page dissolves only after the full in-button gesture. */
 #arrival.ay-crossing{z-index:7;animation:ay-cross .33s ease-in-out both}
-#arrival.ay-crossing :is(.ay-brand,.ay-enter){animation:ay-cross .15s ease-in both}
 #arrival.ay-crossing~:is(#header,#scene){pointer-events:none}
 @keyframes ay-cross{to{opacity:0}}
 

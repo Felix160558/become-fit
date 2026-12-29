@@ -15,12 +15,11 @@ function within(ready,ms=7800){
 let coverReady,cameraReady,filmVisibility;
 function prepareCover(){
  if(!coverReady){
-  const artwork=loadArt(diaryArt[0]);
-  const labels=Promise.allSettled([$('arrival').querySelector('.ay-brand').decode(),
-    document.fonts?.load('500 18px Song',$('enter').textContent)]);
-  coverReady=Promise.all([artwork,within(labels,3200)]).then(([ok])=>{
-   coverPainted=ok;
-   if(ok)warmArtwork();
+  const art=$('homeArt');
+  art.src='v1/dawn.webp?v=77';
+  coverReady=art.decode().then(()=>art.naturalWidth>0,()=>false).then(ok=>{
+   // A small HTML fallback keeps the same button usable offline.
+   coverPainted=true;warmArtwork();
    return ok;
   });
  }
@@ -31,81 +30,57 @@ function prepareCamera(){
  // later pages are never on the path to enabling the camera controls.
  return cameraReady??=Promise.allSettled(firstCamera.map(loadArt));
 }
-async function mountain(){
- // Image dimensions alone don't prove the bytes have finished decoding.
- if(!await within(prepareCover())){
-  still.src='../assets/horizon.webp';
-  if(!await within(still.decode().then(()=>still.naturalWidth>0,()=>false),3200))return false;
-  $('arrival').style.setProperty('--mountain','url("'+still.src+'")');
- }
- const brand=$('arrival').querySelector('.ay-brand');
- brand.hidden=!brand.naturalWidth;
- return true;
-}
-function entryFailure(){
- const first=firstVisit;coverReady=null;coverPainted=false;
- warmed.delete(diaryArt[0]);still.removeAttribute('src');
- issue('山景未能载入','请检查网络后重试。','重新加载',()=>{
-  firstVisit=first;
-  to('intro');
- });
- const next=ui.querySelector('.nexts');
- const skip=document.createElement('button');
- skip.type='button';skip.className='minor';skip.textContent='直接拍摄';
- skip.onclick=()=>{firstVisit=first;afterCover()};
- next.append(skip);
-}
-async function finishFilm(){
+async function finishFilm(enter=false){
  if(stage!=='intro'||ended)return;
  ended=true;filmCanSpare=null;clearTimeout(watchdog);clearTimeout(filmStart);
- const id=++filmId;
+ const id=++filmId,film=$('film');
  document.removeEventListener('visibilitychange',filmVisibility);
- movie.onprogress=movie.oncanplay=movie.oncanplaythrough=movie.onerror=movie.ontimeupdate=movie.onended=null;
- movie.pause();$('film').inert=true;
- // Keep the last frame painted while the mountain and wordmark decode.
- const ready=await mountain();
+ movie.onloadedmetadata=movie.onprogress=movie.oncanplay=movie.oncanplaythrough=movie.onerror=movie.ontimeupdate=movie.onended=null;
+ movie.pause();film.inert=true;
+ // Keep the last decoded frame up until its matching still is ready.
+ const ready=await within(prepareCover(),3200);
  if(id!==filmId||stage!=='intro')return;
- if(!ready)return entryFailure();
- $('film').classList.add('out');
+ $('arrival').classList.toggle('ready',ready);
+ film.classList.toggle('finished',movie.ended);
+ film.classList.add('out');
  to('arrival');
- $('arrival').inert=true;
+ if(enter)$('enter').click();
  setTimeout(()=>{
   if(id!==filmId||stage==='intro')return;
-  $('film').hidden=true;
-  if(stage==='arrival')$('arrival').inert=false;
-  // Stop a skipped movie competing with the camera. Wait for the crossfade.
-  if(movie.hasAttribute('src')&&!movie.ended){movie.removeAttribute('src');movie.load()}
- },reduced.matches?5:910)
+  film.hidden=true;
+  if(movie.hasAttribute('src')){movie.removeAttribute('src');movie.load()}
+ },reduced.matches?5:360);
 }
 function compactFilm(){
  const link=navigator.connection;
  if(link?.saveData||/2g|3g/.test(link?.effectiveType||''))return true;
- // The full 60 fps film averages ~3 Mbps and peaks near 4 Mbps.
- if(link?.downlink>0)return link.downlink<3.6;
+ // The 60 fps film needs headroom for the dense point-cloud passages.
+ if(link?.downlink>0)return link.downlink<7;
  // Safari often doesn't report a downlink. Use only a substantial uncached
  // transfer from this site covering the current page load, never a test file.
  const timings=performance.getEntriesByType?.('resource')||[];
  const assets=timings.filter(e=>e.name.startsWith(location.origin+'/')&&e.transferSize>0&&e.responseEnd>e.responseStart);
  return assets.some(e=>{
   const ms=e.responseEnd-e.responseStart;
-  if(e.transferSize<64000||ms<450)return false;
+  if(e.transferSize<64000||ms<160)return false;
   const bytes=assets.reduce((n,a)=>n+(a.responseStart<e.responseEnd&&a.responseEnd>e.responseStart?a.transferSize:0),0);
-  return bytes*.008/ms<2.9;
+  return bytes*.008/ms<6;
  });
 }
 function intro(){
- const skip=reduced.matches||ended; // Retrying the cover must not replay the film.
- movie.poster='v1/first.webp';
- const id=++filmId;ended=false;$('film').inert=false;$('film').hidden=false;$('film').classList.remove('out');$('header').hidden=true;ui.hidden=true;
- if(skip)return finishFilm();
- let started=false,hinted=false;
+ const id=++filmId,film=$('film');
+ ended=false;film.inert=false;film.hidden=false;film.classList.remove('out','finished');
+ $('header').hidden=true;ui.hidden=true;
+ prepareCover();
+ if(reduced.matches)return finishFilm();
+ let started=false,hinted=false,source=0;
  const armFilm=()=>{
   clearTimeout(watchdog);
   if(document.hidden||id!==filmId)return;
   // A stall is not an ending. Retry in place; never restart a visible film.
   watchdog=setTimeout(()=>{
    if(document.hidden||id!==filmId||stage!=='intro')return;
-   if(!movie.currentTime&&movie.readyState<2&&movie.src.includes('phone'))return load(true);
+   if(!movie.currentTime&&movie.readyState<2&&movie.src.includes('dawn-phone'))return load(true);
    if(!hinted){hinted=true;notice('影片加载较慢，可上滑跳过')}
    if(movie.paused){started=false;play()}
    armFilm();
@@ -114,9 +89,12 @@ function intro(){
  const play=async()=>{
   if(started||stage!=='intro'||id!==filmId||document.hidden)return;
   started=true;clearTimeout(filmStart);
+  const token=source;
   try{await movie.play()}catch{
-   if(document.hidden||stage!=='intro'||id!==filmId||movie.error||!movie.paused)return;
-   movie.muted=true;try{await movie.play()}catch{}
+   if(token!==source||document.hidden||stage!=='intro'||id!==filmId||movie.error||!movie.paused)return;
+   // Some devices disallow even silent autoplay. Never strand a paused poster.
+   if(!movie.currentTime)return finishFilm();
+   started=false;
   }
  };
  const ahead=()=>{
@@ -133,18 +111,34 @@ function intro(){
   return buffered>=left-.1||buffered>=7&&movie.currentTime>=1.8;
  };
  const buffered=()=>{
-  if(movie.readyState>=3&&(ahead()>=1.6||movie.readyState===4))play();
+  // WebKit can hold its visible range at 2.30 s until playback starts.
+  if(movie.readyState>=3&&(ahead()>=1.9||movie.readyState===4||movie.networkState===1))play();
  };
  const load=lite=>{
+  const token=++source;
   started=false;armFilm();clearTimeout(filmStart);
-  movie.src=lite?'../assets/bloom-compact.mp4?v=7':'../assets/bloom-phone.mp4?v=6';
-  // Metadata-only preload needs a play request. Never force a thin buffer to start.
+  // Without a network estimate, measure only the startup of this video.
+  // Switch before the first frame, never interrupt a playing clip.
+  movie.onloadedmetadata=()=>{
+   clearTimeout(filmStart);
+   filmStart=setTimeout(()=>{
+    if(token!==source||id!==filmId||document.hidden||started||movie.currentTime)return;
+    if(lite||movie.networkState===1||movie.readyState>=3)return play();
+    if(!lite&&movie.networkState===2)load(true);
+   },lite?540:1900);
+  };
+  movie.src=lite?'v1/dawn-compact.mp4?v=77':'v1/dawn-phone.mp4?v=77';
+  // Metadata-only browsers may need an explicit play request.
   filmStart=setTimeout(()=>{
-   if(movie.networkState===1&&movie.readyState<3)play();
+   if(movie.networkState===1)play();
    else buffered();
   },760);
  };
- movie.onerror=()=>{if(id!==filmId)return;if(movie.src.includes('phone'))load(true);else finishFilm()};
+ movie.onerror=()=>{
+  if(id!==filmId)return;
+  if(!movie.currentTime&&movie.src.includes('dawn-phone'))load(true);
+  else finishFilm();
+ };
  movie.onended=()=>{if(id===filmId)finishFilm()};
  movie.onprogress=movie.oncanplay=movie.oncanplaythrough=buffered;
  movie.ontimeupdate=()=>{
@@ -152,8 +146,6 @@ function intro(){
   if(hinted){hinted=false;dismissNotice()}
   armFilm();
   if(document.hidden)return;
-  const left=movie.duration-movie.currentTime;
-  if(!coverReady&&movie.currentTime>=.65&&(ahead()>=4.5||left<=2.4))prepareCover();
   if(coverPainted&&filmCanSpare?.())warmArtwork();
  };
  filmVisibility=()=>{
@@ -163,15 +155,25 @@ function intro(){
   if(movie.paused){started=false;play()}
  };
  document.addEventListener('visibilitychange',filmVisibility);
- movie.muted=false;load(compactFilm());
+ movie.muted=true;load(compactFilm());
 }
 $('film').addEventListener('touchstart',e=>{startY=e.changedTouches[0].clientY},{passive:true});
 $('film').addEventListener('touchend',e=>{if(startY-e.changedTouches[0].clientY>32){skipClick=true;finishFilm();setTimeout(()=>skipClick=false,120)}},{passive:true});
-$('film').onclick=()=>{if(skipClick||ended||stage!=='intro')return;clearTimeout(filmStart);movie.muted=false;movie.play().catch(()=>{})};
+$('film').onclick=e=>{
+ if(skipClick||ended||stage!=='intro')return;
+ // Once the caption is fully formed the film already looks like home.
+ // Honour a deliberate tap there, even during the last glint and hold.
+ if(movie.currentTime>=12.94){
+  const r=movie.getBoundingClientRect();
+  if(Math.abs(e.clientX-r.left-r.width*.5)<=r.width*.3325&&
+     Math.abs(e.clientY-r.top-r.height*.8323846)<=Math.max(22,r.width*.075))return finishFilm(true);
+ }
+ if(movie.paused){clearTimeout(filmStart);movie.play().catch(()=>{})}
+};
 $('film').onkeydown=e=>{if(['ArrowUp','Escape','Enter'].includes(e.key))finishFilm()};
 // Only bundled display resources. Never construct a diary, start the camera,
 // request a portrait or read storage to predict the next screen.
-const still=new Image(),water=new Image(),photoCleanup=[];
+const water=new Image(),photoCleanup=[];
 const firstCamera=['v1/M.webp','v1/C.webp','v1/B.webp'];
 const examples=[...firstCamera,'v1/F.webp'],afterFace=['v1/B.webp','v1/full0.webp','v1/full1.webp'];
 const diaryArt=['../assets/alpine.webp','../daily/art/morning.webp'];
@@ -182,7 +184,7 @@ const diaryFiles=[
     .map(file=>'../daily/choose/'+file),
  '../invite.js?v=20','../daily/song.woff2?v=28'
 ];
-const warmed=new Map(),images=new Map([['v1/C.webp',water],['../assets/alpine.webp',still]]);
+const warmed=new Map(),images=new Map([['v1/C.webp',water]]);
 const spareLink=()=>!navigator.connection?.saveData&&!/2g/.test(navigator.connection?.effectiveType||'');
 let scheduledArt=false,coverPainted=false,filmCanSpare=null,receivingPreview=false;
 function loadArt(url){
@@ -253,7 +255,7 @@ function endCrossing(){
  $('arrival').inert=false;
  $('arrival').hidden=stage!=='arrival';
 }
-bindEntry($('enter'),still,async()=>{
+bindEntry($('enter'),null,async()=>{
  if(stage!=='arrival'||document.hidden)return;
  $('arrival').inert=true;
  await within(prepareCamera());
@@ -387,7 +389,7 @@ function mountGlass(button, still) {
   button.prepend(glass);
   const duration = 1000;
   glass.style.setProperty('--settle',duration+'ms');
-  const dispose=prepareLens(button,glass,still,motion);
+  const dispose=still&&prepareLens(button,glass,still,motion);
   function locate(event) {
     const box = button.getBoundingClientRect();
     const pointer = event.type !== 'click' || event.detail > 0;
@@ -811,7 +813,7 @@ function render(){
  const arrival=stage==='arrival';
  $('arrival').hidden=!arrival&&!$('arrival').classList.contains('ay-crossing');
  const cover=stage==='intro'||arrival;
- theme.content=cover?'#061321':stage==='plan'?'#d6e7f3':'#f5fafc';
+ theme.content=cover?'#f9fafc':stage==='plan'?'#d6e7f3':'#f5fafc';
  if(stage!=='plan')routine.hide();
  $('back').disabled=stage==='today';
  $('back').setAttribute('aria-label',stage==='today'?'AYDEW':'返回');
@@ -883,7 +885,7 @@ function back(){
   if(draft.day)return directPlan();
   clearDraft();return openCapture();
  }
- if(stage==='capture'&&firstVisit)return coverReady?to('arrival'):entryFailure();
+ if(stage==='capture'&&firstVisit)return to('arrival');
  if(stage==='capture'&&retake)return directPlan();
  if(stage==='pair'){
   if(view==='current'){view='ideal';return drawPair()}
