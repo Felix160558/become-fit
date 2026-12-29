@@ -616,6 +616,7 @@ function launchPhone(){
   const checkAgain=()=>{
    if(!ready||document.hidden||window.frameElement?.hidden||refreshDay())return;
    if(submission?.waiting)return;
+   if(page!=='home')warmWeek(id);
    if(page==='review'||page==='ask'){eligibility=null;if(page==='review')review(true);else checkAccess(id)}
   };
   addEventListener('pageshow',e=>{if(e.persisted)checkAgain()});
@@ -814,11 +815,26 @@ function reading(x,ready){
 const dishes=['鸡肉青菜饭','番茄鸡蛋面','青菜豆腐饭','西兰花牛肉饭','菌菇豆腐饭','玉米杂蔬豆碗'];
 const warmed=new Map();
 function warmWeek(m){
- if(!beta||!ids.includes(m)||warmed.has(m))return;
- const image=new Image();
- image.fetchPriority='low';image.decoding='async';
- image.onerror=()=>warmed.delete(m);
- warmed.set(m,image);image.src='../art/week-'+m+'.webp';
+ if(!beta||!ids.includes(m)||document.hidden||window.frameElement?.hidden||
+    navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType||''))return;
+ function sheet(key){
+  if(warmed.has(key))return warmed.get(key);
+  const image=new Image();
+  image.fetchPriority='low';image.decoding='async';
+  const done=new Promise(ok=>{
+   image.onerror=()=>{warmed.delete(key);ok(false)};
+   image.onload=()=>ok(true);
+  });
+  warmed.set(key,done);
+  image.src='../art/week-'+key+'.webp';
+  image.decode().catch(()=>{});
+  return done;
+ }
+ // The selected chapter first. Only these chapters can use the second sheet.
+ const main=sheet(m);
+ if(m!=='food'&&!warmed.has('light'))main.then(ok=>{
+  if(ok&&id===m&&page!=='home'&&!document.hidden&&!window.frameElement?.hidden)sheet('light');
+ });
 }
 function skinAction(t,f,i){
  const name=t.title;
@@ -1064,6 +1080,11 @@ function act(el){
    }else{clearAll();home()}
  }
 }
+view.addEventListener('pointerdown',e=>{
+ if(busy||page!=='home')return;
+ const target=e.target.closest('button[data-go^="open."]');
+ if(target)warmWeek(target.dataset.go.slice(5));
+},{passive:true});
 view.addEventListener('click',e=>{
  const el=e.target.closest('button[data-go]');
  if(!el||busy||!view.contains(el))return;

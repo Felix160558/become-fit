@@ -15,24 +15,21 @@ function within(ready,ms=7800){
 let coverReady,cameraReady,filmVisibility;
 function prepareCover(){
  if(!coverReady){
-  still.fetchPriority='low';still.src='../assets/alpine.webp?v=4';
-  const artwork=still.decode().then(()=>still.naturalWidth>0,()=>false);
+  const artwork=loadArt(diaryArt[0]);
   const labels=Promise.allSettled([$('arrival').querySelector('.ay-brand').decode(),
     document.fonts?.load('500 18px Song',$('enter').textContent)]);
-  coverReady=Promise.all([artwork,within(labels,3200)]).then(([ok])=>ok);
+  coverReady=Promise.all([artwork,within(labels,3200)]).then(([ok])=>{
+   coverPainted=ok;
+   if(ok)warmArtwork();
+   return ok;
+  });
  }
  return coverReady;
 }
 function prepareCamera(){
- if(!cameraReady){
-  const light=new Image();
-  const images=[[sample,'M'],[water,'C'],[light,'B']];
-  cameraReady=Promise.allSettled(images.map(([img,name])=>{
-   if(!img.src){img.fetchPriority='low';img.src='v1/'+name+'.webp'}
-   return img.decode();
-  }));
- }
- return cameraReady;
+ // A deliberate entry bypasses speculation. The second example and all
+ // later pages are never on the path to enabling the camera controls.
+ return cameraReady??=Promise.allSettled(firstCamera.map(loadArt));
 }
 async function mountain(){
  // Image dimensions alone don't prove the bytes have finished decoding.
@@ -46,7 +43,8 @@ async function mountain(){
  return true;
 }
 function entryFailure(){
- const first=firstVisit;coverReady=null;
+ const first=firstVisit;coverReady=null;coverPainted=false;
+ warmed.delete(diaryArt[0]);still.removeAttribute('src');
  issue('山景未能载入','请检查网络后重试。','重新加载',()=>{
   firstVisit=first;
   to('intro');
@@ -59,7 +57,7 @@ function entryFailure(){
 }
 async function finishFilm(){
  if(stage!=='intro'||ended)return;
- ended=true;clearTimeout(watchdog);clearTimeout(filmStart);
+ ended=true;filmCanSpare=null;clearTimeout(watchdog);clearTimeout(filmStart);
  const id=++filmId;
  document.removeEventListener('visibilitychange',filmVisibility);
  movie.onprogress=movie.oncanplay=movie.oncanplaythrough=movie.onerror=movie.ontimeupdate=movie.onended=null;
@@ -129,6 +127,11 @@ function intro(){
   }
   return 0;
  };
+ filmCanSpare=()=>{
+  if(id!==filmId||movie.paused||movie.readyState<3)return false;
+  const buffered=ahead(),left=movie.duration-movie.currentTime;
+  return buffered>=left-.1||buffered>=7&&movie.currentTime>=1.8;
+ };
  const buffered=()=>{
   if(movie.readyState>=3&&(ahead()>=1.6||movie.readyState===4))play();
  };
@@ -148,8 +151,10 @@ function intro(){
   if(stage!=='intro'||id!==filmId||!movie.currentTime)return;
   if(hinted){hinted=false;dismissNotice()}
   armFilm();
-  if(!coverReady&&movie.currentTime>=3&&(ahead()>=4||movie.duration-movie.currentTime<=1.6))prepareCover();
-  if(!cameraReady&&!navigator.connection?.saveData&&coverReady&&movie.currentTime+ahead()>=movie.duration-.1)prepareCamera();
+  if(document.hidden)return;
+  const left=movie.duration-movie.currentTime;
+  if(!coverReady&&movie.currentTime>=.65&&(ahead()>=4.5||left<=2.4))prepareCover();
+  if(coverPainted&&filmCanSpare?.())warmArtwork();
  };
  filmVisibility=()=>{
   if(id!==filmId||stage!=='intro')return;
@@ -164,17 +169,83 @@ $('film').addEventListener('touchstart',e=>{startY=e.changedTouches[0].clientY},
 $('film').addEventListener('touchend',e=>{if(startY-e.changedTouches[0].clientY>32){skipClick=true;finishFilm();setTimeout(()=>skipClick=false,120)}},{passive:true});
 $('film').onclick=()=>{if(skipClick||ended||stage!=='intro')return;clearTimeout(filmStart);movie.muted=false;movie.play().catch(()=>{})};
 $('film').onkeydown=e=>{if(['ArrowUp','Escape','Enter'].includes(e.key))finishFilm()};
-const still=new Image(),sample=new Image();
-let artReady=false;
-function warmArtwork(){
- if(artReady||navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType||''))return;
- artReady=true;
- for(const url of ['../assets/alpine.webp','../daily/art/morning.webp']){
-  const image=new Image();
-  image.fetchPriority='low';image.src=url;
+// Only bundled display resources. Never construct a diary, start the camera,
+// request a portrait or read storage to predict the next screen.
+const still=new Image(),water=new Image(),photoCleanup=[];
+const firstCamera=['v1/M.webp','v1/C.webp','v1/B.webp'];
+const examples=[...firstCamera,'v1/F.webp'],afterFace=['v1/B.webp','v1/full0.webp','v1/full1.webp'];
+const diaryArt=['../assets/alpine.webp','../daily/art/morning.webp'];
+const diaryFiles=[
+ '../daily/choose/surface.css?v=week68','../daily/goal.js?v=28',
+ ...['questions.js?v=42','plan.js?v=42','contract.js','advisor.js?v=week67',
+     'stream.js?v=week68','places.js','book.js','session.js?v=week68','view.js?v=week69']
+    .map(file=>'../daily/choose/'+file),
+ '../invite.js?v=20','../daily/song.woff2?v=28'
+];
+const warmed=new Map(),images=new Map([['v1/C.webp',water],['../assets/alpine.webp',still]]);
+const spareLink=()=>!navigator.connection?.saveData&&!/2g/.test(navigator.connection?.effectiveType||'');
+let scheduledArt=false,coverPainted=false,filmCanSpare=null,receivingPreview=false;
+function loadArt(url){
+ if(warmed.has(url))return warmed.get(url);
+ let pending;
+ if(url.endsWith('.webp')){
+  const img=images.get(url)||new Image();
+  images.set(url,img);
+  if(!img.src){img.fetchPriority='low';img.decoding='async';img.src=url}
+  pending=img.decode().then(()=>img.naturalWidth>0,()=>false);
+ }else{
+  // Match the subdocuments' actual resource type and cache key. A preload
+  // does not apply CSS, run JS, or grant another origin network access.
+  const hint=document.createElement('link');
+  hint.rel='preload';hint.as=url.includes('.css?')?'style':url.includes('.woff2?')?'font':'script';
+  if(hint.as==='font')hint.crossOrigin='anonymous';
+  hint.fetchPriority='low';hint.referrerPolicy='no-referrer';hint.href=url;
+  pending=new Promise(resolve=>{
+   hint.onload=hint.onerror=()=>resolve();
+   document.head.append(hint);
+  });
+  pending=within(pending,6500).finally(()=>hint.remove());
  }
+ warmed.set(url,pending);
+ return pending;
 }
-const water = new Image(),photoCleanup=[];
+function nextArt(){
+ if(document.hidden||navigator.onLine===false||!spareLink())return;
+ if(stage==='intro'){
+  if(!coverPainted||!filmCanSpare?.())return;
+  return examples.find(src=>!warmed.has(src));
+ }
+ if(stage==='arrival')return examples.find(src=>!warmed.has(src));
+ if(stage==='capture'&&!busy&&!draft&&!pick&&!sheet.open){
+  // The current examples are in the DOM. Give those priority over the other tab.
+  const visible=ui.querySelectorAll('#track img');
+  if(!visible.length||[...visible].some(img=>!img.complete))return;
+  return (mode==='face'?afterFace:examples).find(src=>!warmed.has(src));
+ }
+ if(stage==='waiting'){
+  const progress=Number(ui.querySelector('.waiting')?.dataset.mark);
+  if(![35,55].includes(progress)||previewURL||pointView||receivingPreview)return;
+ }else if(stage!=='today'&&stage!=='pair')return;
+ return diaryArt.find(src=>!warmed.has(src))||diaryFiles.find(src=>!warmed.has(src));
+}
+function warmArtwork(){
+ if(scheduledArt||!nextArt())return;
+ scheduledArt=true;
+ // One low-priority item per idle turn. Re-evaluate the destination at
+ // dispatch, so changing tabs, hiding the app or receiving the winner wins.
+ const run=async()=>{
+  try{
+   const url=nextArt();
+   if(!url)return;
+   await within(loadArt(url),7000);
+  }finally{scheduledArt=false;warmArtwork()}
+ };
+ if(window.requestIdleCallback)requestIdleCallback(run,{timeout:650});
+ else setTimeout(run,85);
+}
+document.addEventListener('visibilitychange',warmArtwork);
+addEventListener('online',warmArtwork);
+ui.addEventListener('load',e=>{if(stage==='capture'&&e.target.matches?.('#track img'))warmArtwork()},true);
 let crossing;
 function endCrossing(){
  clearTimeout(crossing);
@@ -757,16 +828,16 @@ function render(){
  if(!$('film').classList.contains('out')){$('film').hidden=true;movie.pause()}
  if(arrival){
   endCrossing();ui.replaceChildren();
-  if(!navigator.connection?.saveData)prepareCamera();
+  warmArtwork();
   return;
  }
- if(stage==='capture')return capture();
+ if(stage==='capture'){capture();warmArtwork();return}
  if(stage==='today')return dayCamera();
  if(stage==='body'){
   ui.innerHTML='<div class="surface review"><div class="frame"><img alt="本次身材预览"></div><p class="note">仅在本机查看</p><div class="bar choose">'+b('again','重选','pill')+b('face','返回颜值','pill')+'</div></div>';
   ui.querySelector('img').src=bodyPreview;return;
  }
- if(stage==='pair')return drawPair();
+ if(stage==='pair'){drawPair();warmArtwork();return}
  if(stage==='plan')return drawPlan();
  if(stage==='issue'){
   ui.innerHTML='<div class="surface issue"><h1></h1><p class="note"></p><div class="nexts"></div></div>';
@@ -949,13 +1020,14 @@ async function showPreview(t,state,s){
  const current=()=>s===serial&&ticket===t&&stage==='waiting'&&!document.hidden;
  let url;
  try{
+  receivingPreview=true;
   const blob=await vault.photo(t,0,state.preview);
   const img=new Image();
   url=await loadPhoto(blob,img);
   if(!current()||(await vault.ticket())?.job!==t.job||!current())return;
   presentWinner(t,img,url,state.preview,blob);url=null;
  }catch{/* A lost preview can still be recovered from the final receipt. */}
- finally{free(url)}
+ finally{receivingPreview=false;free(url)}
 }
 // These sketches illustrate a single portrait brief. Only received events
 // advance the line or change the status announced to assistive technology.
@@ -1018,6 +1090,7 @@ function meter(n,title){
   },90);
  }
  node.dataset.mark=n;
+ if(n===35||n===55)warmArtwork();
  $('progressBar').setAttribute('aria-valuenow',n);
  $('progressBar').firstElementChild.style.transform='scaleX('+n/100+')';
  illustrate(node,title,n===35?portraitNotes:n===55?scoreNotes:null);
@@ -1168,6 +1241,10 @@ async function send(){
   if(!error){await confirm(t);running()}
  }catch{/* Reconcile this exact job with the relay. */}
  finally{busy=false}
+ // On a reload WebKit may reject the old upload before it reports pagehide.
+ // Let hidePrivate cancel the old tab's receipt check. A live tab still
+ // recovers the existing job, without posting a second photograph.
+ if(error==='network')return schedule(140);
  await resume();
 }
 const fmt=v=>v.toFixed(1);
