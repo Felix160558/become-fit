@@ -829,10 +829,6 @@ function render(){
  }
  if(stage==='capture'){capture();warmArtwork();return}
  if(stage==='today')return dayCamera();
- if(stage==='body'){
-  ui.innerHTML='<div class="surface review"><div class="frame"><img alt="本次身材预览"></div><div class="bar choose">'+b('again','重选','pill')+'</div></div>';
-  ui.querySelector('img').src=bodyPreview;return;
- }
  if(stage==='pair'){drawPair();warmArtwork();return}
  if(stage==='plan')return drawPlan();
  if(stage==='issue'){
@@ -843,9 +839,9 @@ function render(){
  }
 }
 function to(next){
- if(next!=='intro'&&next!=='arrival'&&next!=='capture'&&next!=='body')firstVisit=false;
- if(next!=='capture')clearDraft();
- if(next!=='capture'&&next!=='body')retake=null;
+ if(next!=='intro'&&next!=='arrival'&&next!=='capture')firstVisit=false;
+ if(next!=='capture'){clearDraft();retake=null}
+ releaseBody();
  resetOverlay();stage=next;render();
 }
 function issue(title,copy,btn,action){
@@ -883,7 +879,7 @@ function back(){
  }
  if(stage==='today')return skipDay();
  if(busy||stage==='waiting')return menu();
- if(stage==='body'){releaseBody();return openCapture()}
+ if(stage==='capture'&&bodyPreview)return openCapture();
  if(stage==='capture'&&draft){
   if(draft.day)return directPlan();
   clearDraft();return openCapture();
@@ -1195,7 +1191,22 @@ async function useToday(){
    image=await prepare(file);
    if(!current()){free(image.url);return}
    if(mode==='body'){
-    releaseBody();bodyPreview=image.url;to('body');return;
+    // Keep the old image and the picker in place until a replacement is ready.
+    const photo=new Image();
+    photo.alt='本次身材照';photo.draggable=false;photo.src=image.url;
+    try{await photo.decode()}catch{
+     free(image.url);if(!current())return;
+     throw Error('这张照片暂时无法打开，请重新选择。');
+    }
+    if(!current()){free(image.url);return}
+    const track=$('track');
+    track.onkeydown=track.onscroll=null;
+    track.removeAttribute('tabindex');track.removeAttribute('aria-label');
+    track.replaceChildren(photo);track.scrollLeft=0;
+    ui.querySelector('.label')?.remove();
+    ui.querySelector('.dots')?.remove();
+    ui.querySelector('[data-do=library]').setAttribute('aria-label','更换身材照');
+    releaseBody();bodyPreview=image.url;resetOverlay();return;
    }
    if(!enabled()){free(image.url);return openCapture()}
    draft=image;resetOverlay();render();
@@ -1521,7 +1532,7 @@ function sameGoal(){
 function openPlan(confirmed=false){
  if(busy||stage==='plan')return;
  if(stage==='today')return skipDay();
- if(stage==='capture'||stage==='body')routine.mark();
+ if(stage==='capture')routine.mark();
  if(stage==='pair'&&report&&expires===Infinity&&!sameGoal()&&window.AydewGoal){
   if(!confirmed&&AydewGoal.read())return dialog('更新计划目标？','改用这组照片的评分，保留打卡和造型进度。',b('switchGoal','更新目标')+b('keepGoal','保留原目标'));
   if(!AydewGoal.set(report.current,report.ideal,'portrait36',ticket?.began))return notice('无法保存目标，请检查本机存储。');
@@ -1618,12 +1629,12 @@ function hidePrivate(){
 }
 function wake(foreground=false){
  if(document.hidden||busy||stage==='boot'||stage==='intro'||stage==='arrival')return;
- if(stage!=='waiting'&&(pick||dayPick||draft||firstVisit)&&launchDay===routine.day())return;
+ if(stage!=='waiting'&&(pick||dayPick||draft||bodyPreview||firstVisit)&&launchDay===routine.day())return;
  if(foreground&&!ticket?.unseen&&stage!=='waiting'){
   if(launchDay!==routine.day()||stage==='today'&&!revisit&&routine.handled()){
    dayPick=null;return showDay();
   }
-  if(stage==='capture'||stage==='body')return showDay();
+  if(stage==='capture')return showDay();
   if(stage==='pair'&&routine.handled())return directPlan();
  }
  if(isActivity()){
@@ -1641,8 +1652,7 @@ function wake(foreground=false){
 document.addEventListener('visibilitychange',()=>document.hidden?hidePrivate():wake(true));
 window.addEventListener('pagehide',()=>{
  hidePrivate();pick=dayPick=null;revision++;
- if(draft){clearDraft();if(stage==='capture')render()}
- if(bodyPreview){releaseBody();if(stage==='body')change('body')}
+ if(draft||bodyPreview){clearDraft();releaseBody();if(stage==='capture')render()}
 });
 window.addEventListener('pageshow',e=>{if(e.persisted)wake(true)});
 window.addEventListener('online',()=>{wake();recoverAlbum()});
