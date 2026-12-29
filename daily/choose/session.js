@@ -12,10 +12,27 @@ const age=(from,to)=>Math.round((Date.parse(to+'T12:00:00Z')-Date.parse(from+'T1
 // Retention is distinct from availability. Only expired entries are folded.
 const retained=(date,stamp)=>typeof date==='string'&&/^\d{4}-\d\d-\d\d$/.test(date)&&age(date,stamp)<7;
 const active=(date,stamp)=>retained(date,stamp)&&age(date,stamp)>=0;
-function local(m,facts,date){
+const aims=['steady','fresh','neat','confident'],responses=['none','ease','keep','grow'];
+function summary(x){
+ if(!x||!aims.includes(x.aim)||!responses.includes(x.feedback)||!Number.isInteger(x.done)||x.done<0||x.done>7||
+    !Number.isInteger(x.week)||x.week<1||x.week>52)return null;
+ return {aim:x.aim,feedback:x.feedback,done:x.done,week:x.week};
+}
+// Fold a completed plan before the rolling journal drops its earliest day.
+// Count only explicit checks, including those for days later hidden from Today.
+function finish(m,plan,history){
+ const done=Object.entries(history).filter(([date,h])=>active(plan.date,date)&&h.done?.includes(m)).length;
+ return {aim:plan.coach?.aim||'steady',week:plan.coach?.week||1,done:Math.min(7,done),feedback:'none'};
+}
+function parse(request){
+ return (request.version==='week-2'?root.AydewAdvisor:C).parseRequest(request);
+}
+function local(m,facts,date,coach){
+
  const ctx=C.prepare(m,facts);
  const week=ctx.pools.map(([x])=>x);
- return {source:'local',week,facts:ctx.facts,date};
+ const pref=summary(coach);
+ return {source:'local',week,facts:ctx.facts,date,...(pref?{coach:{...pref,current:'',ideal:'',focus:'',partner:''}}:{})};
 }
 // Keep no old answers or tasks beyond the seven-day journal. For older
 // completions only four bounded counters are needed in the same sealed book.
@@ -23,12 +40,17 @@ function carry(counts,done){
  for(const m of ids)if(done.includes(m))counts[m]=Math.min(280,(counts[m]||0)+1);
 }
 function restore(raw,stamp){
- const out={answers:{},plans:{},pending:{},chosen:[],bank:{},history:{},adult:undefined,dates:{}};
+ const out={reviews:{},answers:{},plans:{},pending:{},chosen:[],bank:{},history:{},adult:undefined,dates:{}};
  if(raw==null)return out;
  C.check(raw.v===1);
  out.look=raw.look||null;
  for(const m of ids){
   const a=raw.answers[m],p=raw.plans[m],r=raw.pending[m];
+  const review=summary(raw.reviews?.[m]);
+  if(review)out.reviews[m]=review;
+  if(p&&age(p.date,stamp)>=7){
+   out.reviews[m]=finish(m,{date:p.date,coach:summary(p.coach)},raw.history);
+  }
   if(a&&retained(raw.dates[m],stamp)){
    out.dates[m]=raw.dates[m];
    const opts=out.answers[m]={};
@@ -39,17 +61,18 @@ function restore(raw,stamp){
    }
   }
   if(p&&retained(p.date,stamp)){
-   const ctx=C.prepare(m,p.facts);
    if(p.source==='live'){
+    const api=p.coach?root.AydewAdvisor:C;
+    const ctx=api.prepare(m,p.facts,p.coach);
     C.check(Array.isArray(p.parts)&&p.parts.length===7);
-    out.plans[m]={source:'live',date:p.date,facts:ctx.facts,parts:p.parts,week:p.parts.map((x,i)=>C.slot(ctx,i+1,x))};
+    out.plans[m]={source:'live',date:p.date,facts:ctx.facts,parts:p.parts,...(p.coach?{coach:p.coach}:{}),week:p.parts.map((x,i)=>api.slot(ctx,i+1,x))};
    }else{
     C.check(p.source==='local');
-    out.plans[m]=local(m,p.facts,p.date);
+    out.plans[m]=local(m,p.facts,p.date,p.coach);
    }
   }
   if(r&&retained(r.date,stamp)&&r.request?.module===m){
-   C.parseRequest(r.request);out.pending[m]=r;
+   parse(r.request);out.pending[m]=r;
   }
  }
  if((out.answers.food||out.answers.move)&&['yes','no','unknown'].includes(raw.adult))out.adult=raw.adult;
@@ -77,7 +100,15 @@ function connect(hooks){
  async function read(){
   const data=await book.read();
   const {stamp}=host.context();
-  hooks.load(restore(data,stamp),stamp);
+  const state=restore(data,stamp);
+  // Remove expired text from disk even if the user only opens the app.
+  if(data&&[...Object.values(data.plans),...Object.values(data.pending)].some(p=>p&&age(p.date,stamp)>=7)){
+   const cleaned={...data,answers:state.answers,dates:state.dates,adult:state.adult,
+    pending:state.pending,chosen:state.chosen,history:state.history,bank:state.bank,reviews:state.reviews,
+    plans:Object.fromEntries(Object.keys(state.plans).map(m=>[m,data.plans[m]]))};
+   await book.save(cleaned);
+  }
+  hooks.load(state,stamp);
   ready=true;blocked=false;
   return true;
  }
@@ -111,5 +142,5 @@ function connect(hooks){
   }
  };
 }
-root.AydewWeekSession=Object.freeze({connect,local,age,active,retained,carry});
+root.AydewWeekSession=Object.freeze({connect,local,age,active,retained,carry,finish,parse});
 })(window);

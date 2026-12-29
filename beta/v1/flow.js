@@ -657,7 +657,7 @@ function privacy(){
  weekToDelete=null;
  dialog('隐私与数据',local?'仅使用测试素材，不发送给 OpenAI。':
  '仅限成年本人。「今日拍照」和「只保存」仅存本机。身材照只在当前页预览。\n\n点「OpenAI 评分」或「保存并评分 · OpenAI」，仅对这张照片评六项。点「OpenAI 生成」才会生成一张理想照，并对原照和理想照评分。\n\n提交前先测试两条线路，不带照片。照片在手机缩小、加密后，只通过选中的一条线路发至 AYDEW 的 Cloudflare 服务，解密后交给 OpenAI 处理，不经过 Mac。备用线路由 Supabase 转发，不解密照片，也不另存副本。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n生成中的点云来自本次预览，不存入相册。耗时仅在本页显示。影像结果在云端加密保留 24 小时。起点、理想照和评分会加密保存在当前浏览器的「我的资料」里，可分别删除。清除网站数据或设备回收存储会丢失本机记录。');
- if(!local)$('sheetBody').querySelector('p').textContent+='\n\n七日计划中，点「OpenAI 生成」后，仅将本项所需的选择加密发至 AYDEW 的 Cloudflare 服务，解密后交给 OpenAI 生成计划，不附照片。备用线路同样由 Supabase 转发加密内容。「本机安排」在手机上完成，不向生成服务提交。';
+ if(!local)$('sheetBody').querySelector('p').textContent+='\n\n七日计划中，点「OpenAI 生成」后，将本页确认的选择、目标及已有的上周反馈加密发至 AYDEW 的 Cloudflare 服务，解密后交给 OpenAI 生成计划，不附照片。可在确认页关闭照片分析文字或另一项计划目标。周计划在本机加密保存，七天后仅保留目标、周次、完成天数和节奏选择作为回顾。备用线路同样由 Supabase 转发加密内容。「本机安排」在手机上完成，不向生成服务提交。';
  if(!validLink||!vault.weekTicket)return;
  const at=revision;
  vault.weekTicket().then(t=>{

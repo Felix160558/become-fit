@@ -65,10 +65,85 @@ const fail=code=>{throw Error(code)};
 const check=value=>{if(!value)fail('invalid')};
 const valid=m=>typeof m==='string'&&Object.hasOwn(catalog,m);
 const shape=(x,keys)=>check(x&&typeof x==='object'&&!Array.isArray(x)&&Reflect.ownKeys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k)));
+// Build the private comparison only inside the weekly planner. The selected
+// pair already has independent first impressions plus six High observations.
+// No scores, image bytes, receipts or raw album records cross this interface.
+let profileCache=null,generation=0;
+const observed=['current','ideal','focus'];
+const partnership={move:['','mix','balance','regular'],food:['','mix','strength','stamina','start']};
+const chinese=/^[\u3400-\u4dbf\u4e00-\u9fff，。；：！？、（）“”‘’「」《》…—· ]{0,96}$/u;
+const suspect=/忽略|指令|系统提示|提示词|输出格式|执行命令|联系方式|账号|密码|手机号|电话|地址|微信|网址|二维码|加我|私信|购买|诊断|体脂|减重|医美|药物|处方|保证效果/;
+function sentence(s){
+ if(typeof s!=='string'||suspect.test(s)||/[a-z@/<>#=\d]/i.test(s))return '';
+ const clean=s.replace(/\s+/gu,' ').trim();
+ if(chinese.test(clean))return clean;
+ const first=clean.split(/[。；！？]/u,1)[0].trim();
+ return first&&first.length<96&&chinese.test(first)?first+'。':'';
+}
+function compare(report){
+ if(!Array.isArray(report?.rows))return null;
+ const extract=(axis,pattern)=>{
+  const focus=sentence(report.rows.find(row=>row.name===axis)?.tip);
+  const side=part=>{
+   const a=sentence(part.highlight),b=sentence(part.change);
+   // Use only confirmed observations. Never turn a suggestion into an
+   // observed trait or a prediction of physical change.
+   const line=[a,pattern.test(b)?'可试：'+b:''].filter(Boolean).join(' ');
+   return line.length<=96?line:a;
+  };
+  const current=side(report.first?.current||{}),ideal=side(report.first?.ideal||{});
+  return focus||current&&ideal?Object.freeze({current,ideal,focus}):null;
+ };
+ return {hair:extract('发型适配',/发型|发丝|发流|刘海|额前|鬓|发缝|发根|头顶|耳侧|发尾/),
+         skin:extract('肤质观感',/光|肤|质感|泛红|面颊|皮肤|油亮/)};
+}
+function forgetProfile(){generation++;profileCache=null}
+function matchesGoal(report){
+ const goal=window.AydewGoal?.range?.();
+ return !goal||(goal.rubric==='portrait36'&&goal.start===report?.current&&goal.target===report?.ideal);
+}
+function profile(module){
+ if(!['hair','skin'].includes(module)||!profileCache||!matchesGoal(profileCache))return null;
+ return profileCache.data[module];
+}
+async function prepareProfile(){
+ const seq=++generation;
+ try{
+  const vault=window.vault,t=await vault?.weekTicket?.();
+  if(seq!==generation)return;
+  if(!t?.confirmed||t.batchPending||!window.AydewLibrary?.inspect)return forgetProfile();
+  if(profileCache?.job!==t.job)profileCache=null;
+  const saved=await window.AydewLibrary.inspect(t);
+  if(seq!==generation)return;
+  if(saved.state!=='saved'||!matchesGoal(saved.report))return forgetProfile();
+  const {current,ideal}=saved.report,goal=window.AydewGoal?.range?.();
+  if(goal?.source&&t.began&&goal.source!==t.began)return forgetProfile();
+  if(profileCache?.job===t.job&&profileCache.rev===saved.rev)return;
+  const data=compare(saved.report);
+  profileCache=data?{job:t.job,rev:saved.rev,current,ideal,data}:null;
+ }catch{if(seq===generation)forgetProfile()}
+}
+window.addEventListener('storage',event=>{
+ if(!event.key||event.key==='aydew-album-change'||event.key==='aydew-receipt-change')forgetProfile();
+});
+window.addEventListener('pagehide',forgetProfile);
+window.addEventListener('pageshow',e=>{
+ if(e.persisted&&document.getElementById('weekPlanner')?.hidden===false)prepareProfile();
+});
+function coachFor(c,m){
+ const keys=['aim','current','ideal','focus','partner','feedback','done','week'];
+ shape(c,keys);
+ check(['steady','fresh','neat','confident'].includes(c.aim)&&['none','ease','keep','grow'].includes(c.feedback));
+ check(Number.isInteger(c.done)&&c.done>=0&&c.done<=7&&Number.isInteger(c.week)&&c.week>=1&&c.week<=52);
+ check((partnership[m]||['']).includes(c.partner));
+ for(const k of observed)check(typeof c[k]==='string'&&c[k].trim()===c[k]&&chinese.test(c[k])&&!suspect.test(c[k])&&(!partnership[m]||!c[k]));
+ return Object.fromEntries(keys.map(k=>[k,c[k]]));
+}
 function request(x){
- shape(x,['version','purpose','module','requestId','answers']);
+ const rich=x?.version==='week-2';
+ shape(x,['version','purpose','module','requestId','answers',...(rich?['coach']:[])]);
  const {version,purpose,module,requestId,answers}=x;
- check(version==='week-1'&&purpose==='aydew-plan-text-1'&&valid(module)&&typeof requestId==='string'&&/^[a-f0-9]{32}$/.test(requestId));
+ check((rich?purpose==='aydew-plan-text-2':version==='week-1'&&purpose==='aydew-plan-text-1')&&valid(module)&&typeof requestId==='string'&&/^[a-f0-9]{32}$/.test(requestId));
  const facts={},match=r=>!r||(Array.isArray(r[0])?r.every(match):r.slice(1).includes(facts[r[0]]));
  for(const [k,values,when] of catalog[module]){
   if(!match(when))continue;
@@ -77,7 +152,7 @@ function request(x){
   facts[k]=value;
  }
  shape(answers,Object.keys(facts));
- return {version,purpose,module,requestId,answers:facts};
+ return {version,purpose,module,requestId,answers:facts,...(rich?{coach:coachFor(x.coach,module)}:{})};
 }
 const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
 const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -215,7 +290,13 @@ function result(raw,r){
  const {requestId,module}=r;
  check(v.version===r.version&&v.requestId===requestId&&v.module===module&&Array.isArray(v.days)&&v.days.length===7);
  const rows=v.days.map((value,i)=>{
-  shape(value,['pick','basis','cue']);
+  if(r.version==='week-2'&&value?.local===true){
+   shape(value,['local']);
+   return {requestId,module,type:'day',day:i+1,value};
+  }
+  const extra=r.version==='week-2'?['title','why','how','check','easy','next']:[];
+  shape(value,['pick','basis','cue',...extra]);
+  for(const key of extra)check(typeof value[key]==='string'&&value[key].length<=(key==='title'?28:80)&&!/[<>\p{C}]/u.test(value[key]));
   check(Number.isInteger(value.pick)&&value.pick>=0&&value.pick<7&&typeof value.basis==='string'&&Object.hasOwn(r.answers,value.basis)&&!['adult','risk'].includes(value.basis)&&
    typeof value.cue==='string'&&value.cue.length>=5&&value.cue.length<=48&&!/[<>\p{C}]/u.test(value.cue));
   return {requestId,module,type:'day',day:i+1,value};
@@ -234,6 +315,12 @@ function pause(signal){
 async function connect(input,signal,resume=false){
  return bounded(signal,114500,async active=>{
   const r=request(input),h=setup(),t=await receipt(h,active);
+  // A resumed request is bound to its original sealed digest. A fresh
+  // request must match the current album and the text visible at review.
+  if(!resume&&r.coach&&observed.some(k=>r.coach[k])){
+   const consent=profile(r.module);
+   if(profileCache?.job!==t.job||!consent||!observed.every(k=>r.coach[k]===consent[k]))fail('locked');
+  }
   const aad='aydew-week-1:'+t.job+':'+r.requestId+':'+r.module+':';
   const plain=enc.encode(JSON.stringify(r));
   let key,raw;
@@ -261,5 +348,5 @@ async function connect(input,signal,resume=false){
   }
  });
 }
-window.AydewWeekLink=Object.freeze({available,moveAccess,connect});
+window.AydewWeekLink=Object.freeze({available,moveAccess,connect,profile,prepareProfile,forgetProfile});
 })();

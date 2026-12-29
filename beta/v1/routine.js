@@ -145,7 +145,7 @@ window.AydewRoutine=(()=>{
    addEventListener('online',failed,{once:true});
    w.onload=()=>done(true);
    w.onerror=failed;
-   w.src='../daily/choose/index.html?v=week53';
+   w.src='../daily/choose/index.html?v=week67';
    byId('shell').append(w);
   });
   pendingWeek=pending;
@@ -155,6 +155,7 @@ window.AydewRoutine=(()=>{
  async function openWeek(button,module=null,offset=0){
   if(!active()||button?.disabled||!button||weekly&&!weekly.hidden)return;
   const seq=++attempt;
+  window.AydewWeekLink?.prepareProfile?.();
   // WebKit may never fire load/error for a dropped subframe navigation.
   if(pendingWeek&&performance.now()-beganLoad>850&&returnTo===button)cancelLoad?.();
   unblock();returnTo=button;
@@ -237,7 +238,7 @@ window.AydewRoutine=(()=>{
   if(active()&&frame?.contentDocument?.querySelector('#home[data-restoring="retry"]'))primeWeek();
  });
  function clearWeek(){
-  latest=null;closeWeek(true);
+  latest=null;window.AydewWeekLink?.forgetProfile?.();closeWeek(true);
   if(!bookLoading)bookLoading=new Promise((resolve,reject)=>{
    const s=document.createElement('script');
    s.onload=resolve;s.onerror=reject;s.src='../daily/choose/book.js';
@@ -334,6 +335,7 @@ window.AydewRoutine=(()=>{
  }
  const week=Object.freeze({
   earned,
+  profile:module=>active()?window.AydewWeekLink?.profile?.(module):null,
   measure:prev=>window.AydewAscent?.advance(prev,latest),
   project:(counts,done,s)=>window.AydewAscent?.map(window.AydewAscent.read(),counts,done,s),
   growth:()=>weekView()?.growth?.()||null,
