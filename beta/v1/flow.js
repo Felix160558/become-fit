@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id),ui=$('scene'),shell=$('shell'),movie=$('movie'),sheet=$('sheet');
 const svg=icon=>`<svg aria-hidden="true"><use href="#${icon}"></use></svg>`;
 const b=(id,name,cl='')=>`<button type="button" data-do="${id}" class="${cl}">${name}</button>`;
-let filmId=0,startY=0,ended=false,watchdog,skipClick=false,filmStart;
+let filmId=0,startY=0,ended=false,watchdog,skipClick=false;
 const reduced=matchMedia('(prefers-reduced-motion:reduce)');
 // Begin decoding offscreen. Only bound a wait once the user needs the page,
 // so a slow download during playback cannot prematurely open the next screen.
@@ -30,42 +30,37 @@ function prepareCamera(){
  // later pages are never on the path to enabling the camera controls.
  return cameraReady??=Promise.allSettled(firstCamera.map(loadArt));
 }
-async function finishFilm(enter=false){
+// Keep the approved 60 fps master intact. Its busiest 0.5 s uses ~7 MB.
+// Buffer to completion so a quiet first second cannot mask a later stall.
+const openingAsset='v1/dawn-master-1080.mp4',openingBytes=44547153;
+let filmResource=null,filmRequest=null,resumeFilm=null;
+function releaseFilm(){
+ movie.removeAttribute('src');
+ movie.load();
+ if(filmResource)URL.revokeObjectURL(filmResource);
+ filmResource=null;
+}
+async function finishFilm(tap=null){
  if(stage!=='intro'||ended)return;
- ended=true;filmCanSpare=null;clearTimeout(watchdog);clearTimeout(filmStart);
+ ended=true;filmCanSpare=resumeFilm=null;clearTimeout(watchdog);
  const id=++filmId,film=$('film');
+ filmRequest?.abort();filmRequest=null;
  document.removeEventListener('visibilitychange',filmVisibility);
- movie.onloadedmetadata=movie.onprogress=movie.oncanplay=movie.oncanplaythrough=movie.onerror=movie.ontimeupdate=movie.onended=null;
- movie.pause();film.inert=true;
- // Keep the last decoded frame up until its matching still is ready.
+ movie.onplaying=movie.onerror=movie.ontimeupdate=movie.onended=null;
+ movie.pause();film.inert=true;dismissNotice();
  const ready=await within(prepareCover(),3200);
  if(id!==filmId||stage!=='intro')return;
  $('arrival').classList.toggle('ready',ready);
  film.classList.toggle('finished',movie.ended);
  film.classList.add('out');
  to('arrival');
- if(enter)$('enter').click();
+ // Forward only the actual tap on the already visible button in the film.
+ if(tap?.isTrusted)activateEntry(tap);
  setTimeout(()=>{
   if(id!==filmId||stage==='intro')return;
   film.hidden=true;
-  if(movie.hasAttribute('src')){movie.removeAttribute('src');movie.load()}
+  if(movie.hasAttribute('src'))releaseFilm();
  },reduced.matches?5:360);
-}
-function compactFilm(){
- const link=navigator.connection;
- if(link?.saveData||/2g|3g/.test(link?.effectiveType||''))return true;
- // The 60 fps film needs headroom for the dense point-cloud passages.
- if(link?.downlink>0)return link.downlink<7;
- // Safari often doesn't report a downlink. Use only a substantial uncached
- // transfer from this site covering the current page load, never a test file.
- const timings=performance.getEntriesByType?.('resource')||[];
- const assets=timings.filter(e=>e.name.startsWith(location.origin+'/')&&e.transferSize>0&&e.responseEnd>e.responseStart);
- return assets.some(e=>{
-  const ms=e.responseEnd-e.responseStart;
-  if(e.transferSize<64000||ms<160)return false;
-  const bytes=assets.reduce((n,a)=>n+(a.responseStart<e.responseEnd&&a.responseEnd>e.responseStart?a.transferSize:0),0);
-  return bytes*.008/ms<6;
- });
 }
 function intro(){
  const id=++filmId,film=$('film');
@@ -73,102 +68,102 @@ function intro(){
  $('header').hidden=true;ui.hidden=true;
  prepareCover();
  if(reduced.matches)return finishFilm();
- let started=false,hinted=false,source=0;
- const armFilm=()=>{
+ const live=()=>id===filmId&&stage==='intro'&&!ended;
+ let state='loading',attempt=0;
+ const hint=(text,sticky=false)=>{
+  if(!live()||document.hidden)return;
+  notice(text);
+  if(sticky)clearTimeout(toast);
+ };
+ const watch=()=>{
   clearTimeout(watchdog);
-  if(document.hidden||id!==filmId)return;
-  // A stall is not an ending. Retry in place; never restart a visible film.
+  if(!live()||document.hidden)return;
   watchdog=setTimeout(()=>{
-   if(document.hidden||id!==filmId||stage!=='intro')return;
-   if(!movie.currentTime&&movie.readyState<2&&movie.src.includes('dawn-phone'))return load(true);
-   if(!hinted){hinted=true;notice('影片加载较慢，可上滑跳过')}
-   if(movie.paused){started=false;play()}
-   armFilm();
+   if(!live()||document.hidden)return;
+   if(state==='loading')hint('影片加载较慢，可上滑跳过');
+   else if(state==='playing'&&movie.paused)play();
   },7800);
  };
- const play=async()=>{
-  if(started||stage!=='intro'||id!==filmId||document.hidden)return;
-  started=true;clearTimeout(filmStart);
-  const token=source;
+ function retry(){
+  if(!live())return;
+  state='retry';clearTimeout(watchdog);
+  hint('开场未加载完成，轻触重试',true);
+ }
+ async function play(){
+  if(!live()||document.hidden||!filmResource||state==='loading'||state==='retry')return;
+  const token=attempt;
+  state='playing';
   try{await movie.play()}catch{
-   if(token!==source||document.hidden||stage!=='intro'||id!==filmId||movie.error||!movie.paused)return;
-   // Some devices disallow even silent autoplay. Never strand a paused poster.
-   if(!movie.currentTime)return finishFilm();
-   started=false;
+   if(!live()||document.hidden||token!==attempt||!movie.paused||state==='retry')return;
+   if(movie.error)return retry();
+   state='tap';clearTimeout(watchdog);
+   hint('轻触播放开场',true);
   }
- };
- const ahead=()=>{
-  const ranges=movie.buffered;
-  const t=movie.currentTime;
-  for(let i=0;i<ranges.length;i++){
-   if(ranges.start(i)<=t+.05&&ranges.end(i)>t)return ranges.end(i)-t;
-  }
-  return 0;
- };
- filmCanSpare=()=>{
-  if(id!==filmId||movie.paused||movie.readyState<3)return false;
-  const buffered=ahead(),left=movie.duration-movie.currentTime;
-  return buffered>=left-.1||buffered>=7&&movie.currentTime>=1.8;
- };
- const buffered=()=>{
-  // WebKit can hold its visible range at 2.30 s until playback starts.
-  if(movie.readyState>=3&&(ahead()>=1.9||movie.readyState===4||movie.networkState===1))play();
- };
- const load=lite=>{
-  const token=++source;
-  started=false;armFilm();clearTimeout(filmStart);
-  // Without a network estimate, measure only the startup of this video.
-  // Switch before the first frame, never interrupt a playing clip.
-  movie.onloadedmetadata=()=>{
-   clearTimeout(filmStart);
-   filmStart=setTimeout(()=>{
-    if(token!==source||id!==filmId||document.hidden||started||movie.currentTime)return;
-    if(lite||movie.networkState===1||movie.readyState>=3)return play();
-    if(!lite&&movie.networkState===2)load(true);
-   },lite?540:1900);
-  };
-  movie.src=lite?'v1/dawn-compact.mp4?v=77':'v1/dawn-phone.mp4?v=77';
-  // Metadata-only browsers may need an explicit play request.
-  filmStart=setTimeout(()=>{
-   if(movie.networkState===1)play();
-   else buffered();
-  },760);
- };
- movie.onerror=()=>{
-  if(id!==filmId)return;
-  if(!movie.currentTime&&movie.src.includes('dawn-phone'))load(true);
-  else finishFilm();
- };
- movie.onended=()=>{if(id===filmId)finishFilm()};
- movie.onprogress=movie.oncanplay=movie.oncanplaythrough=buffered;
+ }
+ async function prepare(){
+  if(!live()||filmRequest)return;
+  const token=++attempt,request=new AbortController();
+  filmRequest=request;state='loading';dismissNotice();watch();
+  if(filmResource){movie.onerror=null;releaseFilm()}
+  try{
+   // This versioned public asset is the only file cached here. No invitation
+   // or user data is used. A retry bypasses any incomplete browser cache.
+   const res=await fetch(openingAsset,{cache:token===1?'force-cache':'reload',
+    credentials:'omit',mode:'same-origin',referrerPolicy:'no-referrer',signal:request.signal});
+   if(res.status!==200)throw Error('media');
+   const data=await res.blob();
+   if(!live()||token!==attempt)return;
+   if(data.size!==openingBytes)throw Error('incomplete');
+   filmResource=URL.createObjectURL(data);
+   movie.onerror=()=>{if(live()&&token===attempt)retry()};
+   movie.src=filmResource;
+   state='ready';dismissNotice();
+   play();
+  }catch{
+   if(live()&&token===attempt)retry();
+  }finally{if(filmRequest===request)filmRequest=null}
+ }
+ filmCanSpare=()=>live()&&!!filmResource&&state==='playing'&&!movie.paused;
+ movie.onplaying=()=>{if(live()){dismissNotice();warmArtwork()}};
  movie.ontimeupdate=()=>{
-  if(stage!=='intro'||id!==filmId||!movie.currentTime)return;
-  if(hinted){hinted=false;dismissNotice()}
-  armFilm();
-  if(document.hidden)return;
+  if(!live()||!movie.currentTime||state!=='playing')return;
+  watch();
   if(coverPainted&&filmCanSpare?.())warmArtwork();
  };
+ movie.onended=()=>{
+  if(!live()||!movie.ended||state!=='playing')return;
+  if(movie.currentTime<15.95)return retry();
+  finishFilm();
+ };
+ resumeFilm=()=>{
+  if(!live()||document.hidden)return;
+  if(state==='retry')return prepare();
+  if(state!=='loading'&&movie.paused)play();
+ };
  filmVisibility=()=>{
-  if(id!==filmId||stage!=='intro')return;
+  if(!live())return;
   if(document.hidden){clearTimeout(watchdog);movie.pause();return}
-  armFilm();
-  if(movie.paused){started=false;play()}
+  if(state==='retry')return hint('开场未加载完成，轻触重试',true);
+  if(state==='tap')return hint('轻触播放开场',true);
+  watch();
+  if(movie.paused)play();
  };
  document.addEventListener('visibilitychange',filmVisibility);
- movie.muted=true;load(compactFilm());
+ movie.muted=true;
+ prepare();
 }
 $('film').addEventListener('touchstart',e=>{startY=e.changedTouches[0].clientY},{passive:true});
 $('film').addEventListener('touchend',e=>{if(startY-e.changedTouches[0].clientY>32){skipClick=true;finishFilm();setTimeout(()=>skipClick=false,120)}},{passive:true});
 $('film').onclick=e=>{
- if(skipClick||ended||stage!=='intro')return;
+ if(!e.isTrusted||skipClick||ended||stage!=='intro'||document.hidden)return;
  // Once the caption is fully formed the film already looks like home.
  // Honour a deliberate tap there, even during the last glint and hold.
- if(movie.currentTime>=12.94){
+ if(!movie.paused&&!movie.seeking&&movie.readyState>=2&&movie.currentTime>=12.94){
   const r=movie.getBoundingClientRect();
   if(Math.abs(e.clientX-r.left-r.width*.5)<=r.width*.3325&&
-     Math.abs(e.clientY-r.top-r.height*.8323846)<=Math.max(22,r.width*.075))return finishFilm(true);
+     Math.abs(e.clientY-r.top-r.height*.8323846)<=Math.max(22,r.width*.075))return finishFilm(e);
  }
- if(movie.paused){clearTimeout(filmStart);movie.play().catch(()=>{})}
+ resumeFilm?.();
 };
 $('film').onkeydown=e=>{if(['ArrowUp','Escape','Enter'].includes(e.key))finishFilm()};
 // Only bundled display resources. Never construct a diary, start the camera,
@@ -255,7 +250,7 @@ function endCrossing(){
  $('arrival').inert=false;
  $('arrival').hidden=stage!=='arrival';
 }
-bindEntry($('enter'),null,async()=>{
+const activateEntry=bindEntry($('enter'),null,async()=>{
  if(stage!=='arrival'||document.hidden)return;
  $('arrival').inert=true;
  await within(prepareCamera());
@@ -440,17 +435,19 @@ function bindEntry(button, still, proceed) {
     cancel();
     proceed();
   }
-  button.addEventListener('click',event=>{
-    if (event.defaultPrevented || event.button>0 || event.ctrlKey || event.metaKey ||
+  function activate(event){
+    if (!event.isTrusted || stage!=='arrival' || document.hidden || event.defaultPrevented || event.button>0 || event.ctrlKey || event.metaKey ||
         event.altKey || event.shiftKey) return;
     event.preventDefault();
     if (skipClick || timer !== undefined || button.hidden || button.closest('[hidden],[inert]')) return;
     if (motion.matches) return proceed();
     release(event);
     timer=setTimeout(finish,Math.min(280,duration));
-  });
+  }
+  button.addEventListener('click',activate);
   for (const name of ['pagehide','popstate']) window.addEventListener(name,cancel);
   motion.addEventListener?.('change',()=>{ if (motion.matches) finish(); });
+  return activate;
 }
 function asJpeg(canvas,q){
  return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error()),'image/jpeg',q));
@@ -542,7 +539,7 @@ function enteredEdition(){
  try{if(Number(localStorage.getItem(editionKey))>=Number(entryEdition))return true}catch{}
  try{return Number(sessionStorage.getItem(editionKey))>=Number(entryEdition)}catch{return false}
 }
-const clean=location.pathname+'?v=64&pilot='+id+'&batch=1&until='+until/1000;
+const clean=location.pathname+'?v='+(entryEdition||'64')+'&pilot='+id+'&batch=1&until='+until/1000;
 const proof=o=>/^[a-f0-9]{64}$/.test(o?.invite)&&/^[a-f0-9]{64}$/.test(o?.permit);
 let pass={invite:hash.get('join'),permit:hash.get('ticket')};
 // For the installation QR only, keep its fragment through Add to Home
