@@ -3,18 +3,9 @@
 #shell #scene .capture.preview .bar.photo-actions{left:10cqw;right:10cqw;grid-template-columns:1fr 1.7fr;gap:4cqw}
 #shell #scene .capture.preview .bar .pill{padding:0 4px;white-space:nowrap;font-size:clamp(15px,4.3cqw,19px);letter-spacing:.045em;text-indent:0}
 #shell #scene .capture.preview .bar [data-do=generate].pill{background:linear-gradient(115deg,#fffbf0ad,#fae4b980)}
-/* Only body preview and local mock mode retain an inline status. */
-.use-hint {
- position:absolute;left:3%;right:3%;bottom:calc((var(--base) - 18px) * .52);
- color:#344e60;line-height:18px;font-size:clamp(11px,3cqw,13px);text-align:center;
- letter-spacing:.018em;text-shadow:0 1px 5px white;text-wrap:balance;
-}
 @container (max-height:690px){
  #shell #scene:has(#track){--base:43px}
  #shell #scene .capture .bar.photo-actions{bottom:var(--base)}
-}
-@container (max-width:344px){
- .use-hint{letter-spacing:0;font-size:10.6px;left:1%;right:1%}
 }
 .issue{padding:0 8cqw 8cqh;text-align:center}
 .issue .nexts{margin-top:5cqh;width:100%}

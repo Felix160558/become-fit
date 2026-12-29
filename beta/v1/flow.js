@@ -286,7 +286,6 @@ function capture(){
   if(!water.src)water.src='v1/C.webp';
   return;
  }
- const hint=face?(local?'仅限测试素材':''):'仅在本机查看';
  const addPhoto=`<button type="button" class="pill" data-do="library" aria-label="添加照片">${svg('add-photo')}</button>`;
  const alt=face?'正脸，目视镜头':'正面站立，从头到脚完整入镜';
  const photos=(face?['M','F']:['full0','full1']).map((k,i)=>`<img src="v1/${k}.webp" alt="${alt}，示例${i+1}" draggable="false">`).join('');
@@ -294,10 +293,10 @@ function capture(){
  <div class="dots"><button aria-label="示例一" data-i="0"></button><button aria-label="示例二" data-i="1"></button></div>`;
  ui.innerHTML=`<div class="surface capture">${sample}
 
- <div class="bar photo-actions add-photo">${addPhoto}</div>${hint?'<div id="useHint" class="use-hint">'+hint+'</div>':''}</div>`;
+ <div class="bar photo-actions add-photo">${addPhoto}</div></div>`;
  if(!water.src)water.src='v1/C.webp';
  const add=ui.querySelector('[data-do=library]');
- if(hint)add.setAttribute('aria-describedby','useHint');
+ if(local&&face)add.setAttribute('aria-description','仅限测试素材');
  bindPhotoGlass(add);
 
  const track=$('track'),dots=ui.querySelectorAll('.dots button');
@@ -831,7 +830,7 @@ function render(){
  if(stage==='capture'){capture();warmArtwork();return}
  if(stage==='today')return dayCamera();
  if(stage==='body'){
-  ui.innerHTML='<div class="surface review"><div class="frame"><img alt="本次身材预览"></div><p class="note">仅在本机查看</p><div class="bar choose">'+b('again','重选','pill')+b('face','返回颜值','pill')+'</div></div>';
+  ui.innerHTML='<div class="surface review"><div class="frame"><img alt="本次身材预览"></div><div class="bar choose">'+b('again','重选','pill')+b('face','返回颜值','pill')+'</div></div>';
   ui.querySelector('img').src=bodyPreview;return;
  }
  if(stage==='pair'){drawPair();warmArtwork();return}

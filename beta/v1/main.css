@@ -51,7 +51,7 @@ header{position:absolute;top:calc(var(--top) + clamp(5px,3.1cqh,34px));left:6.1c
 .review .frame>img,.visual img{width:100%;height:100%;object-fit:contain}
 .review .frame,.visual{background:#f8f9fae6}
 .note{text-align:center;font-size:clamp(12px,3.58cqw,15px);letter-spacing:.035em;line-height:1.7;margin-top:20px;color:#405a6a}
-.review .note{max-width:88%}.review{padding-bottom:calc(var(--bh) + var(--base))}
+.review{padding-bottom:calc(var(--bh) + var(--base))}
 .sheetText{font-size:14px;line-height:1.85;color:#455f70;margin-bottom:14px}
 dialog{margin:auto;color:var(--ink);border:none;border-radius:25px;background:#fbfcfb;width:min(86vw,364px);padding:25px 24px 10px;box-shadow:0 12px 60px #183d5426;max-height:85dvh;overflow:auto}
 dialog[open]{animation:in .36s var(--ease)}
