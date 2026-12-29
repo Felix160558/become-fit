@@ -176,9 +176,9 @@ const firstCamera=['v1/M.webp','v1/C.webp','v1/B.webp'];
 const examples=[...firstCamera,'v1/F.webp'],afterFace=['v1/B.webp','v1/full0.webp','v1/full1.webp'];
 const diaryArt=['../assets/alpine.webp','../daily/art/morning.webp'];
 const diaryFiles=[
- '../daily/choose/surface.css?v=week68','../daily/goal.js?v=28',
- ...['questions.js?v=42','plan.js?v=42','contract.js','advisor.js?v=week67',
-     'stream.js?v=week68','places.js','book.js','session.js?v=week68','view.js?v=week69']
+ '../daily/choose/surface.css?v=week75','../daily/goal.js?v=28',
+ ...['questions.js?v=week75','plan.js?v=42','contract.js','advisor.js?v=week75','program.js?v=week75',
+     'stream.js?v=week75','places.js','book.js','session.js?v=week75','view.js?v=week75']
     .map(file=>'../daily/choose/'+file),
  '../invite.js?v=20','../daily/song.woff2?v=28'
 ];

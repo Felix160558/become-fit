@@ -70,8 +70,16 @@ window.AydewRoutine=(()=>{
   const blocked=p.safe==='no'||p.adult==='no';
   if(blocked||p.foodSafe==='no'||p.block?.trim?.())limited.push('food');
   if(blocked||p.moveSafe==='no'||p.injury?.trim?.()||record.trainingPaused||
-     ['pain','rest'].includes(today.energy)||today.stop)limited.push('move');
-  return {stamp,prefill,limited};
+     ['pain','rest'].includes(today.energy)||today.stop||today.rating==='pain')limited.push('move');
+  // The planner receives only a display hint, never an entry, diagnosis,
+  // sleep record or past exercise. Nothing here is a remote preference.
+  const previous=new Date(stamp+'T12:00:00');
+  previous.setDate(previous.getDate()-1);
+  const last=record.d?.[date(previous)];
+  const trained=last?.done?.push||last?.done?.exercise&&last.records?.exercise?.strength;
+  const moveToday=today.done?.exercise||today.done?.push?'complete':
+    today.energy==='tired'||today.sleepFeel==='poor'?'light':trained?'recover':today.short?'brief':'';
+  return {stamp,prefill,limited,moveToday};
  }
  function weekInsets(){
   if(!weekView())return;
@@ -145,7 +153,7 @@ window.AydewRoutine=(()=>{
    addEventListener('online',failed,{once:true});
    w.onload=()=>done(true);
    w.onerror=failed;
-   w.src='../daily/choose/index.html?v=week69';
+   w.src='../daily/choose/index.html?v=week75';
    byId('shell').append(w);
   });
   pendingWeek=pending;

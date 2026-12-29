@@ -33,7 +33,7 @@ const route='/api/aydew/plan';
 const requestId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
 function create(module,facts,coach){
  const rich=beta&&!!coach&&typeof host.profile==='function';
- const api=rich?root.AydewAdvisor:C;
+ const api=rich&&module!=='hair'&&root.AydewProgram?root.AydewProgram:rich?root.AydewAdvisor:C;
  const context=api.prepare(module,facts,coach);
  const request={version:api.version,purpose:api.purpose,module,requestId:requestId(),answers:context.facts,...(rich?{coach:context.coach}:{})};
  return {request,context};
@@ -78,12 +78,12 @@ async function read(job,onCard,signal,resume=false){
     if(record.type==='done'){
      C.shape(record,['requestId','module','type']);
      C.check(week.length===7&&!buffer.trim());
-     return {state:'ready',source:beta?'live':mode,week,parts,facts:context.facts,...(request.coach?{coach:request.coach}:{})};
+     return {state:'ready',source:beta?'live':mode,week,parts,facts:context.facts,...(request.coach?{coach:request.coach}:{}),...(context.program?{format:request.version}:{})};
     }
     if(record.type==='error')throw Error(record.code==='locked'?'locked':'incomplete');
     C.shape(record,['requestId','module','type','day','value']);
     C.check(record.type==='day'&&record.day===week.length+1);
-    const card=(request.version==='week-2'?root.AydewAdvisor:C).slot(context,record.day,record.value);
+    const card=(context.program?root.AydewProgram:request.version==='week-2'?root.AydewAdvisor:C).slot(context,record.day,record.value);
     parts.push(record.value);week.push(card);onCard(card);
    }
    C.check(buffer.length<=4096);

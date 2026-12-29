@@ -43,6 +43,7 @@ const partner=m=>m==='food'?'move':m==='move'?'food':'';
 const reviewing=m=>guided&&reviews[m]&&!plans[m]&&!pending[m]&&!jobs[m];
 
 let stamp=beta?host.context().stamp:null,locked=[],bank={},history={},pending={},dates={},memoryOnly=false,ready=!beta;
+let moveToday='';
 const index=(m=id)=>beta&&plans[m]?.date?session.age(plans[m].date,stamp):0;
 const running=m=>plans[m]&&(!beta||session.active(plans[m].date,stamp));
 const upcoming=m=>beta&&[plans[m]?.date,pending[m]?.date,dates[m]].find(d=>d>stamp);
@@ -59,7 +60,7 @@ function load(data,now){
  edition=data.edition||0;
  for(const m of data.parked||[]){parked[m]=plans[m];delete plans[m]}
  for(const m of data.chosen)chosen.add(m);
- locked=host.context().limited;
+ const ctx=host.context();locked=ctx.limited;moveToday=ctx.moveToday||'';
  restoreMarks();ready=true;look=data.look??null;measure(false);
  home();
  if(pendingScreen){
@@ -74,16 +75,17 @@ function restoreMarks(){
 function snapshot(){
  const week={};
  for(const [m,p] of Object.entries({...parked,...plans})){
-  week[m]={date:p.date,source:p.source,facts:p.facts,parts:p.parts,coach:p.coach};
+  week[m]={date:p.date,source:p.source,facts:p.facts,parts:p.parts,coach:p.coach,...(p.format?{format:p.format}:{}),...(p.tier?{tier:p.tier}:{})};
  }
  // Visibility, edits and a paused activity cannot undo a saved check.
  // Only toggleDaily writes done, including an explicit undo.
- history[stamp]={done:history[stamp]?.done||[],stronger,bloom:!!history[stamp]?.bloom};
+ const mode=history[stamp]?.moveMode;
+ history[stamp]={done:history[stamp]?.done||[],stronger,bloom:!!history[stamp]?.bloom,...(mode?{moveMode:mode}:{})};
  return {v:1,edition,parked:Object.keys(parked),reviews,answers,dates,adult,plans:week,pending,chosen:Array.from(chosen),bank,history,look};
 }
 function storageFailure(){
  memoryOnly=true;
- if(!ready){locked=host.context().limited;ready=true;home()}
+ if(!ready){const ctx=host.context();locked=ctx.limited;moveToday=ctx.moveToday||'';ready=true;home()}
  note('无法保存到这台设备。已保留原记录。');
 }
 const journal=beta?session.connect({snapshot,load,failed:storageFailure}):null;
@@ -91,7 +93,8 @@ const stash=()=>journal?.persist();
 function refreshDay(){
  if(!beta||!ready)return false;
  const ctx=host.context();
- if(ctx.stamp===stamp&&same(locked,ctx.limited))return false;
+ if(ctx.stamp===stamp&&same(locked,ctx.limited)&&(ctx.moveToday||'')===moveToday)return false;
+ moveToday=ctx.moveToday||'';
  locked=ctx.limited;stamp=ctx.stamp;let expired=false;
  for(const m of ids){
   if(parked[m]&&!session.retained(parked[m].date,stamp)){delete parked[m];expired=true}
@@ -100,7 +103,7 @@ function refreshDay(){
    const review=reviews[m]=session.finish(m,plans[m],history);
    // A pending tick belongs to the old week. Show the committed count
    // until its transaction settles, even across a calendar jump.
-   if(saving?.m===m&&session.active(plans[m].date,saving.date)){
+   if(saving?.m===m&&session.active(plans[m].date,saving.date)&&session.countsForReview(m,plans[m],saving.date,history[saving.date])){
     saving.fold={review,done:review.done};
     review.done+=saving.wasDone?1:-1;
    }
@@ -123,6 +126,7 @@ function refreshDay(){
 }
 function install(m,plan){
  if(beta){
+  if(m==='move'&&plan.format==='week-3')plan=window.AydewProgram.advance(plan,reviews[m]);
   plan.date=stamp;delete pending[m];dates[m]=stamp;
   chosen.add(m);eligibility=null;
   delete parked[m];
@@ -153,11 +157,17 @@ function readOnly(m){
 }
 
 let stronger=false;
-const present=(m,t,i)=>m==='move'&&i===index(m)&&stronger&&t?.extra?
- {...t,title:t.extra.title,note:t.extra.note+t.note}:t;
+function present(m,t,i){
+ if(m!=='move'||!t||i!==index(m))return t;
+ if(t.kind){
+  const mode=moveToday==='complete'?moveToday:history[stamp]?.moveMode||moveToday;
+  return mode?window.AydewProgram.today(t,plans[m].facts,mode):t;
+ }
+ return stronger&&t.extra?{...t,title:t.extra.title,note:t.extra.note+t.note}:t;
+}
 // The provider's short headline can be generic. Always lead with the
 // action corresponding to the selected branch, even with an empty AI cue.
-const headline=(m,x,i=index(m))=>beta&&plans[m]&&(m==='hair'||m==='skin')?
+const headline=(m,x,i=index(m))=>x.meals?x.meals.map(t=>t.short).join(' · '):beta&&plans[m]&&(m==='hair'||m==='skin')?
  dailyTask(m,x,plans[m].facts,i)[0]:x.title;
 const current=(m=id)=>!blocked(m)&&present(m,plans[m]?.week[index(m)],index(m));
 // Scene, diary and finish share one projection. Exclude the optimistic
@@ -352,18 +362,19 @@ const accessReasons={
  invalid:'未能确认在线资格，请重新检查。',
  network:'暂时没连上服务。选择已保留，点生成可重试。'
 };
+const reactionLabel=(m,key)=>m==='move'&&key==='grow'?'想小幅进阶':reactions[key];
 function reflect(){
  const r=reviews[id];
  const choices=Object.entries(reactions).map(([key,label])=>btn('reflect.'+key,
-  '<span>'+label+'<small>'+route(id,key)+'</small></span>'+right,'glass answer','aria-pressed="'+(key===r.feedback)+'"')).join('');
- draw('reflect',sub(Q.goals[id]+'　·　七天回顾','上期打卡 '+r.done+' 天',
-  (r.done?'记录只代表打卡。':'没打卡也可以继续。')+'下一周，想怎么安排？')+
+  '<span>'+reactionLabel(id,key)+'<small>'+route(id,key)+'</small></span>'+right,'glass answer','aria-pressed="'+(key===r.feedback)+'"')).join('');
+ draw('reflect',sub(Q.goals[id]+'　·　七天回顾',(id==='move'&&r.training?'训练打卡 ':'上期打卡 ')+r.done+' 天',
+  (id==='move'&&r.training?'恢复日不计入训练。':r.done?'记录只代表打卡。':'没打卡也可以继续。')+'下一周，想怎么安排？')+
   '<div class="options">'+choices+'</div><p class="caption">反馈保存在本机。选择在线生成时才会随本项提交。</p>'+link('home','稍后再看'));
 }
 function route(m,key){
  const paths={
   food:['留一个容易找到的搭配，忙时少做选择。','按原来的用餐时机搭配。','换个用餐场景，也试着认出同样的搭配。'],
-  move:['累了就提前结束，不补练。','保持原来的节奏，恢复日照常休息。','关注动作是否平稳，先不加量。'],
+  move:['累了就提前结束，不补练。','保持原来的节奏，恢复日照常休息。','完成计划、恢复好且还有余力，才尝试小幅进阶。'],
   hair:['只整理最在意的一处。','沿用最顺手的打理方式。','出门后再看，哪里最容易散开？'],
   skin:['少改动，先看哪一步最舒服。','维持熟悉、舒服的步骤。','同一时段再观察，看看是否更舒服。']
  };
@@ -494,7 +505,7 @@ function phoneMake(local){
  if(!local&&(!approved||approval(info,coach)!==approved||!journal.available()))return review();
  approved='';day=0;openedDay=-1;
  if(local){
-  abort(m);install(m,session.local(m,info.facts,stamp,coach));return result();
+  abort(m);install(m,session.local(m,info.facts,stamp,coach,beta&&guided));return result();
  }
  eligibility=null;let job;
  try{job=stream.create(m,info.facts,coach)}
@@ -533,13 +544,19 @@ async function toggleDaily(m){
  try{
   const allDone=!wasDone&&ids.every(x=>!chosen.has(x)||!current(x)||completed.has(x));
   const record=history[date]??={done:[]},first=allDone&&!record.bloom;
-  const previous=record.done;
+  const previous=record.done,priorMode=record.moveMode;
+  if(m==='move'){
+   const adjusted=current(m)?.moveMode;
+   if(wasDone||!adjusted)delete record.moveMode;
+   else record.moveMode=adjusted;
+  }
   record.done=wasDone?previous.filter(x=>x!==m):[...new Set([...previous,m])];
   if(first)record.bloom=true;
   const ok=await stash();
   if(saving!==token)return false;
   if(!ok){
    history[date].done=previous;
+   if(priorMode)history[date].moveMode=priorMode;else delete history[date].moveMode;
    if(first)history[date].bloom=false;
   }
   if(stamp!==date){
@@ -727,7 +744,7 @@ function localGuide(x,f){
  const reason={
   hair:'先试「'+chosen+'」，松手后看自然落点，再决定是否保留这个造型。',
   skin:'你在意的是「'+chosen+'」。先稳定日常步骤，才容易分辨哪一步让你舒服。',
-  food:'围绕「'+chosen+'」，先把这一餐放到你平时能做到的场景里。',
+  food:'围绕「'+chosen+'」，按你平时的餐次和用餐方式来安排。',
   move:x.rest?'给活动之间留出恢复时间，今天不用追赶进度。':'你想「'+chosen+'」，这次按你能留出的时间安排，结束时保留余力。'
  };
  return {why:reason[id],check:checks[id],easy:x.rest?'照常休息就好。':route(id,'ease'),
@@ -781,10 +798,10 @@ function guidance(x,plan){
   (x.rest?'今天只休息，下次照常安排。':route(id,'keep')):'';
  const ref=comparison(c);
  const focus={steady:'下次到这个时刻，哪一步最容易再做？',fresh:'做完后，留意自己感觉是否更有精神。',neat:'记下最让你觉得清爽的一处变化。',confident:'哪一个细节让你更自在？下次可以保留。'};
- return '<div class="guidance">'+(main?'<p class="pace"><b>'+reactions[c.feedback]+'</b>'+esc(main)+'</p>':'')+
+ return '<div class="guidance">'+(main?'<p class="pace"><b>'+reactionLabel(id,c.feedback)+'</b>'+esc(main)+'</p>':'')+
   '<details name="guide"><summary>为什么这样安排</summary><dl>'+
   line('结合你的偏好',a.why)+line('小提示',x.cue)+(a.how&&!actionable(a.how)?line('补充建议',a.how):'')+
-  (id==='food'||id==='hair'&&!x.salon?line('说明',x.detail):'')+
+  (id==='food'&&!x.meals||id==='hair'&&!x.salon?line('说明',x.detail):'')+
   (ref?'<div class="compare"><dt>本次参考</dt><dd><dl>'+ref+'</dl></dd></div>':'')+
   '</dl></details><details name="guide"><summary>怎么看变化 · 下次怎么做</summary><dl>'+
   line('留意一下',a.check)+line(longGoals[c.aim],focus[c.aim])+
@@ -817,7 +834,8 @@ const warmed=new Map();
 function warmWeek(m){
  if(!beta||!ids.includes(m)||document.hidden||window.frameElement?.hidden||
     navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType||''))return;
- function sheet(key){
+ function sheet(name,group='week'){
+  const key=group+'-'+name;
   if(warmed.has(key))return warmed.get(key);
   const image=new Image();
   image.fetchPriority='low';image.decoding='async';
@@ -826,14 +844,16 @@ function warmWeek(m){
    image.onload=()=>ok(true);
   });
   warmed.set(key,done);
-  image.src='../art/week-'+key+'.webp';
+  image.src='../art/'+key+'.webp';
   image.decode().catch(()=>{});
   return done;
  }
  // The selected chapter first. Only these chapters can use the second sheet.
  const main=sheet(m);
- if(m!=='food'&&!warmed.has('light'))main.then(ok=>{
-  if(ok&&id===m&&page!=='home'&&!document.hidden&&!window.frameElement?.hidden)sheet('light');
+ main.then(ok=>{
+  if(!ok||id!==m||page==='home'||document.hidden||window.frameElement?.hidden)return;
+  if(m!=='hair'&&guided)sheet(m,'steps');
+  if(m!=='food')sheet('light');
  });
 }
 function skinAction(t,f,i){
@@ -882,6 +902,7 @@ function hairAction(t,f,i){
  return [t.title,picture];
 }
 function dailyTask(m,t,f,i){
+ if(t.kind)return [t.caption||t.title,t.pic??-1,t.duration?t.duration+' 分钟':''];
  const name=t.title;
  if(m==='food'){
   const label=name.replace(/^(?:搜「|选一份|配一份)|」$/g,'');
@@ -898,8 +919,56 @@ function dailyTask(m,t,f,i){
  if(walk)return [walk[1],photo,walk[2]+' 分钟'];
  return [name,photo];
 }
+// Keep the seven-day list compact. Only mount the open day's instructions.
+function picture(pic){
+ if(!Number.isInteger(pic)||pic<0)return '';
+ const cls=pic>=18?'focus-art step-'+(pic-18):(pic>=9?'light ':'')+'cell-'+(pic%9);
+ return '<span aria-hidden="true" class="moment '+cls+'"></span>';
+}
+function mealCells(task,done,local){
+ const entries=task.meals.map(t=>'<span class="meal-cell">'+picture(t.pic)+'<b>'+esc(t.short)+'</b></span>').join('');
+ return '<span class="meal-strip">'+entries+'</span>'+(local?'<span class="local-meal">本机</span>':'')+(done?check:right);
+}
+function duration(s){
+ const m=Math.floor(s/60),r=s%60;
+ return (m?m+' 分':'')+(r?(m?' ':'')+r+' 秒':'钟');
+}
+function dayGuide(t,plan){
+ const tip=(title,text)=>text?'<p class="day-tip"><b>'+esc(title)+'</b>'+esc(text)+'</p>':'';
+ const row=(name,content,pic,qty='')=>'<li>'+picture(pic)+'<div><div class="line-head"><b>'+esc(name)+'</b>'+(qty?'<span>'+esc(qty)+'</span>':'')+'</div><p>'+esc(content)+'</p></div></li>';
+ const list=html=>'<ul class="method details-list">'+html+'</ul>';
+ const panel=(title,html)=>'<details class="guide-extra" name="guide"><summary>'+title+'</summary>'+html+'</details>';
+ const cue=t.advice?.how;
+ const detail=t.local?'<small>当天沿用本机安排。</small>':'';
+ const more=plan.coach&&!t.moveMode?guidance(t,plan):'';
+ let html='';
+ if(t.meals){
+  html=list(t.meals.map(x=>row(x.name,x.method,x.pic,x.time)).join(''))+
+   tip(t.loose?'任选':'赶时间',t.loose?'看你的饭点选搭配，不必把三份都吃完。':t.detail)+
+   tip('点餐与搭配',t.note)+tip('搭配重点',t.why);
+ }else if(t.kind==='skin'){
+  html=tip('今天重点',t.action)+list(t.routines.map(([k,v])=>row(k,v)).join(''))+
+   tip('选择产品',t.note)+tip('频率',t.why)+'<small>'+esc(t.detail)+'</small>';
+ }else if(t.lifts){
+  const dose=e=>e.sets+' 组 × '+(e.unit==='侧'?'每侧 ':'')+e.reps+(e.unit==='秒'?' 秒':' 次')+(e.bump?' ＊':'');
+  html=tip('热身 '+duration(t.warm),t.warmCue)+
+   tip('组间休息',t.restSeconds+' 秒，换动作也留同样时间。每项按顺序做完再换。')+
+   list(t.lifts.map(e=>row(e.name,e.cue,e.pic,dose(e))).join(''))+
+   (t.walk?tip('轻有氧 '+t.walk+' 分钟','休息后在平地轻快走动，保持能说完整句话的速度。'):'')+
+   tip('放松 '+duration(t.cool),'放慢脚步，等呼吸平稳再结束。')+
+   tip('强度',t.why)+tip(t.lifts.some(e=>e.bump)?'＊ 可选进阶':'节奏',t.note)+
+   '<small>'+esc(t.detail)+'</small>'+
+   panel('动作吃力时怎么调整',t.lifts.map(e=>tip(e.name+' · '+e.area,e.scale)).join(''));
+ }else if(t.segments){
+  html=list(t.segments.map(([name,n,body,pic])=>row(name,body,pic,n+' 分钟')).join(''))+
+   tip('强度',t.why)+tip('节奏',t.note)+'<small>'+esc(t.detail)+'</small>';
+ }else html=tip('今天',t.why)+tip('接下来',t.note);
+ const technique=cue&&cue!==t.action&&actionable(cue)?tip(t.meals?'用餐提示':t.rest?'恢复提示':'小技巧',cue):'';
+ const nearby=id==='move'&&!t.rest&&plan.facts.place==='gym'?window.AydewPlaces.html(id,plan.facts):'';
+ return (t.adjustment?tip('今天调整',t.adjustment):'')+html+technique+detail+more+nearby;
+}
 function rowLabel([label,pic,amount],done,local){
- const image=pic>=0?'<span aria-hidden="true" class="moment '+(pic>=9?'light ':'')+'cell-'+(pic%9)+'"></span>':'';
+ const image=picture(pic);
  return image+'<b>'+esc(label)+'</b>'+(amount?'<span class="dose">'+esc(amount)+'</span>':'')+
   (local?'<span class="local-tag">本机</span>':'')+(done?check:right);
 }
@@ -908,7 +977,8 @@ function rowLabel([label,pic,amount],done,local){
 function calendar(plan,base,now,art,keep){
  const range=Array.from({length:7},(_,i)=>new Date(base.getFullYear(),base.getMonth(),base.getDate()+i,12));
  const date=d=>(d.getMonth()+1)+'月'+d.getDate()+'日';
- const meal=id==='food'&&plan.week[0].when.split(' · ')[0];
+ const meals=plan.week[0].meals;
+ const meal=!meals&&id==='food'&&plan.week[0].when.split(' · ')[0];
  const common=meal&&plan.week.every(t=>t.when.split(' · ')[0]===meal);
  const rows=range.map((d,i)=>{
   const task=present(id,plan.week[i],i),expanded=openedDay===i;
@@ -920,17 +990,19 @@ function calendar(plan,base,now,art,keep){
   const text=esc(task.when)+(local?' · 本机安排':'')+(done?' · 已完成':'');
   const summary=dailyTask(id,task,plan.facts,i);
   if(common)summary[2]='';
-  const title=esc(headline(id,task,i));
-  const toggle=btn('day.'+i,rowLabel(summary,done,local),'row-toggle','aria-expanded="'+expanded+'" aria-label="'+name+' '+text+' '+title+'"');
+  const title=esc(task.meals?task.meals.map(t=>t.time+' '+t.name).join('，'):headline(id,task,i));
+  const toggle=btn('day.'+i,task.meals?mealCells(task,done,local):rowLabel(summary,done,local),'row-toggle','aria-expanded="'+expanded+'" aria-label="'+name+' '+text+' '+title+'"');
   const detail=expanded?'<tr class="unfold"><td colspan="2"><section class="reading" aria-label="'+name+'的做法">'+
-   '<div class="when">'+name+' · '+text+'</div>'+(id==='move'&&!task.rest?'<h2>'+title+'</h2>':'')+reading(task,true)+'</section></td></tr>':'';
+   '<div class="when">'+name+' · '+text+'</div>'+(id==='move'&&!task.rest?'<h2>'+title+'</h2>':'')+(task.kind?dayGuide(task,plan):reading(task,true))+'</section></td></tr>':'';
   const style=[today?'today':'',expanded?'expanded':'',task.rest?'rest':'',done?'ticked':''].join(' ');
   return '<tr class="date-row '+style+'"><th scope="row">'+week+'</th><td>'+toggle+'</td></tr>'+detail;
  }).join('');
  const action=chosen.has(id)?'<div class="included"><span>已加入今天</span>'+btn('add','撤销','undo','aria-label="从今天移除"')+'</div>':
   btn('add','加入今天'+(growth()?.gains[id]?'　'+growth().gains[id]:'')+arrow,'cta');
  const period=date(range[0])+' — '+date(range[6])+(common?'　·　'+esc(meal):'');
- const table='<table class="calendar" aria-label="'+Q.goals[id]+'七日计划"><tbody>'+rows+'</tbody></table>';
+ const headers=meals?'<thead aria-hidden="true"><tr><th></th><th><div class="meal-strip">'+
+  meals.map(t=>'<span class="meal-cell">'+esc(t.time)+'</span>').join('')+'</div></th></tr></thead>':'';
+ const table='<table class="calendar'+(meals?' all-meals':'')+'" aria-label="'+Q.goals[id]+'七日计划">'+headers+'<tbody>'+rows+'</tbody></table>';
  draw('result',art+'<p class="period">'+period+'</p>'+table+action+link('review','调整选择')+
   (memoryOnly?'<p class="caption">仅在本页显示，当前无法保存</p>':''),keep);
 }

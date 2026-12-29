@@ -100,7 +100,28 @@ function skin(a,s){
  if(a.zone==='cheek')check(!/额头|鼻周|鼻翼|鼻头|下巴|全脸/.test(s));
  if(a.zone==='t')check(!/脸颊|面颊|两颊|双颊|下巴|全脸/.test(s));
 }
+// Week 3 validates coaching separately from the checked session. No text
+// slot can set a dose, substitute equipment or turn a rest day into training.
+function training(item,s){
+ const text=s.replace(/(?:上|下|前|这|同|第)一次|(?:下|第|这)一步|一起|一分为二/g,'');
+ check(!/[零〇一二两三四五六七八九十百千万半几]+(?:次|组|下|步|圈|轮|秒|分|遍|趟|公里|米|拍|公斤|斤)|力竭|极限|加重|加速|冲刺|憋气|屏息|忍住|坚持到|继续练|接着练|补练|加组|多做|多走|延长|提高强度|加大强度|提高速度|提速|练到累|练到酸|练到痛|跳跃|跑步|跳绳|负重|杠铃|壶铃|器械|推举|硬拉|引体|开合跳|高抬腿|爬楼|波比|登山跑|卧推|双杠|倒立|蹲跳|跳蹲|深跳|蛙跳|筋疲力尽|练到无力|追加|拼尽全力|加练|不中断|不休息|加快节奏|做到做不动|练到做不动|不能休息|做到酸痛|坚持做完|尽量多做|要求完成|不停下来|带痛|忍着|跳箱|上大重量|额外做|再做一轮|练满|训练至|忍耐|无论如何|局部减|瘦肚|瘦腿|消除赘肉/.test(text));
+ if(item.rest)return check(!/蹲|跳|髋屈伸|夹背|提膝|俯身|骑车|游泳|弯举|练习|锻炼|训练动作|俯卧撑|再练|热身|步行|慢走|散步|快走|走路|走一走|走动|快步|拉伸|坐站|肩胛|踏步|跑|平板|卷腹|仰卧|力量|臀桥|弓步|划船|哑铃|弹力带|瑜伽/.test(text));
+ const names=item.lifts?item.lifts.map(t=>t.name).join(''):(item.prep||[]).join('');
+ for(const [key,words] of [
+  ['深蹲',/深蹲|蹲起/],['浅蹲',/浅蹲|栏杆/],['弓步',/弓步|箭步/],['俯卧撑',/俯卧撑/],['靠墙',/靠墙|推墙|扶墙|墙面/],
+  ['跪姿',/跪姿/],['坐站',/椅|坐站/],['平板',/平板|肘撑/],['仰卧起坐',/仰卧起坐|卷腹/],['仰卧交替',/死虫|仰卧交替/],
+  ['臀桥',/臀桥|架桥/],['哑铃',/哑铃/],['弹力带',/拉力带|弹力带/],['划船',/划船/],['夹背',/夹背/],['髋屈伸',/髋屈伸|髋铰链/],['提膝',/提膝/]
+ ])if(!names.includes(key))check(!words.test(text));
+ if(names.includes('靠墙'))check(!/地板|趴|地上|撑地|手掌落地|标准俯卧撑/.test(text));
+ if(names.includes('跪姿'))check(!/标准俯卧撑|离膝|直腿|双膝离地/.test(text));
+ if(names.includes('椅子坐站'))check(!/单腿站起|单腿坐站/.test(text));
+ if(!item.lifts){
+  check(!/跪|俯卧|蹲|撑地|收腹抬腿|躺|屈肘|仰卧|推起|弯举/.test(text));
+  if(!names.includes('髋屈伸'))check(!/屈髋/.test(text));
+ }
+}
 function move(a,item,s){
+ if(item.kind)return training(item,s);
  s=s.replace(/(?:上|下|前|这|同|第)一次|(?:下|第|这)一步|一起|一分为二/g,'');
  check(!/[零一二两三四五六七八九十百千万半几]+(?:次|组|下|步|圈|轮|秒|分|遍|趟|公里|米|拍)|力竭|极限|加重|加速|冲刺|憋气|屏息|忍住|继续练|接着练|补练|加组|多做|多走|延长|提高强度|加大强度|提高速度|提速|练到累|练到酸|练到痛|哑铃|弹力带|杠铃|负荷|壶铃|器械|跑步机|单车|跳绳|平板支撑|卷腹|仰卧起坐|弓步|硬拉|引体|开合跳|深蹲|举铁|举重|高抬腿|爬楼|跑|跳跃|蹦/.test(s));
  if(a.noise==='quiet')check(!/跳|踏步跑/.test(s));
@@ -119,6 +140,25 @@ function food(a,item,s){
  if(a.source!=='cook'||a.prep==='five'||a.tools!=='pot')check(!/开火|炒锅|下锅|煎|翻炒|炖|焖|煮熟|水煮|蒸熟|烤箱|切菜/.test(s));
  if(a.tools==='ready'||a.prep==='five')check(!/加热|微波|复热/.test(s));
  if(a.meals==='two')check(!/早餐|第三餐/.test(s));
+ if(item.meals){
+  if(item.loose)check(!/早餐|午餐|晚餐|规定时间|必须吃完/.test(s));
+  if(a.meals==='two')check(!/午餐|晚餐|加餐/.test(s));
+  const listed=item.meals.map(t=>t.name+t.method).join('').replace(/鸡丝|鸡胸|鸡腿/g,'鸡肉').replace(/西红柿/g,'番茄');
+  if(!/鸡蛋/.test(listed))check(!/蛋(?!白质|白来源|白类|白食物)/.test(s));
+  if(!/鸡肉|牛肉/.test(listed))check(!/肉/.test(s));
+  check(!/补品|蛋白棒|豆干|虾|猪|羊肉|鸭肉|奶酪|配酒|蜂蜜|糖浆|油条|果汁|甜点|培根|香肠|火腿|花生|坚果|藜麦|牛油果|奶茶|牛奶|辣酱|面包|酸辣|咖啡|炸鸡/.test(s));
+  for(const k of ['豆腐','鸡蛋','鸡肉','牛肉','番茄','青菜','玉米','香菇','西兰花','蘑菇','黄豆','鱼','鹰嘴豆','酸奶','香蕉','燕麦','豆浆','黄瓜','馒头','菠菜','苹果','红薯','南瓜','糙米','吐司','菜包','饭团','胡萝卜']){
+   const t=s.replace(/鸡丝|鸡胸|鸡腿/g,'鸡肉').replace(/西红柿/g,'番茄').replace(/蛋黄|蛋花|煎蛋/g,'鸡蛋');
+   if(t.includes(k))check(listed.includes(k));
+  }
+  if(a.limit==='some'){
+   if(a.dish!=='egg')check(!/蛋(?!白质|白来源|白类|白食物)|面条|面食|汤面|拌面|番茄/.test(s));
+   else check(!/米饭|米粥|饭团|菜叶|青菜/.test(s));
+   if(a.dish!=='chicken')check(!/鸡(?!蛋)|肉/.test(s));
+   if(a.dish!=='tofu')check(!/豆/.test(s));
+  }
+  return;
+ }
  const available=item.compact.why+item.title;
  if(!available.includes('鸡蛋'))check(!/蛋(?!白质|白来源|白类|白食物)/.test(s));
  if(!available.includes('鸡肉')&&!available.includes('牛肉'))check(!/肉/.test(s));
@@ -156,7 +196,13 @@ function slot(ctx,day,part){
  check(!unsafe.test(text.join(''))&&!privateOrCommand.test(text.join('')));
  for(const s of text){
   if(ctx.module==='hair')hair(ctx.facts,s);
-  else if(ctx.module==='skin')skin(ctx.facts,s);
+  else if(ctx.module==='skin'){
+   skin(ctx.facts,s);
+   if(ctx.program){
+    check(!/加用|叠加新品|强效|换成新|去黑头|清针|深度清洁|热水洗|热水冲|祛红|美白|猛搓|搓洗|磨皮|修复屏障|水乳套装|精油|精粹|安瓶|果胶|美容仪|[一二两三四五六七八九十]+(?:遍|次|毫升|泵|滴)/.test(s));
+    if(!['cream','both'].includes(ctx.facts.shelf))check(!/抹霜|擦乳|保湿品|抹上乳|霜体|保湿剂/.test(s));
+   }
+  }
   else if(ctx.module==='move')move(ctx.facts,item,s);
   else if(ctx.module==='food')food(ctx.facts,item,s);
   else check(false);

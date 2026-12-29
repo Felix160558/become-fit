@@ -20,14 +20,35 @@ function summary(x){
 }
 // Fold a completed plan before the rolling journal drops its earliest day.
 // Count only explicit checks, including those for days later hidden from Today.
+// Level, variant, planned count and optional step stay local. No past
+// questionnaire or extra field is added to a fresh remote request.
+function reviewed(x){
+ const result=summary(x),p=x?.training;
+ if(result&&[1,2].includes(p?.level)&&[1,2,3,4].includes(p?.expected)&&[0,1,2].includes(p?.tier)&&
+    Number.isInteger(p.program)&&p.program>=0&&p.program<324)
+  result.training={level:p.level,expected:p.expected,tier:p.tier,program:p.program};
+ return result;
+}
+function countsForReview(m,plan,date,record){
+ if(m!=='move'||plan.format!=='week-3')return true;
+ if(record?.moveMode==='complete'||record?.moveMode==='recover')return false;
+ return root.AydewProgram.workoutKind(plan.facts,age(plan.date,date))!=='rest';
+}
 function finish(m,plan,history){
- const done=Object.entries(history).filter(([date,h])=>active(plan.date,date)&&h.done?.includes(m)).length;
- return {aim:plan.coach?.aim||'steady',week:plan.coach?.week||1,done:Math.min(7,done),feedback:'none'};
+ const done=Object.entries(history).filter(([date,h])=>
+  active(plan.date,date)&&h.done?.includes(m)&&countsForReview(m,plan,date,h)).length;
+ const adjusted=m==='move'&&Object.entries(history).some(([date,h])=>active(plan.date,date)&&h.moveMode&&h.done?.includes(m));
+ const training=!adjusted&&m==='move'&&plan.format==='week-3'?root.AydewProgram.reviewState(plan):null;
+ return {aim:plan.coach?.aim||'steady',week:plan.coach?.week||1,done:Math.min(7,done),feedback:'none',...(training?{training}:{})};
 }
 function parse(request){
- return (request.version==='week-2'?root.AydewAdvisor:C).parseRequest(request);
+ return (request.version==='week-3'?root.AydewProgram:request.version==='week-2'?root.AydewAdvisor:C).parseRequest(request);
 }
-function local(m,facts,date,coach){
+function local(m,facts,date,coach,modern=false){
+ if(modern&&m!=='hair'&&root.AydewProgram){
+  const pref=summary(coach)||{aim:'steady',feedback:'none',done:0,week:1};
+  return {...root.AydewProgram.local(m,facts,{...pref,current:'',ideal:'',focus:'',partner:''}),date};
+ }
 
  const ctx=C.prepare(m,facts);
  const week=ctx.pools.map(([x])=>x);
@@ -73,10 +94,10 @@ function restore(raw,stamp){
  out.look=raw.look||null;
  for(const m of ids){
   const a=raw.answers[m],p=raw.plans[m],r=raw.pending[m];
-  const review=summary(raw.reviews?.[m]);
+  const review=reviewed(raw.reviews?.[m]);
   if(review)out.reviews[m]=review;
   if(p&&!raw.parked?.includes?.(m)&&age(p.date,stamp)>=7){
-   out.reviews[m]=finish(m,{date:p.date,coach:summary(p.coach)},raw.history);
+   out.reviews[m]=finish(m,{date:p.date,coach:summary(p.coach),facts:p.facts,format:p.format,tier:p.tier},raw.history);
   }
   if(a&&retained(raw.dates[m],stamp)){
    out.dates[m]=raw.dates[m];
@@ -84,14 +105,17 @@ function restore(raw,stamp){
   }
   if(p&&retained(p.date,stamp)){
    if(p.source==='live'){
-    const api=p.coach?root.AydewAdvisor:C;
+    const api=p.format==='week-3'?root.AydewProgram:p.coach?root.AydewAdvisor:C;
     const ctx=api.prepare(m,p.facts,p.coach);
     C.check(Array.isArray(p.parts)&&p.parts.length===7);
-    out.plans[m]={source:'live',date:p.date,facts:ctx.facts,parts:p.parts,...(p.coach?{coach:p.coach}:{}),week:p.parts.map((x,i)=>api.slot(ctx,i+1,x))};
+    out.plans[m]={source:'live',date:p.date,...(ctx.program?{format:p.format}:{}),facts:ctx.facts,parts:p.parts,...(p.coach?{coach:p.coach}:{}),week:p.parts.map((x,i)=>api.slot(ctx,i+1,x))};
    }else{
     C.check(p.source==='local');
-    out.plans[m]=local(m,p.facts,p.date,p.coach);
+    out.plans[m]=local(m,p.facts,p.date,p.coach,p.format==='week-3');
    }
+  }
+  if(m==='move'&&out.plans[m]?.format==='week-3'&&[1,2].includes(p.tier)){
+   out.plans[m]=root.AydewProgram.advance({...out.plans[m],tier:p.tier});
   }
   if(r&&retained(r.date,stamp)&&r.request?.module===m){
    parse(r.request);out.pending[m]=r;
@@ -105,7 +129,8 @@ function restore(raw,stamp){
  }
  for(const [k,d] of Object.entries(raw.history)){
   const done=[...new Set(d.done.filter(valid))];
-  if(retained(k,stamp))out.history[k]={done,stronger:d.stronger===true,bloom:d.bloom===true};
+  const adjusted=done.includes('move')&&['complete','recover','light','brief'].includes(d.moveMode);
+  if(retained(k,stamp))out.history[k]={done,stronger:d.stronger===true,bloom:d.bloom===true,...(adjusted?{moveMode:d.moveMode}:{})};
   else if(/^\d{4}-\d\d-\d\d$/.test(k)&&age(k,stamp)>=7)carry(out.bank,done);
  }
  return out;
@@ -193,5 +218,5 @@ function connect(hooks){
   }
  };
 }
-root.AydewWeekSession=Object.freeze({connect,local,age,active,retained,carry,finish,parse});
+root.AydewWeekSession=Object.freeze({countsForReview,connect,local,age,active,retained,carry,finish,parse});
 })(window);

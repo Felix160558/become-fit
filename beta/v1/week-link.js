@@ -148,10 +148,10 @@ function coachFor(c,m){
  return Object.fromEntries(keys.map(k=>[k,c[k]]));
 }
 function request(x){
- const rich=x?.version==='week-2';
+ const plan=x?.version==='week-3',rich=plan||x?.version==='week-2';
  shape(x,['version','purpose','module','requestId','answers',...(rich?['coach']:[])]);
  const {version,purpose,module,requestId,answers}=x;
- check((rich?purpose==='aydew-plan-text-2':version==='week-1'&&purpose==='aydew-plan-text-1')&&valid(module)&&typeof requestId==='string'&&/^[a-f0-9]{32}$/.test(requestId));
+ check((plan?purpose==='aydew-plan-text-3'&&module!=='hair':rich?purpose==='aydew-plan-text-2':version==='week-1'&&purpose==='aydew-plan-text-1')&&valid(module)&&typeof requestId==='string'&&/^[a-f0-9]{32}$/.test(requestId));
  const facts={},match=r=>!r||(Array.isArray(r[0])?r.every(match):r.slice(1).includes(facts[r[0]]));
  for(const [k,values,when] of catalog[module]){
   if(!match(when))continue;
@@ -293,11 +293,11 @@ function result(raw,r){
  const {requestId,module}=r;
  check(v.version===r.version&&v.requestId===requestId&&v.module===module&&Array.isArray(v.days)&&v.days.length===7);
  const rows=v.days.map((value,i)=>{
-  if(r.version==='week-2'&&value?.local===true){
+  if((r.version==='week-2'||r.version==='week-3')&&value?.local===true){
    shape(value,['local']);
    return {requestId,module,type:'day',day:i+1,value};
   }
-  const extra=r.version==='week-2'?['title','why','how','check','easy','next']:[];
+  const extra=r.version==='week-2'||r.version==='week-3'?['title','why','how','check','easy','next']:[];
   shape(value,['pick','basis','cue',...extra]);
   for(const key of extra)check(typeof value[key]==='string'&&value[key].length<=(key==='title'?28:80)&&!/[<>\p{C}]/u.test(value[key]));
   check(Number.isInteger(value.pick)&&value.pick>=0&&value.pick<7&&typeof value.basis==='string'&&Object.hasOwn(r.answers,value.basis)&&!['adult','risk'].includes(value.basis)&&
