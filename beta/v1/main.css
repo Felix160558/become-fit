@@ -279,20 +279,6 @@ button:has(> .ay-caustic):active:enabled{transform:none}
 }
 @keyframes ay-guide{from{opacity:.28;translate:var(--guide-x,-7px) 0}to{opacity:1;translate:0 0}}
 
-/* One native chooser for both example tabs. The review and diary keep their own controls. */
-#shell #scene .capture .bar.add-photo{
-  left:0;right:0;justify-content:center;
-  grid-template-columns:var(--bh);
-}
-#shell #scene .add-photo button.pill{
-  width:var(--bh);padding:0;border-radius:50%;
-}
-#scene .add-photo .pill svg{width:52%;height:52%;stroke-width:1.55}
-#add-photo .add-mark{stroke:#b47c31;stroke-width:1.95}
-@media(prefers-contrast:more),(forced-colors:active){
-  #add-photo .add-mark{stroke:currentColor}
-}
-
 /* E · 微澜. The water is confined to the lower part of the capture page. */
 #shell[data-stage=capture] .light{
   background:linear-gradient(180deg,#fff 0%,#fff 48%,#f8fcfd 72%,#e4f3f7 93%,#d6eef5 100%);
@@ -304,7 +290,7 @@ button:has(> .ay-caustic):active:enabled{transform:none}
   filter:saturate(.9) hue-rotate(12deg);
 }
 
-/* Shared glass surface for the picker, review and diary. */
+/* Shared glass surface for review and diary. */
 #shell #scene .capture .photo-actions button.pill{
   isolation:isolate;position:relative;overflow:hidden;
   color:var(--ink);background:transparent;text-shadow:none;
@@ -331,8 +317,27 @@ button:has(> .ay-caustic):active:enabled{transform:none}
     radial-gradient(ellipse 38% 22% at var(--origin-x) 1%,#fff,#ffffffa6 39%,transparent),
     radial-gradient(ellipse 32% 18% at calc(100% - var(--origin-x)) 96%,#fff,#ffffff9d 42%,transparent)
 }
+/* Single selector on the example tabs. Keep the larger hit area and the original centre. */
+#shell #scene .capture .bar.add-photo{
+  left:0;right:0;justify-content:center;grid-template-columns:max-content;height:var(--bh);
+}
+#shell #scene .capture .bar.add-photo button.pill{
+  width:calc(var(--bh) * 1.48);height:max(44px,calc(var(--bh) * .89));align-self:center;
+  padding:0;color:#163649;border:0;border-radius:calc(var(--bh) * .255);
+  background:linear-gradient(139deg,#ffffffa3,#eef8f95c 53%,#ffffff60);
+  box-shadow:inset 0 0 0 1px #ffffffed,inset 0 -1px 1px 1px #90b1b32b,0 4px 9px -4px #28435521,0 1px 2px #3655631a;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+}
+#shell #scene .capture .bar.add-photo button.pill:before{content:none}
+#shell #scene .capture .bar.add-photo button.pill:active{background-color:#ffffff70}
+#scene .add-photo .pill svg{height:58%;width:auto;aspect-ratio:44/38;stroke:none}
+#add-photo .add-mark{stroke:#bb7c22}
+@media(prefers-contrast:more),(forced-colors:active){
+  #add-photo .add-mark{stroke:currentColor}
+}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
-  #shell #scene .capture .photo-actions button.pill{
+  #shell #scene .capture .photo-actions button.pill,
+  #shell #scene .capture .bar.add-photo button.pill{
     background:#fff;box-shadow:inset 0 0 0 1px currentColor;-webkit-backdrop-filter:none;backdrop-filter:none
   }
 }

@@ -297,7 +297,6 @@ function capture(){
  if(!water.src)water.src='v1/C.webp';
  const add=ui.querySelector('[data-do=library]');
  if(local&&face)add.setAttribute('aria-description','仅限测试素材');
- bindPhotoGlass(add);
 
  const track=$('track'),dots=ui.querySelectorAll('.dots button');
  const select=i=>{c.example=i;dots.forEach((d,n)=>d.setAttribute('aria-current',String(n===i)))};
