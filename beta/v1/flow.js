@@ -33,6 +33,70 @@ function prepareCamera(){
 // Keep the approved 60 fps master intact. Its busiest 0.5 s uses ~7 MB.
 // Buffer to completion so a quiet first second cannot mask a later stall.
 const openingAsset='v1/dawn-master-1080.mp4',openingBytes=44547153;
+// A separate, single-slot cache for the public opening only. The film's
+// content, not the beta edition or the invite URL, controls reuse.
+const masterDigest='2b1f579f69b7af8e80a38ff7b6c2879e98e025a9268eff0bb6659caafae84f5f';
+async function validMaster(bytes){
+ if(!(bytes instanceof ArrayBuffer)||bytes.byteLength!==openingBytes)return false;
+ const digest=await crypto.subtle.digest('SHA-256',bytes);
+ return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')===masterDigest;
+}
+function filmSlot(bytes){
+ return new Promise(resolve=>{
+  let db,tx,settled=false;
+  const timer=setTimeout(()=>finish(null),bytes?5000:1200);
+  function finish(value){
+   if(settled)return;
+   settled=true;clearTimeout(timer);
+   if(!value&&tx)try{tx.abort()}catch{}
+   db?.close();resolve(value);
+  }
+  try{
+   const open=indexedDB.open('aydew.public.opening',1);
+   open.onblocked=open.onerror=()=>finish(null);
+   open.onupgradeneeded=()=>open.result.createObjectStore('media');
+   open.onsuccess=()=>{
+    db=open.result;
+    if(settled){db.close();return}
+    db.onversionchange=()=>db.close();
+    try{
+     tx=db.transaction('media',bytes?'readwrite':'readonly');
+     const store=tx.objectStore('media');
+     // An atomic replacement keeps one master and no partial downloads.
+     const op=bytes?store.put(bytes,'master'):store.get('master');
+     tx.onabort=tx.onerror=()=>finish(null);
+     tx.oncomplete=()=>finish(op.result||null);
+    }catch{finish(null)}
+   };
+  }catch{finish(null)}
+ });
+}
+async function rememberMaster(bytes){
+ try{
+  // Leave generous space for the album and unsent work. Caching is optional.
+  const space=await navigator.storage?.estimate?.();
+  if(space&&space.quota-space.usage<openingBytes+128*1024*1024)return;
+  await filmSlot(bytes);
+ }catch{}
+}
+async function openingSource(first,signal){
+ if(first&&globalThis.crypto?.subtle){
+  try{
+   const cached=await filmSlot();
+   if(!signal.aborted&&await validMaster(cached))return {bytes:cached,save:false};
+  }catch{} // Storage may be blocked or have been cleared between visits.
+ }
+ if(signal.aborted)return null;
+ const res=await fetch(openingAsset,{cache:first?'force-cache':'reload',
+  credentials:'omit',mode:'same-origin',referrerPolicy:'no-referrer',signal});
+ if(res.status!==200)throw Error('media');
+ const bytes=await res.arrayBuffer();
+ if(signal.aborted)return null;
+ if(bytes.byteLength!==openingBytes)throw Error('incomplete');
+ const save=!!globalThis.crypto?.subtle;
+ if(save&&!await validMaster(bytes))throw Error('invalid film');
+ return {bytes,save};
+}
 let filmResource=null,filmRequest=null,resumeFilm=null;
 function releaseFilm(){
  movie.removeAttribute('src');
@@ -106,19 +170,14 @@ function intro(){
   filmRequest=request;state='loading';dismissNotice();watch();
   if(filmResource){movie.onerror=null;releaseFilm()}
   try{
-   // This versioned public asset is the only file cached here. No invitation
-   // or user data is used. A retry bypasses any incomplete browser cache.
-   const res=await fetch(openingAsset,{cache:token===1?'force-cache':'reload',
-    credentials:'omit',mode:'same-origin',referrerPolicy:'no-referrer',signal:request.signal});
-   if(res.status!==200)throw Error('media');
-   const data=await res.blob();
-   if(!live()||token!==attempt)return;
-   if(data.size!==openingBytes)throw Error('incomplete');
-   filmResource=URL.createObjectURL(data);
+   const source=await openingSource(token===1,request.signal);
+   if(!live()||token!==attempt||!source)return;
+   filmResource=URL.createObjectURL(new Blob([source.bytes],{type:'video/mp4'}));
    movie.onerror=()=>{if(live()&&token===attempt)retry()};
    movie.src=filmResource;
    state='ready';dismissNotice();
    play();
+   if(source.save)void rememberMaster(source.bytes);
   }catch{
    if(live()&&token===attempt)retry();
   }finally{if(filmRequest===request)filmRequest=null}
