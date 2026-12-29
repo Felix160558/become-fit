@@ -830,7 +830,7 @@ function render(){
  if(stage==='capture'){capture();warmArtwork();return}
  if(stage==='today')return dayCamera();
  if(stage==='body'){
-  ui.innerHTML='<div class="surface review"><div class="frame"><img alt="本次身材预览"></div><div class="bar choose">'+b('again','重选','pill')+b('face','返回颜值','pill')+'</div></div>';
+  ui.innerHTML='<div class="surface review"><div class="frame"><img alt="本次身材预览"></div><div class="bar choose">'+b('again','重选','pill')+'</div></div>';
   ui.querySelector('img').src=bodyPreview;return;
  }
  if(stage==='pair'){drawPair();warmArtwork();return}
@@ -1553,7 +1553,7 @@ function act(action){
  if(action==='timing')return showTimes();
  if(sheet.open)sheet.close();
  if(action==='library')return choosePhoto();
- if(action==='again'||action==='face')return change(action==='face'?'face':mode);
+ if(action==='again')return change(mode);
  if(action==='shoot')return todayChooser('todayCamera');
  if(action==='useFile')return todayChooser('todayFile');
  if(action==='skip')return skipDay();
