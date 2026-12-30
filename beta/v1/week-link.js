@@ -138,20 +138,27 @@ window.addEventListener('pagehide',forgetProfile);
 window.addEventListener('pageshow',e=>{
  if(e.persisted&&document.getElementById('weekPlanner')?.hidden===false)prepareProfile();
 });
-function coachFor(c,m){
+function coachFor(c,m,Q){
  const keys=['aim','current','ideal','focus','partner','feedback','done','week'];
  shape(c,keys);
- check(['steady','fresh','neat','confident'].includes(c.aim)&&['none','ease','keep','grow'].includes(c.feedback));
+ check((Q?Q.valid(Q.intent,c.aim):['steady','fresh','neat','confident'].includes(c.aim))&&['none','ease','keep','grow'].includes(c.feedback));
  check(Number.isInteger(c.done)&&c.done>=0&&c.done<=7&&Number.isInteger(c.week)&&c.week>=1&&c.week<=52);
- check((partnership[m]||['']).includes(c.partner));
+ const other=m==='food'?'move':m==='move'?'food':'';
+ check((partnership[m]||['']).includes(c.partner)||!!(Q&&other&&Q.valid(Q.questions[other][0],c.partner)));
  for(const k of observed)check(typeof c[k]==='string'&&c[k].trim()===c[k]&&chinese.test(c[k])&&!suspect.test(c[k])&&(!partnership[m]||!c[k]));
  return Object.fromEntries(keys.map(k=>[k,c[k]]));
 }
-function request(x){
+function request(x,Q){
  const plan=x?.version==='week-3',rich=plan||x?.version==='week-2';
  shape(x,['version','purpose','module','requestId','answers',...(rich?['coach']:[])]);
  const {version,purpose,module,requestId,answers}=x;
  check((plan?purpose==='aydew-plan-text-3'&&module!=='hair':rich?purpose==='aydew-plan-text-2':version==='week-1'&&purpose==='aydew-plan-text-1')&&valid(module)&&typeof requestId==='string'&&/^[a-f0-9]{32}$/.test(requestId));
+ if(Q&&rich){
+  const info=Q.flow(module,answers);
+  check(info.state==='ready');
+  shape(answers,Object.keys(info.facts));
+  return {version,purpose,module,requestId,answers:info.facts,coach:coachFor(x.coach,module,Q)};
+ }
  const facts={},match=r=>!r||(Array.isArray(r[0])?r.every(match):r.slice(1).includes(facts[r[0]]));
  for(const [k,values,when] of catalog[module]){
   if(!match(when))continue;
@@ -317,7 +324,13 @@ function pause(signal){
 }
 async function connect(input,signal,resume=false){
  return bounded(signal,114500,async active=>{
-  const r=request(input),h=setup(),t=await receipt(h,active);
+  // Keep the opening and old single-answer receipts independent of the
+  // questionnaire bundle. Only compound answers need the shared rules.
+  const multi=[...Object.values(input?.answers||{}),input?.coach?.aim,input?.coach?.partner]
+   .some(value=>typeof value==='string'&&value.includes('_'));
+  if(multi&&!window.AydewQuestions)await import('../../daily/choose/questions.js?v=choice1');
+  ensure(active);
+  const r=request(input,multi&&window.AydewQuestions),h=setup(),t=await receipt(h,active);
   // A resumed request is bound to its original sealed digest. A fresh
   // request must match the current album and the text visible at review.
   if(!resume&&r.coach&&observed.some(k=>r.coach[k])){

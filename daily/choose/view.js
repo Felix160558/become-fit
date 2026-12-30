@@ -37,7 +37,7 @@ function checkAccess(m){
 let showAge=false,submission=null,openedDay=-1,edition=0,parked={};
 let look=null,reviews={},drafts={};
 const guided=beta&&!!window.AydewAdvisor&&typeof host.profile==='function';
-const longGoals={steady:'更易坚持',fresh:'更有精神',neat:'清爽利落',confident:'更自信'};
+const longGoals=Q.intent.choices;
 const reactions={ease:'再简单些',keep:'保持节奏',grow:'想再巩固'};
 const partner=m=>m==='food'?'move':m==='move'?'food':'';
 const reviewing=m=>guided&&reviews[m]&&!plans[m]&&!pending[m]&&!jobs[m];
@@ -161,7 +161,7 @@ function present(m,t,i){
  if(m!=='move'||!t||i!==index(m))return t;
  if(t.kind){
   const mode=moveToday==='complete'?moveToday:history[stamp]?.moveMode||moveToday;
-  return mode?window.AydewProgram.today(t,plans[m].facts,mode):t;
+  return mode?window.AydewProgram.today(t,Q.daily(m,plans[m].facts,i),mode):t;
  }
  return stronger&&t.extra?{...t,title:t.extra.title,note:t.extra.note+t.note}:t;
 }
@@ -287,17 +287,36 @@ function resume(){
 function steps(){
  return Q.questions[id].filter(q=>(q.key!=='adult'||showAge)&&Q.match(answers[id],q.when));
 }
+// A tap edits the current answer. Only the arrow commits and opens its branches.
+function choiceList(q,val){
+ const active=Q.valid(q,val,answers[id])?val:'';
+ const opts=Object.entries(q.choices).filter(([v])=>Q.allowed(q,v,answers[id])).map(([v,t])=>{
+  const on=Q.has(active,v);
+  const mark=q.multi?'<span class="choice-mark" aria-hidden="true">'+check+'</span>':on?check:right;
+  return btn((q.multi?'toggle.':'choose.')+v,'<span>'+esc(t)+'</span>'+mark,'glass answer','aria-pressed="'+on+'"');
+ }).join('');
+ if(!q.multi)return '<div class="options">'+opts+'</div><div class="question-end" aria-hidden="true"></div>';
+ return '<div class="options picks" data-selected="'+active+'">'+opts+'</div>'+
+  btn('advance',arrow,'glass advance','aria-label="下一步"'+(active?'':' disabled'));
+}
+function editSelection(q,el,key){
+ const list=el.closest('.picks');
+ if(!list||!q?.multi)return;
+ const value=Q.toggle(q,list.dataset.selected,key,answers[id]);
+ list.dataset.selected=value;
+ for(const row of list.querySelectorAll('button[data-go]')){
+  row.setAttribute('aria-pressed',String(Q.has(value,row.dataset.go.split('.')[1])));
+ }
+ view.querySelector('[data-go="advance"]').disabled=!value;
+}
 function ask(q){
  focusKey=q.key;
  if(q.key==='adult')showAge=true;
  const val=q.key==='adult'?adult:answers[id][q.key];
- const opts=Object.entries(q.choices).map(([v,t])=>
-  btn('choose.'+v,'<span>'+esc(t)+'</span>'+(val===v?check:right),'glass answer','aria-pressed="'+(val===v)+'"')
- ).join('');
  const part=beta?steps().map(x=>x.key):[0,1,2];
  const meter='<div class="track" aria-hidden="true">'+part.map(k=>'<i class="'+((beta?q.key===k:q.section===k)?'on':'')+'"></i>').join('')+'</div>';
  const topic=Q.goals[id]+(beta?'':'　·　'+['我的目标','日常习惯','具体偏好'][q.section])+meter;
- draw('ask',sub(topic,esc(q.title),esc(q.help))+'<div class="options">'+opts+'</div><div class="question-end" aria-hidden="true"></div>');
+ draw('ask',sub(topic,esc(q.title),esc(q.help))+choiceList(q,val));
 }
 function removeWeek(m){
  if(m==='move')stronger=false;
@@ -308,7 +327,7 @@ function clearPlan(m){
 }
 function choose(value){
  const question=Q.questions[id].find(q=>q.key===focusKey);
- if(!question||!Object.hasOwn(question.choices,value))return;
+ if(!question||!Q.valid(question,value,answers[id]))return;
  if(focusKey==='adult'){
   if(adult!==value){clearPlan('food');clearPlan('move')}
   adult=value;
@@ -317,7 +336,9 @@ function choose(value){
   answers[id][focusKey]=value;
  }
  // Discard any earlier choices made irrelevant by this answer, including nested conditions.
- for(const q of Q.questions[id])if(!Q.match(answers[id],q.when))delete answers[id][q.key];
+ for(const q of Q.questions[id]){
+  if(!Q.match(answers[id],q.when)||!Q.valid(q,answers[id][q.key],answers[id]))delete answers[id][q.key];
+ }
  if(beta)dates[id]=stamp;
  const status=active();
  if(status.state==='hold'){
@@ -420,15 +441,13 @@ function comparison(c){
 function askIntent(){
  focusKey='intent';
  const aim=drafts[id]?.aim||plans[id]?.coach?.aim||reviews[id]?.aim;
- const choices=Object.entries(longGoals).map(([v,t])=>btn('goal.'+v,'<span>'+t+'</span>'+(aim===v?check:right),
-  'glass answer','aria-pressed="'+(aim===v)+'"')).join('');
- draw('ask',sub(Q.goals[id]+'　·　长期目标','你最期待哪种改变？')+'<div class="options">'+choices+'</div>');
+ draw('ask',sub(Q.goals[id]+'　·　长期目标',Q.intent.title)+choiceList(Q.intent,aim));
 }
 function askReference(input){
  focusKey='reference';
  const d=drafts[id],r=input.reference,other=partner(id);
  const label=other?Q.goals[other]+'目标':'照片观察';
- const copy=other?'<p>'+esc(Q.questions[other][0].choices[r.partner])+'</p>':'<dl>'+comparison(r)+'</dl>';
+ const copy=other?'<p>'+esc(Q.describe(Q.questions[other][0],r.partner))+'</p>':'<dl>'+comparison(r)+'</dl>';
  const option=(v,t)=>btn('share.'+v,'<span>'+t+'</span>'+right,'glass answer');
  d.shown=r;
  draw('ask',sub(Q.goals[id]+'　·　可选参考','要参考'+label+'吗？',other?'只分享目标，不分享另一份计划。':'仅使用下方文字，不发送照片。')+
@@ -655,7 +674,7 @@ function review(keep=false){
  if(beta)return phoneReview(info,keep);
  const fields=Q.questions[id].filter(q=>Object.hasOwn(info.facts,q.key));
  const rows=fields.map(q=>
-  btn('edit.'+q.key,'<span>'+Q.label(id,q.key)+'</span><b>'+esc(q.choices[info.facts[q.key]])+'</b>'+right,'pickrow')).join('');
+  btn('edit.'+q.key,'<span>'+Q.label(id,q.key)+'</span><b>'+esc(Q.describe(q,info.facts[q.key]))+'</b>'+right,'pickrow')).join('');
 
  const known=plans[id]||jobs[id];
  const label=known?'查看本次安排':(stream.live?'同意并生成七日':'生成七日')+Q.goals[id]+'计划';
@@ -790,9 +809,9 @@ function method(x,f){
  if(extra&&actionable(extra)&&!steps.includes(extra))steps.push(extra);
  return '<ol class="method">'+steps.filter(Boolean).map(text=>'<li>'+esc(text)+'</li>').join('')+'</ol>';
 }
-function guidance(x,plan){
+function guidance(x,plan,i=day){
  const c=plan.coach;
- const a=x.advice||localGuide(x,plan.facts);
+ const a=x.advice||localGuide(x,Q.daily(id,plan.facts,i));
  const line=(label,text)=>text?'<div><dt>'+label+'</dt><dd>'+esc(text)+'</dd></div>':'';
  const main=c.feedback==='ease'?a.easy:c.feedback==='grow'?a.next:c.feedback==='keep'?
   (x.rest?'今天只休息，下次照常安排。':route(id,'keep')):'';
@@ -804,11 +823,11 @@ function guidance(x,plan){
   (id==='food'&&!x.meals||id==='hair'&&!x.salon?line('说明',x.detail):'')+
   (ref?'<div class="compare"><dt>本次参考</dt><dd><dl>'+ref+'</dl></dd></div>':'')+
   '</dl></details><details name="guide"><summary>怎么看变化 · 下次怎么做</summary><dl>'+
-  line('留意一下',a.check)+line(longGoals[c.aim],focus[c.aim])+
+  line('留意一下',a.check)+Q.values(c.aim).map(k=>line(longGoals[k],focus[k])).join('')+
   (main===a.easy?'':line('忙的时候',a.easy))+(main===a.next?'':line('再巩固',a.next))+
   '</dl></details></div>';
 }
-function reading(x,ready){
+function reading(x,ready,i=day){
  if(!x)return '<div class="ghost" role="status" aria-label="正在准备今天的安排"><i></i><i></i><i></i></div>';
  const p=s=>s?'<p class="copy">'+esc(s)+'</p>':'';
  const small=s=>s?'<small>'+esc(s)+'</small>':'';
@@ -817,15 +836,16 @@ function reading(x,ready){
  const serving=id==='food'&&x.cue?p(x.why)+p(x.note):'';
  const hidden=id==='food'&&x.cue?p(x.detail):p(x.cue?x.why:'')+p(x.note)+(id!=='move'&&!x.salon?small(x.detail):'');
  const extras=hidden?'<details class="steps" name="guide"><summary>'+(id==='food'?'用餐说明':x.rest?'恢复安排':'具体步骤')+'</summary>'+hidden+'</details>':'';
- const nearby=ready&&(id==='hair'&&x.salon||id==='move'&&!x.rest&&plans[id].facts.place==='gym');
+ const facts=ready&&Q.daily(id,plans[id].facts,i);
+ const nearby=ready&&(id==='hair'&&x.salon||id==='move'&&!x.rest&&facts.place==='gym');
  const guidedPlan=ready&&guided&&plans[id]?.coach;
- const guide=(x.local?small('当天的在线建议未通过偏好或安全检查，已沿用本机安排。'):'')+(guidedPlan?guidance(x,plans[id]):'');
+ const guide=(x.local?small('当天的在线建议未通过偏好或安全检查，已沿用本机安排。'):'')+(guidedPlan?guidance(x,plans[id],i):'');
  const safety=guidedPlan&&id==='skin'?small(x.detail):'';
  const tailor=guidedPlan&&x.salon&&plans[id].week[5]?.advice?.how;
  const salon=tailor&&/我想|请|希望|帮我/.test(tailor)?tailor+' '+x.salon:x.salon;
  const more=ready?'<div class="layers">'+(guidedPlan?'':extras)+intensity(x)+(salon?explain('给理发师看',salon):'')+'</div>':'';
- return (beta?'':'<div class="when">'+esc(x.when)+'</div><h2>'+esc(headline(id,x))+'</h2>')+(guidedPlan?method(x,plans[id].facts):'<p class="personal">'+esc(tip)+'</p>'+serving)+stop+safety+guide+more+
-  (nearby?window.AydewPlaces.html(id,plans[id].facts):'');
+ return (beta?'':'<div class="when">'+esc(x.when)+'</div><h2>'+esc(headline(id,x,i))+'</h2>')+(guidedPlan?method(x,facts):'<p class="personal">'+esc(tip)+'</p>'+serving)+stop+safety+guide+more+
+  (nearby?window.AydewPlaces.html(id,facts):'');
 }
 // A tile is chosen from the *validated day's task*, never its position in
 // the week. A rotated menu or a locally recovered day keeps the right photo.
@@ -903,6 +923,9 @@ function hairAction(t,f,i){
 }
 function dailyTask(m,t,f,i){
  if(t.kind)return [t.caption||t.title,t.pic??-1,t.duration?t.duration+' 分钟':''];
+ const combined=Q.values(f.aim).length>1;
+ f=Q.daily(m,f,i);
+ if(m==='hair'&&combined&&i<4)return [t.title,f.side==='glass'?4:{lift:0,part:1,side:2,curl:3}[f.aim]];
  const name=t.title;
  if(m==='food'){
   const label=name.replace(/^(?:搜「|选一份|配一份)|」$/g,'');
@@ -933,14 +956,15 @@ function duration(s){
  const m=Math.floor(s/60),r=s%60;
  return (m?m+' 分':'')+(r?(m?' ':'')+r+' 秒':'钟');
 }
-function dayGuide(t,plan){
+function dayGuide(t,plan,i){
+ const facts=Q.daily(id,plan.facts,i);
  const tip=(title,text)=>text?'<p class="day-tip"><b>'+esc(title)+'</b>'+esc(text)+'</p>':'';
  const row=(name,content,pic,qty='')=>'<li>'+picture(pic)+'<div><div class="line-head"><b>'+esc(name)+'</b>'+(qty?'<span>'+esc(qty)+'</span>':'')+'</div><p>'+esc(content)+'</p></div></li>';
  const list=html=>'<ul class="method details-list">'+html+'</ul>';
  const panel=(title,html)=>'<details class="guide-extra" name="guide"><summary>'+title+'</summary>'+html+'</details>';
  const cue=t.advice?.how;
  const detail=t.local?'<small>当天沿用本机安排。</small>':'';
- const more=plan.coach&&!t.moveMode?guidance(t,plan):'';
+ const more=plan.coach&&!t.moveMode?guidance(t,plan,i):'';
  let html='';
  if(t.meals){
   html=list(t.meals.map(x=>row(x.name,x.method,x.pic,x.time)).join(''))+
@@ -964,7 +988,7 @@ function dayGuide(t,plan){
    tip('强度',t.why)+tip('节奏',t.note)+'<small>'+esc(t.detail)+'</small>';
  }else html=tip('今天',t.why)+tip('接下来',t.note);
  const technique=cue&&cue!==t.action&&actionable(cue)?tip(t.meals?'用餐提示':t.rest?'恢复提示':'小技巧',cue):'';
- const nearby=id==='move'&&!t.rest&&plan.facts.place==='gym'?window.AydewPlaces.html(id,plan.facts):'';
+ const nearby=id==='move'&&!t.rest&&facts.place==='gym'?window.AydewPlaces.html(id,facts):'';
  return (t.adjustment?tip('今天调整',t.adjustment):'')+html+technique+detail+more+nearby;
 }
 function rowLabel([label,pic,amount],done,local){
@@ -993,7 +1017,7 @@ function calendar(plan,base,now,art,keep){
   const title=esc(task.meals?task.meals.map(t=>t.time+' '+t.name).join('，'):headline(id,task,i));
   const toggle=btn('day.'+i,task.meals?mealCells(task,done,local):rowLabel(summary,done,local),'row-toggle','aria-expanded="'+expanded+'" aria-label="'+name+' '+text+' '+title+'"');
   const detail=expanded?'<tr class="unfold"><td colspan="2"><section class="reading" aria-label="'+name+'的做法">'+
-   '<div class="when">'+name+' · '+text+'</div>'+(id==='move'&&!task.rest?'<h2>'+title+'</h2>':'')+(task.kind?dayGuide(task,plan):reading(task,true))+'</section></td></tr>':'';
+   '<div class="when">'+name+' · '+text+'</div>'+(id==='move'&&!task.rest?'<h2>'+title+'</h2>':'')+(task.kind?dayGuide(task,plan,i):reading(task,true,i))+'</section></td></tr>':'';
   const style=[today?'today':'',expanded?'expanded':'',task.rest?'rest':'',done?'ticked':''].join(' ');
   return '<tr class="date-row '+style+'"><th scope="row">'+week+'</th><td>'+toggle+'</td></tr>'+detail;
  }).join('');
@@ -1006,18 +1030,30 @@ function calendar(plan,base,now,art,keep){
  draw('result',art+'<p class="period">'+period+'</p>'+table+action+link('review','调整选择')+
   (memoryOnly?'<p class="caption">仅在本页显示，当前无法保存</p>':''),keep);
 }
+// Keep the calendar visible even when all four goals are selected.
+function aimTitle(m,value){
+ const choices=Q.questions[m][0],full=Q.describe(choices,value);
+ if(full.length<=11)return full;
+ const short={
+  food:{mix:'增肌减脂',balance:'均衡',regular:'规律'},
+  skin:{dry:'干紧',oil:'出油',calm:'泛红',less:'精简'},
+  hair:{lift:'蓬松',part:'分缝',side:'两侧',curl:'弧度'},
+  move:{mix:'增肌减脂',strength:'力量',stamina:'耐力',start:'习惯'}
+ };
+ return Q.values(value).map(k=>short[m][k]||choices.choices[k]).join('、');
+}
 function result(keep=false){
  const job=jobs[id],plan=job?null:plans[id];
  if(!plan&&!job)return resume();
  const facts=plan?.facts||job.context.facts;
  const source=beta&&plan?.week?.every(x=>x.local)?'本机安排':beta&&plan?.source==='live'?'OpenAI 生成':beta&&plan?.source==='local'?'本机安排':'七日计划';
- const art=sub(Q.goals[id]+'　·　'+source,Q.questions[id][0].choices[facts.aim]);
+ const art=sub(Q.goals[id]+'　·　'+source,aimTitle(id,facts.aim));
  if(job?.error)return beta?phoneFailure(job,art,keep):failed(job,art,keep);
  const base=beta?new Date((plan?.date||stamp)+'T12:00:00'):start;
  const now=plan?index():0;
  if(beta&&plan)return calendar(plan,base,now,art,keep);
  if(beta&&job){
-  const selected=Q.questions[id][0].choices[facts.aim];
+  const selected=aimTitle(id,facts.aim);
   return draw('result',sub(Q.goals[id]+'　·　'+esc(selected),'正在安排这一周')+
    '<p class="subtitle" role="status">正在生成七天的'+Q.goals[id]+'计划</p>'+
    '<div class="ghost waiting" aria-hidden="true"><i></i><i></i><i></i></div>',keep);
@@ -1068,10 +1104,17 @@ function goBack(){
 }
 function act(el){
  if(beta&&refreshDay())return;
- const [cmd,v]=el.dataset.go.split('.');
+ let [cmd,v]=el.dataset.go.split('.');
+ if(page==='ask'&&(cmd==='toggle'||cmd==='advance')){
+  const q=focusKey==='intent'?Q.intent:Q.questions[id].find(x=>x.key===focusKey);
+  if(cmd==='toggle')return editSelection(q,el,v);
+  v=view.querySelector('.picks')?.dataset.selected;
+  if(!q?.multi||!Q.valid(q,v,answers[id]))return;
+  cmd=q===Q.intent?'goal':'choose';
+ }
  if(guided&&page==='ask'&&(cmd==='goal'||cmd==='share')){
   const draft=drafts[id]??={};
-  if(cmd==='goal'&&focusKey==='intent'&&Object.hasOwn(longGoals,v)){
+  if(cmd==='goal'&&focusKey==='intent'&&Q.valid(Q.intent,v)){
    draft.aim=v;
    const input=contextFor(id);
    if(input.available)return askReference(input);

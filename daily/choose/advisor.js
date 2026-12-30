@@ -20,10 +20,10 @@ function cleanCoach(module,c){
  check(typeof module==='string'&&Object.hasOwn(Q.goals,module));
  shape(c,['aim','current','ideal','focus','feedback','done','week','partner']);
  const {aim,current,ideal,focus,feedback,done,week,partner}=c;
- check(['steady','fresh','neat','confident'].includes(aim)&&['none','ease','keep','grow'].includes(feedback));
+ check(Q.valid(Q.intent,aim)&&['none','ease','keep','grow'].includes(feedback));
  check(Number.isInteger(done)&&done>=0&&done<=7&&Number.isInteger(week)&&week>=1&&week<=52);
  const other=module==='food'?'move':module==='move'?'food':null;
- check(partner===''||!!other&&typeof partner==='string'&&Object.hasOwn(Q.questions[other].find(q=>q.key==='aim').choices,partner));
+ check(partner===''||!!other&&Q.valid(Q.questions[other][0],partner));
  const visual=module==='hair'||module==='skin';
  for(const s of [current,ideal,focus])words(s,0,visual?96:0);
  const observed=compact(current+ideal+focus);
@@ -34,6 +34,9 @@ function prepare(module,answers,coach){
  const ctx=C.prepare(module,answers);
  ctx.coach=cleanCoach(module,coach);
  const a=ctx.facts;
+ // A day already represents a selected branch. Never borrow a dish, tool
+ // or movement from a day with different constraints.
+ if(Q.multiple(a))return {...ctx,daily:Q.schedule(module,a)};
  // For rotating meal times, enumerate compatible dishes at this same time.
  // Only the routing field changes, never the chosen ingredients or budget.
  if(module==='food'&&(a.target==='either'||a.target3==='either')){
@@ -134,7 +137,7 @@ function move(a,item,s){
 function food(a,item,s){
  s=s.replace(/不加购|避免加购|无需加购|不用加购/g,'');
  check(!/不吃主食|省掉主食|去掉主食|不吃饭|跳餐|少吃一餐|少吃一顿|只喝水|减半|加倍|加购|额外加|生吃|生食|半熟|溏心|生鸡|生肉|生蛋|价格是|元以内|元以下/.test(s));
- if(a.limit==='plant')check(!/肉|奶|鱼|虾|鸡|鸭|牛|羊|猪|荤|蛋(?!白质|白来源|白类)|海鲜|蜂蜜|蚝油/.test(s));
+ if(Q.has(a.limit,'plant'))check(!/肉|奶|鱼|虾|鸡|鸭|牛|羊|猪|荤|蛋(?!白质|白来源|白类)|海鲜|蜂蜜|蚝油/.test(s));
  if(a.source!=='order')check(!/外卖|下单|商家|配送|换店/.test(s));
  if(a.source!=='canteen')check(!/食堂|自助区|选菜窗口/.test(s));
  if(a.source!=='cook'||a.prep==='five'||a.tools!=='pot')check(!/开火|炒锅|下锅|煎|翻炒|炖|焖|煮熟|水煮|蒸熟|烤箱|切菜/.test(s));
@@ -151,7 +154,7 @@ function food(a,item,s){
    const t=s.replace(/鸡丝|鸡胸|鸡腿/g,'鸡肉').replace(/西红柿/g,'番茄').replace(/蛋黄|蛋花|煎蛋/g,'鸡蛋');
    if(t.includes(k))check(listed.includes(k));
   }
-  if(a.limit==='some'){
+  if(Q.has(a.limit,'some')){
    if(a.dish!=='egg')check(!/蛋(?!白质|白来源|白类|白食物)|面条|面食|汤面|拌面|番茄/.test(s));
    else check(!/米饭|米粥|饭团|菜叶|青菜/.test(s));
    if(a.dish!=='chicken')check(!/鸡(?!蛋)|肉/.test(s));
@@ -191,20 +194,21 @@ function slot(ctx,day,part){
   check(!filler.test(compact(s)));
   advice[k]=s;
  }
+ const facts=Q.daily(ctx.module,ctx.facts,day-1);
  const text=Object.values(advice).map(compact);
  check(new Set(text).size>=5);
  check(!unsafe.test(text.join(''))&&!privateOrCommand.test(text.join('')));
  for(const s of text){
-  if(ctx.module==='hair')hair(ctx.facts,s);
+  if(ctx.module==='hair')hair(facts,s);
   else if(ctx.module==='skin'){
-   skin(ctx.facts,s);
+   skin(facts,s);
    if(ctx.program){
     check(!/加用|叠加新品|强效|换成新|去黑头|清针|深度清洁|热水洗|热水冲|祛红|美白|猛搓|搓洗|磨皮|修复屏障|水乳套装|精油|精粹|安瓶|果胶|美容仪|[一二两三四五六七八九十]+(?:遍|次|毫升|泵|滴)/.test(s));
     if(!['cream','both'].includes(ctx.facts.shelf))check(!/抹霜|擦乳|保湿品|抹上乳|霜体|保湿剂/.test(s));
    }
   }
-  else if(ctx.module==='move')move(ctx.facts,item,s);
-  else if(ctx.module==='food')food(ctx.facts,item,s);
+  else if(ctx.module==='move')move(facts,item,s);
+  else if(ctx.module==='food')food(facts,item,s);
   else check(false);
  }
  const {compact:summary,...fixed}=item;

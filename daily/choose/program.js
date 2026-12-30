@@ -42,7 +42,7 @@ const sets={
  chicken:[[6],[0],[21]],egg:[[8],[1],[22]],tofu:[[7],[2],[20]]
 };
 function mealDay(a,d,pick){
- const fixed=a.limit==='some',vegan=a.limit==='plant';
+ const fixed=Q.has(a.limit,'some'),vegan=Q.has(a.limit,'plant');
  const menu=sets[fixed?a.dish:vegan?'plant':a.budget==='low'?'value':'normal'];
  const two=a.meals==='two',loose=a.meals==='varies';
  const tags=two?['第一餐','第二餐']:loose?['搭配一','搭配二','搭配三']:['早餐','午餐','晚餐'];
@@ -95,9 +95,9 @@ function mealDay(a,d,pick){
 
 // Keep the base routine consistent. Change a single observation or technique,
 // without turning seven days into seven unfamiliar products.
-function skinDay(a,d){
+function skinDay(a,d,calmWeek){
  const cream=['both','cream'].includes(a.shelf),wash=['both','wash'].includes(a.shelf);
- const reactive=a.feel==='react'||a.aim==='calm',outside=a.sun!=='inside',spf=outside&&a.spf==='yes';
+ const reactive=a.feel==='react'||calmWeek,outside=a.sun!=='inside',spf=outside&&a.spf==='yes';
  const zone={cheek:'两颊',t:'额头和鼻周',whole:'全脸'}[a.zone]||'皮肤';
  const key={early:'起床后',mid:'中午',late:'傍晚'}[a.oil];
  const trigger={rub:'擦脸后',heat:'遇热后',new:'换产品后',unknown:'泛红时'}[a.trigger];
@@ -201,9 +201,10 @@ const moves={
  wall:['靠墙俯卧撑',1,'胸肩、手臂','双掌与肩同高撑稳墙面，身体成一线，屈肘靠近再推回。脚底保持防滑。','向墙靠近一步，减小前倾幅度。'],
  shallow:['扶稳浅蹲',4,'腿臀','在平地扶牢固定栏杆，脚跟踩实，屈髋屈膝到舒服的高度，缓缓还原。','没有安全支撑就取消这项，不借活动物体支撑。']
 };
-const activityDays={one:[0],two:[0,3],three:[0,2,5],four:[0,2,4,6]};
+const activityDays=Q.activityDays;
 const minutes={five:5,ten:10,twenty:20,thirty:30};
 function workoutKind(a,d){
+ a=Q.daily('move',a,d);
  const idx=activityDays[a.days].indexOf(d);
  if(idx<0)return 'rest';
  if(!a.focus||idx===3)return 'pace';
@@ -413,24 +414,25 @@ function prepare(module,answers,coach){
   if(!Object.hasOwn(facts,q.key))continue;
   check(facts[q.key]===answers[q.key]);
   if(q.key==='adult'||q.key==='risk')continue;
-  keys.push(q.key);labels[q.key]=[q.title,q.choices[facts[q.key]]];
+  keys.push(q.key);labels[q.key]=[q.title,Q.describe(q,facts[q.key])];
  }
  const preferences=A.cleanCoach(module,coach);
  const pools=Array.from({length:7},(_,d)=>{
-  if(module==='skin')return [skinDay(facts,d)];
+  const a=Q.daily(module,facts,d);
+  if(module==='skin')return [skinDay(a,d,Q.has(facts.aim,'calm'))];
   if(module==='food'){
-   const main=mealDay(facts,d,0);
+   const main=mealDay(a,d,0);
    // Vary within the day without overlapping adjacent days' menus.
-   if(facts.limit==='some')return [main];
-   const alt=mealDay(facts,d,3);
+   if(Q.has(facts.limit,'some'))return [main];
+   const alt=mealDay(a,d,3);
    return alt.brief===main.brief?[main]:[main,alt];
   }
-  const first=train(facts,d,preferences,0);
-  if(!first.lifts||first.lifts.length<3||facts.place==='out')return [first];
-  const second=train(facts,d,preferences,1);
+  const first=train(a,d,preferences,0);
+  if(!first.lifts||first.lifts.length<3||a.place==='out')return [first];
+  const second=train(a,d,preferences,1);
   return first.brief===second.brief?[first]:[first,second];
  });
- return {module,facts,labels,keys,pools,coach:preferences,program:true};
+ return {module,facts,labels,keys,pools,coach:preferences,program:true,...(Q.multiple(facts)?{daily:Q.schedule(module,facts)}:{})};
 }
 function parseRequest(input){
  shape(input,['version','purpose','module','requestId','answers','coach']);

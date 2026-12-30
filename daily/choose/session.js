@@ -12,9 +12,9 @@ const age=(from,to)=>Math.round((Date.parse(to+'T12:00:00Z')-Date.parse(from+'T1
 // Retention is distinct from availability. Only expired entries are folded.
 const retained=(date,stamp)=>typeof date==='string'&&/^\d{4}-\d\d-\d\d$/.test(date)&&age(date,stamp)<7;
 const active=(date,stamp)=>retained(date,stamp)&&age(date,stamp)>=0;
-const aims=['steady','fresh','neat','confident'],responses=['none','ease','keep','grow'];
+const responses=['none','ease','keep','grow'];
 function summary(x){
- if(!x||!aims.includes(x.aim)||!responses.includes(x.feedback)||!Number.isInteger(x.done)||x.done<0||x.done>7||
+ if(!x||!Q.valid(Q.intent,x.aim)||!responses.includes(x.feedback)||!Number.isInteger(x.done)||x.done<0||x.done>7||
     !Number.isInteger(x.week)||x.week<1||x.week>52)return null;
  return {aim:x.aim,feedback:x.feedback,done:x.done,week:x.week};
 }
@@ -64,7 +64,7 @@ function choices(m,a){
  const opts={};
  for(const q of Q.questions[m]){
   if(q.key==='adult'||!Object.hasOwn(a,q.key))continue;
-  C.check(typeof a[q.key]==='string'&&Object.hasOwn(q.choices,a[q.key]));
+  C.check(Q.valid(q,a[q.key],a));
   opts[q.key]=a[q.key];
  }
  return opts;

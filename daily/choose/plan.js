@@ -14,7 +14,7 @@ function food(a,d){
   chicken:['鸡肉','青菜','米饭','鸡肉青菜饭'],mushroom:['豆腐','蘑菇和小白菜','米饭','菌菇豆腐饭'],
   beef:['牛肉','西兰花','米饭','西兰花牛肉饭'],beans:['黄豆','时蔬','玉米','玉米杂蔬豆碗']
  };
- const order=a.limit==='plant'?['tofu','beans','mushroom']:a.budget==='low'?['tofu','egg','chicken']:['chicken','egg','tofu','beef','mushroom','chicken','beans'];
+ const order=Q.has(a.limit,'plant')?['tofu','beans','mushroom']:a.budget==='low'?['tofu','egg','chicken']:['chicken','egg','tofu','beef','mushroom','chicken','beans'];
  const parts=meals[a.dish||order[d%order.length]];
  const [protein,veg,grain,name]=parts;
  const shop=a.source==='cook'?(a.prep==='five'||a.tools==='ready'?'用现成熟食搭配':a.tools==='heat'?'加热现成餐食':a.prep==='quarter'?'做一份简餐':'在家准备一餐'):
@@ -29,11 +29,11 @@ function food(a,d){
  const compact={
   when:[anchor==='第一餐'&&a.meals==='two'?'起床后的第一餐':anchor,where,cap].filter(Boolean).join(' · '),
   why:protein+'、'+veg+'、'+grain+'各一份，按饭量调整。',
-  note:a.limit==='plant'?'确认配料、汤底和调味也都为植物来源。':a.limit==='some'?'只选确认能接受的食材。':'',
+  note:Q.has(a.limit,'plant')?'确认配料、汤底和调味也都为植物来源。':a.limit==='some'?'只选确认能接受的食材。':'',
   detail:'这是一餐的搭配示例，全天热量和蛋白质还没有估算。'
  };
  return {when:anchor,title:line,why:shop+'。'+portion,compact,
-  note:protein+'、'+veg+'、'+grain+'各一份，按平时食量调整。'+seasoning+money+(a.limit==='plant'?'确认配料、汤底和调味也都为植物来源。':'')+(a.limit==='some'?'只选你确认能接受的食材。':''),
+  note:protein+'、'+veg+'、'+grain+'各一份，按平时食量调整。'+seasoning+money+(Q.has(a.limit,'plant')?'确认配料、汤底和调味也都为植物来源。':'')+(a.limit==='some'?'只选你确认能接受的食材。':''),
   detail:'这是一餐的搭配示例，全天热量和蛋白质还没有估算。'};
 }
 function skin(a,d){
@@ -92,7 +92,7 @@ function hair(a,d){
  return {when:'早上 · '+label('hair','time',a.time),title,why:how,note:a.side==='glass'&&d===1?feel:daily,detail:salon?'给理发师看':'先自己试，无需剪发或添工具。',salon};
 }
 function move(a,d){
- const slots={one:[0],two:[0,3],three:[0,2,5],four:[0,2,4,6]}[a.days];
+ const slots=Q.activityDays[a.days];
  const idx=slots.indexOf(d);
  const when={wake:'起床后',day:'白天空档',night:'晚上',any:'有空时'}[a.window];
  const max={five:5,ten:10,twenty:20,thirty:30}[a.time],start=a.base==='new';
@@ -124,7 +124,7 @@ const rules={food,skin,hair,move};
 function examples(id,answers,adult){
  const result=Q.flow(id,answers,adult);
  if(result.state!=='ready')return result;
- return {...result,week:Array.from({length:7},(_,i)=>rules[id](result.facts,i))};
+ return {...result,week:Array.from({length:7},(_,i)=>rules[id](Q.daily(id,result.facts,i),i))};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=examples;
 else root.AydewExamples=examples;
