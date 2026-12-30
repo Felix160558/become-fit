@@ -1,22 +1,22 @@
 /* The opening film covers these images completely. */
 #shell[data-stage=intro] .light{display:none}
 /* One sculpture and one real status. The glow moves without advancing the job. */
-#shell[data-stage=waiting] .light{background:linear-gradient(179deg,#f6f9fc,#fcfbf7 57%,#eaf5f4)}
-#shell[data-stage=waiting] .light:before{
+:is(#shell[data-stage=waiting],#film .dawn-wait) .light{background:linear-gradient(179deg,#f6f9fc,#fcfbf7 57%,#eaf5f4)}
+:is(#shell[data-stage=waiting],#film .dawn-wait) .light:before{
  background:
  radial-gradient(ellipse at 27% 33%,#fff2cf94,transparent 42%),
  radial-gradient(ellipse at 69% 43%,#abedee7a,transparent 53%),
  linear-gradient(170deg,#f8fafaab,#fcfdf9c2 41%,#f4fcfa3b 70%,#ffffff70);
 }
-#shell[data-stage=waiting] .light:after{
+:is(#shell[data-stage=waiting],#film .dawn-wait) .light:after{
  --tide:linear-gradient(165deg,transparent 32%,#0001 54%,#0004 74%,#0007 95%);
 }
-#shell[data-stage=waiting]:has(.shallows:not([hidden])) .light:after{opacity:0}
+:is(#shell[data-stage=waiting],#film .dawn-wait):has(.shallows:not([hidden])) .light:after{opacity:0}
 .waiting .shallows{
  position:absolute;z-index:-1;left:0;right:0;bottom:calc(-1 * var(--bot));width:100%;
  height:61cqh;pointer-events:none
 }
-#shell[data-stage=waiting] .waiting{
+:is(#shell[data-stage=waiting],#film .dawn-wait) .waiting{
  --flare:0;--side:min(107cqw,calc(100cqh - var(--top) - var(--bot) - 212px),530px);
  isolation:isolate;overflow:visible;justify-content:center;gap:0;padding-bottom:min(14.5cqh,121px);
 }
@@ -46,11 +46,11 @@
  transform:translateZ(0);backface-visibility:hidden;isolation:isolate;
  margin-top:clamp(-19px,-1.9cqh,-6px)
 }
-.waiting #progressBar{
+.waiting :is(#progressBar,.dawn-bar){
  width:100%;height:1px;border-radius:1px;position:relative;margin:0 auto;
  background:rgba(37,91,96,.21);overflow:hidden
 }
-.waiting #progressBar i{
+.waiting :is(#progressBar,.dawn-bar) i{
  border-radius:inherit;
  background:linear-gradient(90deg,#255762,#277571 71%,#569483 90%,#ce9d4a);
  transition:transform .82s cubic-bezier(.16,.7,.28,1)
@@ -59,17 +59,17 @@
  position:absolute;white-space:nowrap;margin:0;padding:0;inset:0 auto auto 0;
  width:1px;height:1px;overflow:hidden;clip-path:inset(50%);border:0
 }
-.waiting.complete #progressBar i{transition-duration:.17s}
+.waiting.complete :is(#progressBar,.dawn-bar) i{transition-duration:.17s}
 .waiting:after{content:"";position:absolute;inset:-40vh -8vw;z-index:2;pointer-events:none;
  background:radial-gradient(ellipse at 44% 44%,#fffbe7 5%,#fffefa 20%,#f5ffff 52%,#fff);opacity:var(--flare)}
 #shell[data-stage=pair] .result{animation:from-light .58s cubic-bezier(.19,.7,.18,1)}
 @keyframes from-light{from{opacity:0;transform:translateY(8px);filter:brightness(1.18)}to{opacity:1;transform:none;filter:none}}
 @container(max-height:630px){
- #shell[data-stage=waiting] .waiting{padding-bottom:12cqh;--side:min(106cqw,calc(100cqh - var(--top) - var(--bot) - 178px))}
+ :is(#shell[data-stage=waiting],#film .dawn-wait) .waiting{padding-bottom:12cqh;--side:min(106cqw,calc(100cqh - var(--top) - var(--bot) - 178px))}
 }
 @media(prefers-reduced-motion:reduce){
  #shell[data-stage=pair] .result,.waiting{animation:none!important}
- .waiting #progressBar i{transition:none!important}
+ .waiting :is(#progressBar,.dawn-bar) i{transition:none!important}
 }
 
 /* Ink studies float above the same hairline. The illustration can change
@@ -96,12 +96,12 @@
  #shell #scene .waiting.with-ideal .early-ideal{max-height:min(64cqh,calc(100% - 49px - 4cqh))}
 }
 @container(max-height:520px){
- #shell[data-stage=waiting] .waiting:not(.with-ideal) .meter{margin-top:32px}
+ :is(#shell[data-stage=waiting],#film .dawn-wait) .waiting:not(.with-ideal) .meter{margin-top:32px}
 }
 @media(prefers-reduced-motion:no-preference){
  .waiting .ink-study{animation:study-in .55s var(--ease) both}
  .waiting .ink-study .glint{transform-origin:62px 10px;animation:study-light 3.6s ease-in-out infinite}
- .waiting:not(.complete) #progressBar:after{
+ .waiting:not(.complete) :is(#progressBar,.dawn-bar):after{
   content:"";position:absolute;top:0;left:0;height:100%;width:45%;
   background:linear-gradient(90deg,transparent,#d6aa57c9,#fff7da,transparent);
   animation:line-glow 3.6s ease-in-out infinite
@@ -133,3 +133,35 @@
  .result.from-winner .first-look{animation:reveal-text .53s var(--ease) .16s both}
 }
 #sheetBody .sheetText.timing{white-space:pre-line;font-variant-numeric:tabular-nums}
+
+
+/* The public film uses the same jade study as the portrait, no photo layer. */
+#film .dawn-wait{
+ position:absolute;inset:0;pointer-events:none;isolation:isolate;overflow:hidden;
+ transition:opacity .19s ease-out;
+}
+#film .dawn-wait .light{display:block}
+/* The shader supplies the water. Don't fetch camera art during startup. */
+#film .dawn-wait:not(:has(.shallows[hidden])) .light:after{background-image:none}
+#film .dawn-wait.leaving{opacity:0}
+.dawn-wait .dawn-word{
+ position:absolute;top:calc(var(--top) + clamp(5px,3.1cqh,34px) + 23px);
+ left:50%;transform:translate(-50%,-50%);width:78px
+}
+#film .dawn-wait .waiting{
+ position:absolute;inset:calc(var(--top) + clamp(5px,3.1cqh,34px) + 46px) 0 var(--bot);
+ height:auto;animation:none;
+}
+#film .dawn-bar i{
+ display:block;width:100%;height:100%;transform-origin:left;transform:scaleX(0);
+ transition:transform .23s linear
+}
+#film .dawn-wait.leaving .dawn-bar i{transition-duration:.1s}
+#shell[data-stage=intro] #notice{
+ bottom:calc(var(--bot) + 6cqh);color:#245a60;font-size:14px;letter-spacing:.04em;
+ background:#ffffffbf;border:1px solid #ffffffa8;text-shadow:0 1px 3px #fff
+}
+@container(max-height:690px){
+ #film .dawn-wait .waiting{top:calc(var(--top) + 52px)}
+ .dawn-wait .dawn-word{top:calc(var(--top) + 29px)}
+}

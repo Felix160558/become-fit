@@ -30,87 +30,64 @@ function prepareCamera(){
  // later pages are never on the path to enabling the camera controls.
  return cameraReady??=Promise.allSettled(firstCamera.map(loadArt));
 }
-// Keep the approved 60 fps master intact. Its busiest 0.5 s uses ~7 MB.
-// Buffer to completion so a quiet first second cannot mask a later stall.
-const openingAsset='v1/dawn-master-1080.mp4',openingBytes=44547153;
-// A separate, single-slot cache for the public opening only. The film's
-// content, not the beta edition or the invite URL, controls reuse.
-const masterDigest='2b1f579f69b7af8e80a38ff7b6c2879e98e025a9268eff0bb6659caafae84f5f';
-async function validMaster(bytes){
- if(!(bytes instanceof ArrayBuffer)||bytes.byteLength!==openingBytes)return false;
- const digest=await crypto.subtle.digest('SHA-256',bytes);
- return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')===masterDigest;
-}
-function filmSlot(bytes){
- return new Promise(resolve=>{
-  let db,tx,settled=false;
-  const timer=setTimeout(()=>finish(null),bytes?5000:1200);
-  function finish(value){
-   if(settled)return;
-   settled=true;clearTimeout(timer);
-   if(!value&&tx)try{tx.abort()}catch{}
-   db?.close();resolve(value);
-  }
-  try{
-   const open=indexedDB.open('aydew.public.opening',1);
-   open.onblocked=open.onerror=()=>finish(null);
-   open.onupgradeneeded=()=>open.result.createObjectStore('media');
-   open.onsuccess=()=>{
-    db=open.result;
-    if(settled){db.close();return}
-    db.onversionchange=()=>db.close();
-    try{
-     tx=db.transaction('media',bytes?'readwrite':'readonly');
-     const store=tx.objectStore('media');
-     // An atomic replacement keeps one master and no partial downloads.
-     const op=bytes?store.put(bytes,'master'):store.get('master');
-     tx.onabort=tx.onerror=()=>finish(null);
-     tx.oncomplete=()=>finish(op.result||null);
-    }catch{finish(null)}
-   };
-  }catch{finish(null)}
- });
-}
-async function rememberMaster(bytes){
- try{
-  // Leave generous space for the album and unsent work. Caching is optional.
-  const space=await navigator.storage?.estimate?.();
-  if(space&&space.quota-space.usage<openingBytes+128*1024*1024)return;
-  await filmSlot(bytes);
- }catch{}
-}
-async function openingSource(first,signal){
- if(first&&globalThis.crypto?.subtle){
-  try{
-   const cached=await filmSlot();
-   if(!signal.aborted&&await validMaster(cached))return {bytes:cached,save:false};
-  }catch{} // Storage may be blocked or have been cleared between visits.
- }
- if(signal.aborted)return null;
- const res=await fetch(openingAsset,{cache:first?'force-cache':'reload',
-  credentials:'omit',mode:'same-origin',referrerPolicy:'no-referrer',signal});
- if(res.status!==200)throw Error('media');
- const bytes=await res.arrayBuffer();
- if(signal.aborted)return null;
- if(bytes.byteLength!==openingBytes)throw Error('incomplete');
- const save=!!globalThis.crypto?.subtle;
- if(save&&!await validMaster(bytes))throw Error('invalid film');
- return {bytes,save};
-}
-let filmResource=null,filmRequest=null,resumeFilm=null;
+let filmRequest=null,resumeFilm=null,stopDawn=null;
 function releaseFilm(){
  movie.removeAttribute('src');
  movie.load();
- if(filmResource)URL.revokeObjectURL(filmResource);
- filmResource=null;
+}
+function filmLoader(){
+ const screen=document.createElement('div');
+ screen.className='dawn-wait';
+ screen.innerHTML='<div class="light"></div><img class="dawn-word" alt="AYDEW" src="../assets/wordmark-day.svg">'+
+  '<div class="surface waiting">'+sculptureHTML+'<div class="meter"><div class="folio-line" aria-hidden="true"></div>'+
+  '<div class="dawn-bar" role="progressbar" aria-label="开场准备进度" aria-valuemin="0" aria-valuemax="100"><i></i></div></div></div>';
+ const node=screen.querySelector('.waiting'),bar=node.querySelector('.dawn-bar');
+ const slot=node.querySelector('.folio-line');
+ const cards=[['light','晨光在找角度'],['eye','镜头在眨眼热身'],['portrait','嘘，主角要登场了']];
+ const start=performance.now();
+ let percent=0,card=-1,gem,closed=false,changed=0;
+ function draw(){
+  const i=percent<35?0:percent<75?1:2;
+  // Never flash through lines just to finish the copy on a fast link.
+  const now=performance.now();
+  const remaining=(now-start)*(100-percent)/Math.max(1,percent);
+  if(card<0||(!closed&&i>card&&remaining>1300&&now-changed>1550)){
+   card=i;changed=now;study(slot,...cards[i]);
+  }
+  bar.setAttribute('aria-valuenow',percent);
+  bar.firstElementChild.style.transform='scaleX('+percent/100+')';
+  gem?.update(Math.min(99,percent));
+ }
+ // A warm start goes straight to the movie without spinning up WebGL.
+ const timer=setTimeout(()=>{
+  $('film').append(screen);
+  try{gem=window.AydewJade.mount(node,false)}catch{node.classList.add('no-gl')}
+  draw();
+ },200);
+ return {
+  update(n){
+   if(closed||n<=percent)return;
+   percent=n;
+   if(screen.isConnected)draw();
+  },
+  stop(fade=false){
+   if(closed)return;
+   closed=true;clearTimeout(timer);
+   if(!screen.isConnected)return;
+   function dispose(){gem?.stop();screen.remove()}
+   if(!fade)return dispose();
+   percent=100;draw();screen.classList.add('leaving');
+   setTimeout(dispose,210);
+  }
+ };
 }
 async function finishFilm(tap=null){
  if(stage!=='intro'||ended)return;
  ended=true;filmCanSpare=resumeFilm=null;clearTimeout(watchdog);
  const id=++filmId,film=$('film');
- filmRequest?.abort();filmRequest=null;
+ filmRequest?.abort();filmRequest=null;stopDawn?.();stopDawn=null;
  document.removeEventListener('visibilitychange',filmVisibility);
- movie.onplaying=movie.onerror=movie.ontimeupdate=movie.onended=null;
+ movie.onwaiting=movie.onplaying=movie.onerror=movie.ontimeupdate=movie.onended=null;
  movie.pause();film.inert=true;dismissNotice();
  const ready=await within(prepareCover(),3200);
  if(id!==filmId||stage!=='intro')return;
@@ -130,10 +107,9 @@ function intro(){
  const id=++filmId,film=$('film');
  ended=false;film.inert=false;film.hidden=false;film.classList.remove('out','finished');
  $('header').hidden=true;ui.hidden=true;
- prepareCover();
  if(reduced.matches)return finishFilm();
  const live=()=>id===filmId&&stage==='intro'&&!ended;
- let state='loading',attempt=0;
+ let state='loading',attempt=0,downloaded=false;
  const hint=(text,sticky=false)=>{
   if(!live()||document.hidden)return;
   notice(text);
@@ -144,17 +120,17 @@ function intro(){
   if(!live()||document.hidden)return;
   watchdog=setTimeout(()=>{
    if(!live()||document.hidden)return;
-   if(state==='loading')hint('影片加载较慢，可上滑跳过');
-   else if(state==='playing'&&movie.paused)play();
+   if(state==='playing'&&movie.paused)play();
   },7800);
  };
  function retry(){
   if(!live())return;
   state='retry';clearTimeout(watchdog);
+  movie.onerror=null;movie.pause();filmRequest?.abort();filmRequest=null;
   hint('开场未加载完成，轻触重试',true);
  }
  async function play(){
-  if(!live()||document.hidden||!filmResource||state==='loading'||state==='retry')return;
+  if(!live()||document.hidden||!movie.hasAttribute('src')||!['ready','tap','playing'].includes(state))return;
   const token=attempt;
   state='playing';
   try{await movie.play()}catch{
@@ -166,24 +142,54 @@ function intro(){
  }
  async function prepare(){
   if(!live()||filmRequest)return;
-  const token=++attempt,request=new AbortController();
-  filmRequest=request;state='loading';dismissNotice();watch();
-  if(filmResource){movie.onerror=null;releaseFilm()}
+  const token=++attempt;
+  state='loading';downloaded=false;dismissNotice();clearTimeout(watchdog);
+  if(movie.hasAttribute('src')){movie.onerror=null;releaseFilm()}
+  stopDawn?.();
+  const loader=filmLoader();
+  stopDawn=loader.stop;
   try{
-   const source=await openingSource(token===1,request.signal);
-   if(!live()||token!==attempt||!source)return;
-   filmResource=URL.createObjectURL(new Blob([source.bytes],{type:'video/mp4'}));
-   movie.onerror=()=>{if(live()&&token===attempt)retry()};
-   movie.src=filmResource;
-   state='ready';dismissNotice();
-   play();
-   if(source.save)void rememberMaster(source.bytes);
-  }catch{
-   if(live()&&token===attempt)retry();
-  }finally{if(filmRequest===request)filmRequest=null}
+   if(!window.AydewDawn){
+    // Let a tap recover the entry script too when a flaky connection lost it.
+    if(token===1)return retry();
+    await new Promise((ok,no)=>{
+     const script=document.createElement('script');
+     script.src='v1/dawn.js?v=87';script.onload=ok;script.onerror=no;
+     document.head.append(script);
+    });
+    if(!live()||token!==attempt)return;
+   }
+   const job=window.AydewDawn.take(token===1);
+   filmRequest=job.controller;
+   const current=()=>live()&&token===attempt&&!job.controller.signal.aborted;
+   await window.AydewDawn.load(job,movie,{
+    progress(n){if(current())loader.update(n)},
+    ready(){
+     if(!current())return;
+     prepareCover();
+     state='ready';dismissNotice();play();
+    },
+    complete(){
+     if(!current())return;
+     downloaded=true;
+     if(state==='buffering'){state='ready';dismissNotice();play()}
+     warmArtwork();
+    },
+    fail(){if(current())retry()}
+   });
+  }catch{if(live()&&token===attempt)retry()}
  }
- filmCanSpare=()=>live()&&!!filmResource&&state==='playing'&&!movie.paused;
- movie.onplaying=()=>{if(live()){dismissNotice();warmArtwork()}};
+ filmCanSpare=()=>live()&&downloaded&&state==='playing'&&!movie.paused;
+ // If the connection collapses after a fast start, hold the last decoded
+ // frame once. Do not stutter through the rest, restart, or auto-skip.
+ movie.onwaiting=()=>{
+  if(!live()||downloaded||state!=='playing'||movie.currentTime<.05||movie.paused||movie.readyState>=3)return;
+  state='buffering';movie.pause();
+ };
+ movie.onplaying=()=>{
+  if(!live()||state!=='playing')return;
+  stopDawn?.(true);stopDawn=null;dismissNotice();watch();warmArtwork();
+ };
  movie.ontimeupdate=()=>{
   if(!live()||!movie.currentTime||state!=='playing')return;
   watch();
@@ -197,13 +203,14 @@ function intro(){
  resumeFilm=()=>{
   if(!live()||document.hidden)return;
   if(state==='retry')return prepare();
-  if(state!=='loading'&&movie.paused)play();
+  if(movie.paused)play();
  };
  filmVisibility=()=>{
   if(!live())return;
   if(document.hidden){clearTimeout(watchdog);movie.pause();return}
   if(state==='retry')return hint('开场未加载完成，轻触重试',true);
   if(state==='tap')return hint('轻触播放开场',true);
+  if(state==='buffering')return;
   watch();
   if(movie.paused)play();
  };
@@ -1113,6 +1120,13 @@ const studies={
  profile:'M32 36c3-5 1-8-3-13-6-8 1-17 11-17 8 0 12 5 12 11l3 5-3 2-1 6c-1 3-7 1-10 0l1 7 M49 17l-4-1 M49 19l-3 1 M46 8C42 15 29 14 29 23 M34 21q-4-1-2 3 M49 27h3',
  pair:'M24 30H14V8h21v4m-11 4h22v22H24z M46 25h10V8H39 M26 35q2-4 6-4m6 0q5 1 6 4 M30 26a5 6 0 1 0 10 0 5 6 0 1 0-10 0 M51 29h10m-10 5h7'
 };
+const sculptureHTML='<div class="sculpture" aria-hidden="true"><canvas class="mist"></canvas><div class="soft-gem"></div><canvas class="jade"></canvas><canvas class="shine"></canvas></div>';
+function study(slot,motif,line){
+  slot.innerHTML='<span class="ink-study"><svg viewBox="0 0 80 44" focusable="false">'+
+   '<path class="ink" d="'+studies[motif]+'"/><path class="glint" d="M62 3Q62 10 69 10Q62 10 62 17Q62 10 55 10Q62 10 62 3Z"/>'+
+   '<circle class="glint" cx="69" cy="5" r="1"/></svg><span></span></span>';
+  slot.querySelector('span span').textContent=line;
+}
 const portraitNotes=[
  ['portrait','正在为你生成理想照'],
  ['eye','保留你熟悉的眉眼'],
@@ -1138,10 +1152,7 @@ function illustrate(node,title,notes){
  function next(){
   if(!node.isConnected||document.hidden||stage!=='waiting')return;
   const [motif,line]=cards[index++%cards.length];
-  slot.innerHTML='<span class="ink-study"><svg viewBox="0 0 80 44" focusable="false">'+
-   '<path class="ink" d="'+studies[motif]+'"/><path class="glint" d="M62 3Q62 10 69 10Q62 10 62 17Q62 10 55 10Q62 10 62 3Z"/>'+
-   '<circle class="glint" cx="69" cy="5" r="1"/></svg><span></span></span>';
-  slot.querySelector('span span').textContent=line;
+  study(slot,motif,line);
   if(cards.length>1)captionTimer=setTimeout(next,5200);
  }
  next();
@@ -1149,7 +1160,7 @@ function illustrate(node,title,notes){
 function meter(n,title){
  if(stage!=='waiting'){
   to('waiting');
-  ui.innerHTML='<div class="surface waiting"><div class="sculpture" aria-hidden="true"><canvas class="mist"></canvas><div class="soft-gem"></div><canvas class="jade"></canvas><canvas class="shine"></canvas></div><div class="meter"><div class="folio-line" aria-hidden="true"></div><div id="progressBar" role="progressbar" aria-label="照片进度" aria-valuemin="0" aria-valuemax="100"><i></i></div><p class="note" role="status" aria-atomic="true"></p></div></div>';
+  ui.innerHTML='<div class="surface waiting">'+sculptureHTML+'<div class="meter"><div class="folio-line" aria-hidden="true"></div><div id="progressBar" role="progressbar" aria-label="照片进度" aria-valuemin="0" aria-valuemax="100"><i></i></div><p class="note" role="status" aria-atomic="true"></p></div></div>';
  }
  const node=ui.querySelector('.waiting');
  // Do not compile shaders or warm unrelated diary assets before submission.
