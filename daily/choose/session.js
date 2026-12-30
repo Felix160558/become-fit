@@ -5,13 +5,17 @@
 'use strict';
 const S=root.AydewPlanStream,C=root.AydewContract,Q=root.AydewQuestions;
 if(!S.beta)return;
+const G=root.AydewGrowth;
 const ids=Object.keys(Q.goals),valid=m=>ids.includes(m);
 const host=S.host;
 const age=(from,to)=>Math.round((Date.parse(to+'T12:00:00Z')-Date.parse(from+'T12:00:00Z'))/86400000);
 // A clock or routine change may put an existing entry ahead of today.
 // Retention is distinct from availability. Only expired entries are folded.
 const retained=(date,stamp)=>typeof date==='string'&&/^\d{4}-\d\d-\d\d$/.test(date)&&age(date,stamp)<7;
-const active=(date,stamp)=>retained(date,stamp)&&age(date,stamp)>=0;
+// Expiring a three-day plan must never expire the reward ledger or saved choices.
+const span=p=>(p?.format||p?.request?.version)==='growth-1'?3:7;
+const keepPlan=(p,stamp)=>retained(p.date,stamp)&&age(p.date,stamp)<span(p);
+const active=(date,stamp,plan)=>retained(date,stamp)&&age(date,stamp)>=0&&age(date,stamp)<span(plan);
 const responses=['none','ease','keep','grow'];
 function summary(x){
  if(!x||!Q.valid(Q.intent,x.aim)||!responses.includes(x.feedback)||!Number.isInteger(x.done)||x.done<0||x.done>7||
@@ -24,27 +28,37 @@ function summary(x){
 // questionnaire or extra field is added to a fresh remote request.
 function reviewed(x){
  const result=summary(x),p=x?.training;
+ if(result&&x.cycle===3){
+  result.cycle=3;
+  result.past=G.history(x.past||[]);
+ }
  if(result&&[1,2].includes(p?.level)&&[1,2,3,4].includes(p?.expected)&&[0,1,2].includes(p?.tier)&&
     Number.isInteger(p.program)&&p.program>=0&&p.program<324)
   result.training={level:p.level,expected:p.expected,tier:p.tier,program:p.program};
  return result;
 }
 function countsForReview(m,plan,date,record){
- if(m!=='move'||plan.format!=='week-3')return true;
+ if(m!=='move'||!['week-3','growth-1'].includes(plan.format))return true;
  if(record?.moveMode==='complete'||record?.moveMode==='recover')return false;
- return root.AydewProgram.workoutKind(plan.facts,age(plan.date,date))!=='rest';
+ const i=age(plan.date,date);
+ return root.AydewProgram.workoutKind(plan.facts,span(plan)===3?G.index(plan.coach,i):i)!=='rest';
 }
-function finish(m,plan,history){
+function finish(m,plan,history,previous){
+ const past=previous?.cycle===3?[...(previous.past||[]),{done:previous.done,feedback:previous.feedback}].slice(-2):[];
  const done=Object.entries(history).filter(([date,h])=>
-  active(plan.date,date)&&h.done?.includes(m)&&countsForReview(m,plan,date,h)).length;
- const adjusted=m==='move'&&Object.entries(history).some(([date,h])=>active(plan.date,date)&&h.moveMode&&h.done?.includes(m));
- const training=!adjusted&&m==='move'&&plan.format==='week-3'?root.AydewProgram.reviewState(plan):null;
- return {aim:plan.coach?.aim||'steady',week:plan.coach?.week||1,done:Math.min(7,done),feedback:'none',...(training?{training}:{})};
+  active(plan.date,date,plan)&&h.done?.includes(m)&&countsForReview(m,plan,date,h)).length;
+ const adjusted=m==='move'&&Object.entries(history).some(([date,h])=>active(plan.date,date,plan)&&h.moveMode&&h.done?.includes(m));
+ const training=!adjusted&&m==='move'&&['week-3','growth-1'].includes(plan.format)?root.AydewProgram.reviewState(plan):null;
+ return {...(span(plan)===3?{cycle:3,past}:{}),aim:plan.coach?.aim||'steady',week:plan.coach?.week||1,done:Math.min(7,done),feedback:'none',...(training?{training}:{})};
 }
 function parse(request){
- return (request.version==='week-3'?root.AydewProgram:request.version==='week-2'?root.AydewAdvisor:C).parseRequest(request);
+ return (request.version==='growth-1'?G:request.version==='week-3'?root.AydewProgram:request.version==='week-2'?root.AydewAdvisor:C).parseRequest(request);
 }
-function local(m,facts,date,coach,modern=false){
+function local(m,facts,date,coach,modern=false,format=modern&&G?G.version:''){
+ if(format==='growth-1'){
+  const pref=summary(coach)||{aim:'steady',feedback:'none',done:0,week:1};
+  return {...G.local(m,facts,{...pref,current:'',ideal:'',focus:'',partner:''}),date};
+ }
  if(modern&&m!=='hair'&&root.AydewProgram){
   const pref=summary(coach)||{aim:'steady',feedback:'none',done:0,week:1};
   return {...root.AydewProgram.local(m,facts,{...pref,current:'',ideal:'',focus:'',partner:''}),date};
@@ -96,28 +110,28 @@ function restore(raw,stamp){
   const a=raw.answers[m],p=raw.plans[m],r=raw.pending[m];
   const review=reviewed(raw.reviews?.[m]);
   if(review)out.reviews[m]=review;
-  if(p&&!raw.parked?.includes?.(m)&&age(p.date,stamp)>=7){
-   out.reviews[m]=finish(m,{date:p.date,coach:summary(p.coach),facts:p.facts,format:p.format,tier:p.tier},raw.history);
+  if(p&&!raw.parked?.includes?.(m)&&age(p.date,stamp)>=span(p)){
+   out.reviews[m]=finish(m,{date:p.date,coach:summary(p.coach),facts:p.facts,format:p.format,tier:p.tier},raw.history,review);
   }
   if(a&&retained(raw.dates[m],stamp)){
    out.dates[m]=raw.dates[m];
    out.answers[m]=choices(m,a);
   }
-  if(p&&retained(p.date,stamp)){
+  if(p&&keepPlan(p,stamp)){
    if(p.source==='live'){
-    const api=p.format==='week-3'?root.AydewProgram:p.coach?root.AydewAdvisor:C;
+    const api=p.format==='growth-1'?G:p.format==='week-3'?root.AydewProgram:p.coach?root.AydewAdvisor:C;
     const ctx=api.prepare(m,p.facts,p.coach);
-    C.check(Array.isArray(p.parts)&&p.parts.length===7);
-    out.plans[m]={source:'live',date:p.date,...(ctx.program?{format:p.format}:{}),facts:ctx.facts,parts:p.parts,...(p.coach?{coach:p.coach}:{}),week:p.parts.map((x,i)=>api.slot(ctx,i+1,x))};
+    C.check(Array.isArray(p.parts)&&p.parts.length===span(p));
+    out.plans[m]={source:'live',date:p.date,...(ctx.program||ctx.growth?{format:p.format}:{}),facts:ctx.facts,parts:p.parts,...(p.coach?{coach:p.coach}:{}),week:p.parts.map((x,i)=>api.slot(ctx,i+1,x))};
    }else{
     C.check(p.source==='local');
-    out.plans[m]=local(m,p.facts,p.date,p.coach,p.format==='week-3');
+    out.plans[m]=local(m,p.facts,p.date,p.coach,p.format==='week-3',p.format||'');
    }
   }
-  if(m==='move'&&out.plans[m]?.format==='week-3'&&[1,2].includes(p.tier)){
+  if(m==='move'&&['week-3','growth-1'].includes(out.plans[m]?.format)&&[1,2].includes(p.tier)){
    out.plans[m]=root.AydewProgram.advance({...out.plans[m],tier:p.tier});
   }
-  if(r&&retained(r.date,stamp)&&r.request?.module===m){
+  if(r&&keepPlan(r,stamp)&&r.request?.module===m){
    parse(r.request);out.pending[m]=r;
   }
  }
@@ -177,7 +191,7 @@ function connect(hooks){
   const expired=date=>age(date,stamp)>=7;
   if(data&&(fresh||state.edition&&data.v===1||
    Object.values(data.dates).some(expired)||Object.keys(data.history).some(expired)||
-   [...Object.values(data.plans),...Object.values(data.pending),...Object.values(data.archive||{})].some(p=>p?.date&&expired(p.date)))){
+   [...Object.values(data.plans),...Object.values(data.pending),...Object.values(data.archive||{})].some(p=>p?.date&&!keepPlan(p,stamp)))){
    const cleaned={...data,edition:state.edition,parked:state.parked,answers:state.answers,dates:state.dates,adult:state.adult,
     pending:state.pending,chosen:state.chosen,history:state.history,bank:state.bank,reviews:state.reviews,
     plans:Object.fromEntries(Object.keys(state.plans).map(m=>[m,data.plans[m]]))};
@@ -218,5 +232,5 @@ function connect(hooks){
   }
  };
 }
-root.AydewWeekSession=Object.freeze({countsForReview,connect,local,age,active,retained,carry,finish,parse});
+root.AydewWeekSession=Object.freeze({keepPlan,countsForReview,connect,local,age,active,retained,carry,finish,parse});
 })(window);

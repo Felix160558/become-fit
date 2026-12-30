@@ -87,7 +87,7 @@ function hair(a,d){
  }[a.aim];
  const length={short:'短的地方可以先留长',ear:'请先保留耳边的长度',shoulder:'先保留肩颈附近的长度',long:'我想保留过肩的长度'}[a.length];
  const salon=a.cut==='keep'?'':request+(a.cut==='trim'?'今天先小修，':'我愿意换个轮廓，')+length+'。早上我能花的时间是'+label('hair','time',a.time)+'，能教我怎么打理吗？';
- const daily=[weight,'松手等一会儿，再看发束停在哪里。','只整理一边，在镜子里对比两侧。','试着减少一半的打理时间。','出门后留意哪部分最容易散开。',salon?'决定修剪前，先和理发师确认能保留的长度。':'重复最容易做好的那一步。','留下这周最容易复现的做法。'][d];
+ const daily=[weight,'松手等一会儿，再看发束停在哪里。','只整理一边，在镜子里对比两侧。','试着减少一半的打理时间。','出门后留意哪部分最容易散开。',salon?'决定修剪前，先和理发师确认能保留的长度。':'重复最容易做好的那一步。','留下最容易复现的做法。'][d];
  const how=a.side==='glass'?({air:'先戴好眼镜，挑出压住的发丝。用温和的风顺着发流向后带，避开眼睛。',comb:'戴好眼镜，用梳子把被镜腿压住的发丝轻轻带到耳后。',hand:'先戴好眼镜，用指尖挑出被压住的发丝，顺着发流向后带。'}[a.tool||'hand']):technique+feel;
  return {when:'早上 · '+label('hair','time',a.time),title,why:how,note:a.side==='glass'&&d===1?feel:daily,detail:salon?'给理发师看':'先自己试，无需剪发或添工具。',salon};
 }

@@ -1448,9 +1448,9 @@ const glyph=(a,id,name,cl='')=>button(a,svg(id)+'<span class="sr">'+name+'</span
 const tabs={food:'饮食',skin:'护肤',hair:'发型',move:'运动'};
 // Only the embedded beta uses a no-question starter. The standalone diary
 // and previously configured profiles keep their existing plans and safeguards.
-const beta=window.frameElement?.id==='planner'&&['?v=34&view=beta','?v=38&view=beta','?v=41&view=beta','?v=42&view=beta','?v=45&view=beta','?v=46&view=beta','?v=47&view=beta','?v=55&view=beta'].includes(location.search)&&
+const beta=window.frameElement?.id==='planner'&&['?v=34&view=beta','?v=38&view=beta','?v=41&view=beta','?v=42&view=beta','?v=45&view=beta','?v=46&view=beta','?v=47&view=beta','?v=55&view=beta','?v=growth88&view=beta'].includes(location.search)&&
  typeof parent.AydewWeek==='function'?parent.AydewWeek({A,svg,img,esc,button,tabs}):null;
-const direct46=!!beta&&['?v=46&view=beta','?v=47&view=beta','?v=55&view=beta'].includes(location.search);
+const direct46=!!beta&&['?v=46&view=beta','?v=47&view=beta','?v=55&view=beta','?v=growth88&view=beta'].includes(location.search);
 const basic=()=>!!beta&&!broken&&s.empty===true;
 // Only the current host can supply the checked, day-specific rows.
 const deck=beta&&parent.AydewRoutine?.week?.rows?parent.AydewRoutine.week:null;
@@ -1763,13 +1763,13 @@ function future(){
 }
 function dailyRibbon(){
  const g=deck?.growth?.()||window.AydewGoal?.read(s);
- return g?button('week','七日计划'+svg('next'),'ribbon'):'';
+ return g?button('week','成长计划'+svg('next'),'ribbon'):'';
 }
 function progressLine(){
  const path=deck?.growth?.();
- if(path)return section("七日计划",leaf("成长进度",path.value+"　→　"+path.target));
+ if(path)return section("成长计划",leaf("成长进度",path.value+"　→　"+path.target));
  const g=window.AydewGoal?.read(s);
- return g?section('七日计划',leaf('起点与理想',g.start.toFixed(1)+' → '+g.target.toFixed(1))):'';
+ return g?section('成长计划',leaf('起点与理想',g.start.toFixed(1)+' → '+g.target.toFixed(1))):'';
 }
 function week(){
  const days=A.history(s,stamp).reverse(),n=days.filter(d=>A.doneCount(s,d.date)>0).length;

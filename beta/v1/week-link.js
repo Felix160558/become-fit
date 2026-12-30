@@ -149,15 +149,25 @@ function coachFor(c,m,Q){
  return Object.fromEntries(keys.map(k=>[k,c[k]]));
 }
 function request(x,Q){
- const plan=x?.version==='week-3',rich=plan||x?.version==='week-2';
- shape(x,['version','purpose','module','requestId','answers',...(rich?['coach']:[])]);
+ const growth=x?.version==='growth-1',plan=x?.version==='week-3',rich=growth||plan||x?.version==='week-2';
+ const renewal=growth&&Object.hasOwn(x,'renewAt')?{renewAt:x.renewAt}:{};
+ if(growth&&Object.hasOwn(x,'past')){
+  check(Array.isArray(x.past)&&x.past.length<=2);
+  renewal.past=x.past.map(row=>{
+   shape(row,['done','feedback']);
+   check(Number.isInteger(row.done)&&row.done>=0&&row.done<=3&&['none','ease','keep','grow'].includes(row.feedback));
+   return {done:row.done,feedback:row.feedback};
+  });
+ }
+ if('renewAt' in renewal)check(Number.isSafeInteger(x.renewAt)&&x.renewAt>0);
+ shape(x,['version','purpose','module','requestId','answers',...(rich?['coach']:[]),...Object.keys(renewal)]);
  const {version,purpose,module,requestId,answers}=x;
- check((plan?purpose==='aydew-plan-text-3'&&module!=='hair':rich?purpose==='aydew-plan-text-2':version==='week-1'&&purpose==='aydew-plan-text-1')&&valid(module)&&typeof requestId==='string'&&/^[a-f0-9]{32}$/.test(requestId));
+ check((growth?purpose==='aydew-growth-text-1':plan?purpose==='aydew-plan-text-3'&&module!=='hair':rich?purpose==='aydew-plan-text-2':version==='week-1'&&purpose==='aydew-plan-text-1')&&valid(module)&&typeof requestId==='string'&&/^[a-f0-9]{32}$/.test(requestId));
  if(Q&&rich){
   const info=Q.flow(module,answers);
   check(info.state==='ready');
   shape(answers,Object.keys(info.facts));
-  return {version,purpose,module,requestId,answers:info.facts,coach:coachFor(x.coach,module,Q)};
+  return {version,purpose,module,requestId,...renewal,answers:info.facts,coach:coachFor(x.coach,module,Q)};
  }
  const facts={},match=r=>!r||(Array.isArray(r[0])?r.every(match):r.slice(1).includes(facts[r[0]]));
  for(const [k,values,when] of catalog[module]){
@@ -167,7 +177,7 @@ function request(x,Q){
   facts[k]=value;
  }
  shape(answers,Object.keys(facts));
- return {version,purpose,module,requestId,answers:facts,...(rich?{coach:coachFor(x.coach,module)}:{})};
+ return {version,purpose,module,requestId,...renewal,answers:facts,...(rich?{coach:coachFor(x.coach,module)}:{})};
 }
 const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
 const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -298,10 +308,19 @@ function result(raw,r){
  const v=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));
  shape(v,['version','requestId','module','days']);
  const {requestId,module}=r;
- check(v.version===r.version&&v.requestId===requestId&&v.module===module&&Array.isArray(v.days)&&v.days.length===7);
+ check(v.version===r.version&&v.requestId===requestId&&v.module===module&&Array.isArray(v.days)&&v.days.length===(r.version==='growth-1'?3:7));
  const rows=v.days.map((value,i)=>{
-  if((r.version==='week-2'||r.version==='week-3')&&value?.local===true){
+  if((r.version==='growth-1'||r.version==='week-2'||r.version==='week-3')&&value?.local===true){
    shape(value,['local']);
+   return {requestId,module,type:'day',day:i+1,value};
+  }
+  if(r.version==='growth-1'){
+   shape(value,['pick','why','how','check']);
+   check(Number.isInteger(value.pick)&&value.pick>=0&&value.pick<7);
+   for(const key of ['why','how','check']){
+    const s=value[key];
+    check(s===null||typeof s==='string'&&s.length>=5&&s.length<=80&&!/[<>\p{C}]/u.test(s));
+   }
    return {requestId,module,type:'day',day:i+1,value};
   }
   const extra=r.version==='week-2'||r.version==='week-3'?['title','why','how','check','easy','next']:[];
@@ -326,7 +345,7 @@ async function connect(input,signal,resume=false){
  return bounded(signal,114500,async active=>{
   // Keep the opening and old single-answer receipts independent of the
   // questionnaire bundle. Only compound answers need the shared rules.
-  const multi=[...Object.values(input?.answers||{}),input?.coach?.aim,input?.coach?.partner]
+  const multi=input?.version==='growth-1'||[...Object.values(input?.answers||{}),input?.coach?.aim,input?.coach?.partner]
    .some(value=>typeof value==='string'&&value.includes('_'));
   if(multi&&!window.AydewQuestions)await import('../../daily/choose/questions.js?v=choice1');
   ensure(active);

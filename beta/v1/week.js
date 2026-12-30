@@ -60,7 +60,7 @@ window.AydewWeek=({A,svg,img,esc,button,tabs})=>{
   const complete=chosen?chosen.length>0&&chosen.every(x=>x.done):marks===7;
   const title=preview?label(k)+'的计划':complete?'今日已完成':'今天的计划';
   const gauge=path?`<div class="target-line" role="status">成长进度 <b>${path.value}</b><i aria-hidden="true"><u style="width:${100*path.progress}%"></u></i><span>${path.target}</span><small>已积累 ${path.bank}　·　造型 +${path.style}</small></div>`:'';
-  const choices=Array.from({length:7},(_,i)=>{
+  const choices=Array.from({length:3},(_,i)=>{
    const d=A.shift(stamp,i),day=i?'日一二三四五六'[weekday(d)]:'今';
    return `<button type="button" data-action="offset:${i}" aria-pressed="${offset===i}" aria-label="${label(d)}${i?'，预览':'，今天'}"><small>${day}</small><span>${date(d).getDate()}</span></button>`;
   }).join('');
@@ -84,7 +84,7 @@ window.AydewWeek=({A,svg,img,esc,button,tabs})=>{
   const chapters=Object.entries(tabs).map(([id,t])=>button('habit:'+id,img(id)+'<span>'+esc(t)+'</span>','chapter')).join('');
   return `<div class="overview"><h1>${title}</h1>${gauge}</div>
    ${canStore?'':'<p class="alert">当前浏览器无法保存打卡记录。</p>'}
-   <section class="plan starter"><nav class="days" aria-label="未来七天">${choices}</nav>${rows}</section>
+   <section class="plan starter"><nav class="days" aria-label="未来三天">${choices}</nav>${rows}</section>
    ${chosen?'':'<nav class="chapters" aria-label="四项日常">'+chapters+'</nav>'}`;
  }
  return {home,mask,gallery:window.AydewGallery};

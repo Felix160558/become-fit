@@ -130,7 +130,7 @@ window.AydewRoutine=(()=>{
   if(weekView())return Promise.resolve(weekView());
   weekly?.remove();
   const w=weekly=document.createElement('iframe');
-  w.id='weekPlanner';w.title='七日计划';w.referrerPolicy='no-referrer';w.hidden=true;
+  w.id='weekPlanner';w.title='成长计划';w.referrerPolicy='no-referrer';w.hidden=true;
   w.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:none;z-index:8;background:#f7f7f4';
   beganLoad=performance.now();
   const pending=new Promise(resolve=>{
@@ -153,7 +153,7 @@ window.AydewRoutine=(()=>{
    addEventListener('online',failed,{once:true});
    w.onload=()=>done(true);
    w.onerror=failed;
-   w.src='../daily/choose/index.html?v=choice1';
+   w.src='../daily/choose/index.html?v=growth88';
    byId('shell').append(w);
   });
   pendingWeek=pending;
@@ -194,7 +194,7 @@ window.AydewRoutine=(()=>{
   const top=home.querySelector('.overview:not(.welcome)');
   if(!top)return;
   let b=home.querySelector('[data-week-open]');
-  const text=home.getAttribute('data-restoring')==='retry'?'重试':weekView()?.hasPlan?.()?'本周安排':'定制计划';
+  const text=home.getAttribute('data-restoring')==='retry'?'重试':weekView()?.hasPlan?.()?'成长计划':'定制计划';
   if(!b){
    const row=doc.createElement('div');row.className='quick-actions';
    b=doc.createElement('button');
@@ -344,7 +344,20 @@ window.AydewRoutine=(()=>{
  const weekEditionKey='aydew.beta.week.edition';
  let delivered=read(weekEditionKey)||'';
  const edition=()=>document.querySelector('meta[name="aydew-beta-release"]')?.content;
+ // Give the service only the next boundary. Wake/bed preferences stay on device.
+ function nextCycleAt(){
+  const start=day(),d=new Date(start+'T12:00:00');
+  d.setDate(d.getDate()+3);
+  const end=date(d);
+  let lo=Date.now(),hi=lo+4*86400000;
+  while(hi-lo>1){
+   const mid=Math.floor((lo+hi)/2);
+   if(day(new Date(mid))<end)lo=mid;else hi=mid;
+  }
+  return hi;
+ }
  const week=Object.freeze({
+  nextCycleAt,
   earned,
   edition:()=>delivered&&delivered===edition()?Number(delivered):0,
   startEdition(v){
@@ -416,7 +429,7 @@ window.AydewRoutine=(()=>{
   #home [data-score-now]:after{content:none}
   #home[data-restoring] :is(.plan,.chapters,.target-line){visibility:hidden}
   #home[data-restoring=""] button[data-week-open]:not([data-retry-clear]){visibility:hidden}
-  .starter .days{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;padding:14px 0;border-bottom:1px solid #5670771f}
+  .starter .days{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;padding:14px 0;border-bottom:1px solid #5670771f}
   .starter .days button{display:grid;place-items:center;align-content:center;gap:3px;min-width:0;min-height:57px;font-size:16px;letter-spacing:0;border-radius:24px;color:#415c6b}
   .starter .days small{font-size:12px;font-weight:400}
   .starter .days button[aria-pressed=true]{
@@ -474,7 +487,7 @@ window.AydewRoutine=(()=>{
  function mount(){
   if(frame)return ready;
   frame=document.createElement('iframe');
-  frame.id='planner';frame.title='七日计划';frame.referrerPolicy='no-referrer';frame.hidden=!active();
+  frame.id='planner';frame.title='成长计划';frame.referrerPolicy='no-referrer';frame.hidden=!active();
   frame.style.visibility='hidden';
   ready=new Promise(resolve=>{
    frame.onload=()=>{
@@ -497,7 +510,7 @@ window.AydewRoutine=(()=>{
     syncHeader();frame.style.visibility='visible';resolve(win);
    };
   });
-  frame.src='../daily/?v=55&view=beta';
+  frame.src='../daily/?v=growth88&view=beta';
   byId('shell').append(frame);
   return ready;
  }

@@ -45,7 +45,8 @@ const reviewing=m=>guided&&reviews[m]&&!plans[m]&&!pending[m]&&!jobs[m];
 let stamp=beta?host.context().stamp:null,locked=[],bank={},history={},pending={},dates={},memoryOnly=false,ready=!beta;
 let moveToday='';
 const index=(m=id)=>beta&&plans[m]?.date?session.age(plans[m].date,stamp):0;
-const running=m=>plans[m]&&(!beta||session.active(plans[m].date,stamp));
+const cycleDay=(p,i)=>p?.format==='growth-1'?window.AydewGrowth.index(p.coach,i):i;
+const running=m=>plans[m]&&(!beta||session.active(plans[m].date,stamp,plans[m]));
 const upcoming=m=>beta&&[plans[m]?.date,pending[m]?.date,dates[m]].find(d=>d>stamp);
 const same=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
 function blocked(m){return beta&&locked.includes(m)}
@@ -97,19 +98,19 @@ function refreshDay(){
  moveToday=ctx.moveToday||'';
  locked=ctx.limited;stamp=ctx.stamp;let expired=false;
  for(const m of ids){
-  if(parked[m]&&!session.retained(parked[m].date,stamp)){delete parked[m];expired=true}
+  if(parked[m]&&!session.keepPlan(parked[m],stamp)){delete parked[m];expired=true}
   if(blocked(m)||jobs[m]&&jobs[m].date!==stamp)abort(m);
-  if(plans[m]&&!session.retained(plans[m].date,stamp)){
-   const review=reviews[m]=session.finish(m,plans[m],history);
+  if(plans[m]&&!session.keepPlan(plans[m],stamp)){
+   const review=reviews[m]=session.finish(m,plans[m],history,reviews[m]);
    // A pending tick belongs to the old week. Show the committed count
    // until its transaction settles, even across a calendar jump.
-   if(saving?.m===m&&session.active(plans[m].date,saving.date)&&session.countsForReview(m,plans[m],saving.date,history[saving.date])){
+   if(saving?.m===m&&session.active(plans[m].date,saving.date,plans[m])&&session.countsForReview(m,plans[m],saving.date,history[saving.date])){
     saving.fold={review,done:review.done};
     review.done+=saving.wasDone?1:-1;
    }
    delete drafts[m];removeWeek(m);expired=true;
   }
-  if(pending[m]&&!session.retained(pending[m].date,stamp)){delete pending[m];expired=true}
+  if(pending[m]&&!session.keepPlan(pending[m],stamp)){delete pending[m];expired=true}
   if(dates[m]&&!session.retained(dates[m],stamp)){delete dates[m];delete answers[m]}
  }
  if(!answers.food&&!answers.move)adult=undefined;
@@ -126,7 +127,7 @@ function refreshDay(){
 }
 function install(m,plan){
  if(beta){
-  if(m==='move'&&plan.format==='week-3')plan=window.AydewProgram.advance(plan,reviews[m]);
+  if(m==='move'&&['week-3','growth-1'].includes(plan.format))plan=window.AydewProgram.advance(plan,reviews[m]);
   plan.date=stamp;delete pending[m];dates[m]=stamp;
   chosen.add(m);eligibility=null;
   delete parked[m];
@@ -161,14 +162,14 @@ function present(m,t,i){
  if(m!=='move'||!t||i!==index(m))return t;
  if(t.kind){
   const mode=moveToday==='complete'?moveToday:history[stamp]?.moveMode||moveToday;
-  return mode?window.AydewProgram.today(t,Q.daily(m,plans[m].facts,i),mode):t;
+  return mode?window.AydewProgram.today(t,Q.daily(m,plans[m].facts,cycleDay(plans[m],i)),mode):t;
  }
  return stronger&&t.extra?{...t,title:t.extra.title,note:t.extra.note+t.note}:t;
 }
 // The provider's short headline can be generic. Always lead with the
 // action corresponding to the selected branch, even with an empty AI cue.
 const headline=(m,x,i=index(m))=>x.meals?x.meals.map(t=>t.short).join(' · '):beta&&plans[m]&&(m==='hair'||m==='skin')?
- dailyTask(m,x,plans[m].facts,i)[0]:x.title;
+ dailyTask(m,x,plans[m].facts,cycleDay(plans[m],i))[0]:x.title;
 const current=(m=id)=>!blocked(m)&&present(m,plans[m]?.week[index(m)],index(m));
 // Scene, diary and finish share one projection. Exclude the optimistic
 // toggle while waiting for its IndexedDB transaction to commit.
@@ -210,7 +211,7 @@ function draw(next,html,keep=false){
  back.hidden=!beta&&page==='home';exit.hidden=false;
  exit.lang='zh-CN';
  exit.textContent=page==='home'?'重置':page==='ask'?'稍后':'四项';
- exit.setAttribute('aria-label',page==='home'?'重置本周安排':page==='ask'?'稍后再选':'全部项目');
+ exit.setAttribute('aria-label',page==='home'?'重置本轮安排':page==='ask'?'稍后再选':'全部项目');
  if(page==='review'&&beta&&host.more){
   exit.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h.01M12 12h.01M21 12h.01" stroke-width="3.25"/></svg>';
   exit.setAttribute('aria-label','更多');
@@ -238,7 +239,7 @@ function home(keep=false){
   const s=active(m),started=Object.keys(answers[m]||{}).length>0;
   const status=blocked(m)?'暂缓安排':pending[m]&&!jobs[m]?'查看进度':plans[m]?'已安排':jobs[m]?(jobs[m].error?'查看选择':'正在安排'):!started?Q.kinds[m]:s.state==='hold'?'暂缓安排':stream.demo&&s.state==='ready'?'查看示例选择':'接着上次';
   const gain=path?.gains[m],hold=s.state==='hold'||blocked(m);
-  const hint=upcoming(m)?'稍后再看':reviewing(m)&&!hold&&reviews[m].feedback==='none'?'七天回顾':beta&&!hold&&!jobs[m]&&!pending[m]?
+  const hint=upcoming(m)?'稍后再看':reviewing(m)&&!hold&&reviews[m].feedback==='none'?'上轮回顾':beta&&!hold&&!jobs[m]&&!pending[m]?
    (completed.has(m)?'已完成':gain||(!plans[m]&&!started?(m==='hair'?'随照片更新':''):status)):status;
   if(beta&&rows.length){
    const task=rows.includes(m)&&current(m),done=!!task&&completed.has(m);
@@ -253,7 +254,7 @@ function home(keep=false){
   }
   return btn('open.'+m,'<b>'+Q.goals[m]+'</b>'+(hint?'<small class="'+(hint.startsWith('+')?'gain':'')+'">'+hint+'</small>':''),'tile '+m);
  }).join('');
- draw('home','<div class="cover'+(rows.length?' arranged':'')+'"><h1 tabindex="-1">'+(rows.length&&rows.every(m=>completed.has(m))?'今日已完成':rows.length?'今天的计划':'七日计划')+'</h1>'+
+ draw('home','<div class="cover'+(rows.length?' arranged':'')+'"><h1 tabindex="-1">'+(rows.length&&rows.every(m=>completed.has(m))?'今日已完成':rows.length?'今天的计划':'成长计划')+'</h1>'+
   meter(path)+(entries?'<div class="daily">'+entries+'</div>':'')+
   '<div class="tiles">'+tiles+'</div>'+(beta&&!memoryOnly?'':'<p class="caption">'+(beta?'仅本页可见，关闭后不保留':stream.live?'确认后只提交所选项目':stream.demo?'离线演示　·　关闭后不保留答案':'本地预览　·　关闭后不保留答案')+'</p>')+'</div>',keep);
 }
@@ -268,7 +269,7 @@ function open(m){
  if(beta){
   if(blocked(m))return readOnly(m);
   if(reviewing(m)&&reviews[m].feedback==='none'&&active(m).state!=='hold')return reflect();
-  if(!pending[m]&&endedAccess(jobs[m]?.error))abort(m);
+  if(!pending[m]&&finalError(jobs[m]?.error))abort(m);
   if(!jobs[m]&&resumeOriginal(m))day=0;
  }
  if(jobs[m]){day=0;return result()}
@@ -371,7 +372,7 @@ const accessReasons={
  absent:'这里没有理想照记录，请回到原入口。',
  pending:'理想照还未完成，请先查看生成进度。',
  expired:'本次在线安排已到期。',
- used:'这项计划的在线生成次数已用完。',
+ used:'本轮已生成过，下一轮可再次生成。',
  quota:'在线生成额度已用完。',
  limited:'服务正忙或额度不足，请稍后再试。',
  busy:'服务正忙，请稍后再试。',
@@ -388,8 +389,8 @@ function reflect(){
  const r=reviews[id];
  const choices=Object.entries(reactions).map(([key,label])=>btn('reflect.'+key,
   '<span>'+reactionLabel(id,key)+'<small>'+route(id,key)+'</small></span>'+right,'glass answer','aria-pressed="'+(key===r.feedback)+'"')).join('');
- draw('reflect',sub(Q.goals[id]+'　·　七天回顾',(id==='move'&&r.training?'训练打卡 ':'上期打卡 ')+r.done+' 天',
-  (id==='move'&&r.training?'恢复日不计入训练。':r.done?'记录只代表打卡。':'没打卡也可以继续。')+'下一周，想怎么安排？')+
+ draw('reflect',sub(Q.goals[id]+'　·　上轮回顾',(id==='move'&&r.training?'训练打卡 ':'上期打卡 ')+r.done+' 天',
+  (id==='move'&&r.training?'恢复日不计入训练。':r.done?'记录只代表打卡。':'没打卡也可以继续。')+'接下来三天，想怎么安排？')+
   '<div class="options">'+choices+'</div><p class="caption">反馈保存在本机。选择在线生成时才会随本项提交。</p>'+link('home','稍后再看'));
 }
 function route(m,key){
@@ -461,26 +462,28 @@ function phoneReview(info,keep){
  approved='';
  if(job)return result();
  if(pending[m]&&resumeOriginal(m))return result();
+ // Renew with the saved goal. Never carry consent for optional observations.
+ if(guided&&!draft.aim&&reviews[m]&&!previous)draft.aim=reviews[m].aim;
  if(guided&&!draft.aim)return askIntent();
  if(input?.available&&(draft.share===undefined||draft.share&&!input.include))return askReference(input);
  const old=previous&&same(previous.facts,info.facts)&&(!guided||input.coach.aim===(previous.coach?.aim||'steady')&&
   (previous.source!=='live'||['current','ideal','focus','partner'].every(k=>input.coach[k]===(previous.coach?.[k]||''))));
  const signature=approval(info,input?.coach);
- const art=sub(Q.goals[m]+'　·　七日计划','为你安排这一周');
+ const art=sub(Q.goals[m]+'　·　成长计划','为你安排这三天');
  const only=(cmd,name,reason)=>draw('review',art+'<section class="finish">'+btn(cmd,name+arrow,'cta warm')+
   '<p class="caption">'+esc(reason)+'</p></section>',keep);
- if(old&&previous.source==='live')return only('continue','查看我的计划','选择没有变化，沿用本周计划。');
+ if(old&&previous.source==='live')return only('continue','查看我的计划','选择没有变化，沿用本轮计划。');
  if(!parked[m]&&history[stamp]?.done?.includes(m)){
   if(!previous)return only('home','回到我的计划','今天已完成，明天再安排。');
   return only('continue','查看我的计划','今天已打勾，撤销完成后才能替换。');
  }
  if(memoryOnly||!journal.available())return only(old?'continue':'local','本机安排','当前无法保存在线进度，仅在此页显示。');
- const what=['选择和目标',input?.include?(partner(m)?'关联目标':'所选照片观察'):'',reviews[m]?'上周反馈':''].filter(Boolean).join('、');
+ const what=['选择和目标',input?.include?(partner(m)?'关联目标':'所选照片观察'):'',reviews[m]?'上轮反馈和近期打卡摘要':''].filter(Boolean).join('、');
  const copy='点按后将'+what+'以文字发给 OpenAI，不发送照片。';
  const local=old?'continue':'local';
  const label='生成我的定制计划';
  draw('review',art+'<section class="finish"><p class="disclosure" id="consent">'+esc(copy)+
-  (previous?'成功后会替换本周的'+Q.goals[m]+'计划。':'')+'</p>'+
+  (previous?'成功后会替换本轮的'+Q.goals[m]+'计划。':'')+'</p>'+
   btn('plan',label+arrow,'cta warm','aria-describedby="consent"')+
   '<p role="status" class="caption" id="access-note"></p><div class="alternative"></div></section>',keep);
  const action=view.querySelector('[data-go=plan]'),msg=$('access-note'),other=view.querySelector('.alternative');
@@ -527,7 +530,10 @@ function phoneMake(local){
   abort(m);install(m,session.local(m,info.facts,stamp,coach,beta&&guided));return result();
  }
  eligibility=null;let job;
- try{job=stream.create(m,info.facts,coach)}
+ try{
+  job=stream.create(m,info.facts,coach);
+  if(job.context.growth&&reviews[m]?.past?.length)job.request.past=window.AydewGrowth.history(reviews[m].past);
+ }
  catch{review(true);return note('请核对参考文字，或关闭参考后再试。')}
  job.date=stamp;jobs[m]=job;pending[m]={date:stamp,request:job.request};
  return receive(m,job,false);
@@ -604,7 +610,7 @@ async function toggleDaily(m){
 }
 function launchPhone(){
  app.classList.add('embedded');
- draw('loading','<div class="ghost" role="status" aria-label="正在打开七日计划"><i></i><i></i><i></i></div>');
+ draw('loading','<div class="ghost" role="status" aria-label="正在打开成长计划"><i></i><i></i><i></i></div>');
  exit.hidden=true;
  rootEvents();
  journal.init();
@@ -727,7 +733,7 @@ async function receive(m,job,replay){
   job.error=e.message||'incomplete';job.cards=[];if(m===id)day=0;
   // A definitive refusal cannot be resumed after a relaunch. Keep the
   // questionnaire and previous plan. A network failure still keeps its ID.
-  if(beta&&endedAccess(job.error)&&pending[m]?.request.requestId===job.request.requestId){
+  if(beta&&finalError(job.error)&&pending[m]?.request.requestId===job.request.requestId){
    delete pending[m];stash();
   }
   refresh();
@@ -797,7 +803,7 @@ function method(x,f){
   if(x.title.includes('泛红')){
    steps.push('照常洗脸后照镜子，看看有没有泛红。','如果有，记下位置和刚才做过的事。下次在相同光线下对照。');
   }else if(x.title.includes('舒服的事')){
-   steps.push('回想这周哪一次洗完脸最舒服，把当时那一步写下来。');
+   steps.push('回想最近哪一次洗完脸最舒服，把当时那一步写下来。');
   }else{
    steps.push(x.title+'。',x.why);
   }
@@ -806,12 +812,18 @@ function method(x,f){
  const extra=x.advice?.how;
  // Place relevant optional technique alongside the fixed steps, never in
  // place of them. Keep broad coaching inside the explanation instead.
- if(extra&&actionable(extra)&&!steps.includes(extra))steps.push(extra);
+ if(extra&&(plans[id]?.format==='growth-1'||actionable(extra))&&!steps.includes(extra))steps.push(extra);
  return '<ol class="method">'+steps.filter(Boolean).map(text=>'<li>'+esc(text)+'</li>').join('')+'</ol>';
 }
 function guidance(x,plan,i=day){
  const c=plan.coach;
- const a=x.advice||localGuide(x,Q.daily(id,plan.facts,i));
+ if(plan.format==='growth-1'){
+  const a=x.advice||{},ref=comparison(c);
+  return (a.check?'<p class="day-tip"><b>看效果</b>'+esc(a.check)+'</p>':'')+
+   (a.why||ref?'<details class="guide-extra" name="guide"><summary>为什么这样安排</summary>'+
+    (a.why?'<p>'+esc(a.why)+'</p>':'')+(ref?'<dl>'+ref+'</dl>':'')+'</details>':'');
+ }
+ const a=x.advice||localGuide(x,Q.daily(id,plan.facts,cycleDay(plan,i)));
  const line=(label,text)=>text?'<div><dt>'+label+'</dt><dd>'+esc(text)+'</dd></div>':'';
  const main=c.feedback==='ease'?a.easy:c.feedback==='grow'?a.next:c.feedback==='keep'?
   (x.rest?'今天只休息，下次照常安排。':route(id,'keep')):'';
@@ -836,12 +848,12 @@ function reading(x,ready,i=day){
  const serving=id==='food'&&x.cue?p(x.why)+p(x.note):'';
  const hidden=id==='food'&&x.cue?p(x.detail):p(x.cue?x.why:'')+p(x.note)+(id!=='move'&&!x.salon?small(x.detail):'');
  const extras=hidden?'<details class="steps" name="guide"><summary>'+(id==='food'?'用餐说明':x.rest?'恢复安排':'具体步骤')+'</summary>'+hidden+'</details>':'';
- const facts=ready&&Q.daily(id,plans[id].facts,i);
+ const facts=ready&&Q.daily(id,plans[id].facts,cycleDay(plans[id],i));
  const nearby=ready&&(id==='hair'&&x.salon||id==='move'&&!x.rest&&facts.place==='gym');
  const guidedPlan=ready&&guided&&plans[id]?.coach;
  const guide=(x.local?small('当天的在线建议未通过偏好或安全检查，已沿用本机安排。'):'')+(guidedPlan?guidance(x,plans[id],i):'');
  const safety=guidedPlan&&id==='skin'?small(x.detail):'';
- const tailor=guidedPlan&&x.salon&&plans[id].week[5]?.advice?.how;
+ const tailor=guidedPlan&&x.salon&&plans[id].format!=='growth-1'&&plans[id].week[5]?.advice?.how;
  const salon=tailor&&/我想|请|希望|帮我/.test(tailor)?tailor+' '+x.salon:x.salon;
  const more=ready?'<div class="layers">'+(guidedPlan?'':extras)+intensity(x)+(salon?explain('给理发师看',salon):'')+'</div>':'';
  return (beta?'':'<div class="when">'+esc(x.when)+'</div><h2>'+esc(headline(id,x,i))+'</h2>')+(guidedPlan?method(x,facts):'<p class="personal">'+esc(tip)+'</p>'+serving)+stop+safety+guide+more+
@@ -957,7 +969,7 @@ function duration(s){
  return (m?m+' 分':'')+(r?(m?' ':'')+r+' 秒':'钟');
 }
 function dayGuide(t,plan,i){
- const facts=Q.daily(id,plan.facts,i);
+ const facts=Q.daily(id,plan.facts,cycleDay(plan,i));
  const tip=(title,text)=>text?'<p class="day-tip"><b>'+esc(title)+'</b>'+esc(text)+'</p>':'';
  const row=(name,content,pic,qty='')=>'<li>'+picture(pic)+'<div><div class="line-head"><b>'+esc(name)+'</b>'+(qty?'<span>'+esc(qty)+'</span>':'')+'</div><p>'+esc(content)+'</p></div></li>';
  const list=html=>'<ul class="method details-list">'+html+'</ul>';
@@ -987,7 +999,7 @@ function dayGuide(t,plan,i){
   html=list(t.segments.map(([name,n,body,pic])=>row(name,body,pic,n+' 分钟')).join(''))+
    tip('强度',t.why)+tip('节奏',t.note)+'<small>'+esc(t.detail)+'</small>';
  }else html=tip('今天',t.why)+tip('接下来',t.note);
- const technique=cue&&cue!==t.action&&actionable(cue)?tip(t.meals?'用餐提示':t.rest?'恢复提示':'小技巧',cue):'';
+ const technique=cue&&cue!==t.action&&(plan.format==='growth-1'||actionable(cue))?tip(t.meals?'用餐提示':t.rest?'恢复提示':'小技巧',cue):'';
  const nearby=id==='move'&&!t.rest&&facts.place==='gym'?window.AydewPlaces.html(id,facts):'';
  return (t.adjustment?tip('今天调整',t.adjustment):'')+html+technique+detail+more+nearby;
 }
@@ -999,7 +1011,7 @@ function rowLabel([label,pic,amount],done,local){
 // Keep the context for the entire week visible. Only one day's explanation
 // is mounted, so the map, exercise controls and imperative IDs stay unique.
 function calendar(plan,base,now,art,keep){
- const range=Array.from({length:7},(_,i)=>new Date(base.getFullYear(),base.getMonth(),base.getDate()+i,12));
+ const range=Array.from({length:plan.week.length},(_,i)=>new Date(base.getFullYear(),base.getMonth(),base.getDate()+i,12));
  const date=d=>(d.getMonth()+1)+'月'+d.getDate()+'日';
  const meals=plan.week[0].meals;
  const meal=!meals&&id==='food'&&plan.week[0].when.split(' · ')[0];
@@ -1012,7 +1024,7 @@ function calendar(plan,base,now,art,keep){
   const name=date(d)+' '+week;
   const local=task.local&&plan.source==='live';
   const text=esc(task.when)+(local?' · 本机安排':'')+(done?' · 已完成':'');
-  const summary=dailyTask(id,task,plan.facts,i);
+  const summary=dailyTask(id,task,plan.facts,cycleDay(plan,i));
   if(common)summary[2]='';
   const title=esc(task.meals?task.meals.map(t=>t.time+' '+t.name).join('，'):headline(id,task,i));
   const toggle=btn('day.'+i,task.meals?mealCells(task,done,local):rowLabel(summary,done,local),'row-toggle','aria-expanded="'+expanded+'" aria-label="'+name+' '+text+' '+title+'"');
@@ -1023,10 +1035,10 @@ function calendar(plan,base,now,art,keep){
  }).join('');
  const action=chosen.has(id)?'<div class="included"><span>已加入今天</span>'+btn('add','撤销','undo','aria-label="从今天移除"')+'</div>':
   btn('add','加入今天'+(growth()?.gains[id]?'　'+growth().gains[id]:'')+arrow,'cta');
- const period=date(range[0])+' — '+date(range[6])+(common?'　·　'+esc(meal):'');
+ const period=date(range[0])+' — '+date(range.at(-1))+(common?'　·　'+esc(meal):'');
  const headers=meals?'<thead aria-hidden="true"><tr><th></th><th><div class="meal-strip">'+
   meals.map(t=>'<span class="meal-cell">'+esc(t.time)+'</span>').join('')+'</div></th></tr></thead>':'';
- const table='<table class="calendar'+(meals?' all-meals':'')+'" aria-label="'+Q.goals[id]+'七日计划">'+headers+'<tbody>'+rows+'</tbody></table>';
+ const table='<table class="calendar'+(meals?' all-meals':'')+'" aria-label="'+Q.goals[id]+'成长计划">'+headers+'<tbody>'+rows+'</tbody></table>';
  draw('result',art+'<p class="period">'+period+'</p>'+table+action+link('review','调整选择')+
   (memoryOnly?'<p class="caption">仅在本页显示，当前无法保存</p>':''),keep);
 }
@@ -1046,7 +1058,7 @@ function result(keep=false){
  const job=jobs[id],plan=job?null:plans[id];
  if(!plan&&!job)return resume();
  const facts=plan?.facts||job.context.facts;
- const source=beta&&plan?.week?.every(x=>x.local)?'本机安排':beta&&plan?.source==='live'?'OpenAI 生成':beta&&plan?.source==='local'?'本机安排':'七日计划';
+ const source=beta&&plan?.week?.every(x=>x.local)?'本机安排':beta&&plan?.source==='live'?'OpenAI 生成':beta&&plan?.source==='local'?'本机安排':'成长计划';
  const art=sub(Q.goals[id]+'　·　'+source,aimTitle(id,facts.aim));
  if(job?.error)return beta?phoneFailure(job,art,keep):failed(job,art,keep);
  const base=beta?new Date((plan?.date||stamp)+'T12:00:00'):start;
@@ -1054,8 +1066,8 @@ function result(keep=false){
  if(beta&&plan)return calendar(plan,base,now,art,keep);
  if(beta&&job){
   const selected=aimTitle(id,facts.aim);
-  return draw('result',sub(Q.goals[id]+'　·　'+esc(selected),'正在安排这一周')+
-   '<p class="subtitle" role="status">正在生成七天的'+Q.goals[id]+'计划</p>'+
+  return draw('result',sub(Q.goals[id]+'　·　'+esc(selected),'正在安排这三天')+
+   '<p class="subtitle" role="status">正在生成三天的'+Q.goals[id]+'计划</p>'+
    '<div class="ghost waiting" aria-hidden="true"><i></i><i></i><i></i></div>',keep);
  }
  const week=plan?.week||job.cards,x=present(id,week[day],day);
@@ -1190,8 +1202,8 @@ function act(el){
  if(cmd==='reset'){
    if(beta){
     busy=true;
-    journal.erase().then(ok=>{if(ok){clearAll();home()}else note('请重试清除本周计划')})
-     .catch(()=>note('未能清除本周计划')).finally(()=>busy=false);
+    journal.erase().then(ok=>{if(ok){clearAll();home()}else note('请重试清除本轮计划')})
+     .catch(()=>note('未能清除本轮计划')).finally(()=>busy=false);
    }else{clearAll();home()}
  }
 }
@@ -1214,7 +1226,7 @@ exit.onclick=()=>{
  if(beta&&page==='review'&&host.more&&!submission?.waiting)return host.more();
  if(beta&&page==='ask'&&host.chapter?.()===id)return leavePhone();
  if(page!=='home')return home();
- draw('clear',sub('七日计划','重新开始？',beta?'清除定制计划和成长进度，保留原日记和照片。':'清除本次预览的选择和打勾，原有的资料不会变。')+
+ draw('clear',sub('成长计划','重新开始？',beta?'清除定制计划和成长进度，保留原日记和照片。':'清除本次预览的选择和打勾，原有的资料不会变。')+
   btn('home','保留安排','cta')+link('reset',beta?'清除定制计划':'清除本次预览'));
 };
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!busy&&page!=='home')goBack()});

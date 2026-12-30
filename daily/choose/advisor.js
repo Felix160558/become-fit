@@ -191,14 +191,25 @@ function slot(ctx,day,part){
  for(const [k,max] of Object.entries(lengths)){
   const s=part[k];
   words(s,k==='title'?2:5,max);
-  check(!filler.test(compact(s)));
   advice[k]=s;
+ }
+ check(new Set(Object.values(advice).map(compact)).size>=5);
+ verify(ctx,day,item,advice);
+ const {compact:summary,...fixed}=item;
+ return {...fixed,...summary,cue:advice.cue,basis:part.basis,advice};
+}
+function verify(ctx,day,item,advice,growth=false){
+ for(const [key,s] of Object.entries(advice)){
+  words(s,key==='title'?2:5,80);check(!filler.test(compact(s)));
  }
  const facts=Q.daily(ctx.module,ctx.facts,day-1);
  const text=Object.values(advice).map(compact);
- check(new Set(text).size>=5);
+
  check(!unsafe.test(text.join(''))&&!privateOrCommand.test(text.join('')));
- for(const s of text){
+ for(let s of text){
+  // Narrow exceptions for explicit precautions, without exempting the rest of a sentence.
+  if(growth&&ctx.module==='skin')s=s.replace(/(?:不要|避免|切勿)(?:反复揉搓|用力搓|猛搓|搓洗)/g,'');
+  if(growth&&ctx.module==='hair')s=s.replace(/^(?:不用|无需)吹风机也能/,'');
   if(ctx.module==='hair')hair(facts,s);
   else if(ctx.module==='skin'){
    skin(facts,s);
@@ -211,9 +222,7 @@ function slot(ctx,day,part){
   else if(ctx.module==='food')food(facts,item,s);
   else check(false);
  }
- const {compact:summary,...fixed}=item;
- return {...fixed,...summary,cue:advice.cue,basis:part.basis,advice};
 }
-const api=Object.freeze({version,purpose,prepare,parseRequest,slot,cleanCoach});
+const api=Object.freeze({version,purpose,prepare,parseRequest,slot,cleanCoach,verify});
 if(node)module.exports=api;else root.AydewAdvisor=api;
 })(globalThis);

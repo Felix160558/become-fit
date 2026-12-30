@@ -143,7 +143,7 @@ function skinDay(a,d,calmWeek){
   outside?sunStep:['核对洗脸的时机',20,'把原来的清洁时间和'+key+'出油的时间对一对。白天看到反光，不为去油再多洗脸。',key],
   ['把汗水和油光分开看',26,'如果刚运动或天气热，先到阴凉处。出汗后轻洗，平时的油光不用靠反复清洗处理。',key],
   ['留意洗后的舒适度',20,'在和第一天相同的光线下看一眼。洗完发紧、稍后又泛油时，别继续加强清洁。',key],
-  ['按出油时段回看一周',7,'回看'+key+'的记录。比较油光最先出现的地方和洗后的紧绷感，保留洗后更舒服的手法。','晚上']
+  ['按出油时段回看记录',7,'回看'+key+'的记录。比较油光最先出现的地方和洗后的紧绷感，保留洗后更舒服的手法。','晚上']
  ];
  const situation={
   rub:['把擦脸改成轻按',0,'把干净软面巾盖在水珠上，轻按后垂直拿开。别在同一处来回摩擦。','收起粗硬的洗脸布',26,'洗脸前先把会磨皮肤的布放到一旁。用指腹冲洗，毛巾只负责吸掉水珠。','吸水时手上有没有横向拖拉'],
@@ -234,23 +234,30 @@ function variant(a){
  }
  return code;
 }
+function planned(a,coach,format){
+  if(format!=='growth-1')return activityDays[a.days]?.length;
+  const start=(coach.week-1)*3;
+  return [0,1,2].filter(i=>workoutKind(a,(start+i)%7)!=='rest').length;
+}
 function reviewState(plan){
- if(!plan?.facts?.focus||plan.format!==version||!plan.coach)return;
+ if(!plan?.facts?.focus||![version,'growth-1'].includes(plan.format)||!plan.coach)return;
  const {level}=workload(plan.facts,plan.coach);
- const expected=activityDays[plan.facts.days]?.length;
+ const expected=planned(plan.facts,plan.coach,plan.format);
  if(!level||!expected||minutes[plan.facts.time]<10)return;
  const program=variant(plan.facts);
  if(program!==null)return {level,expected,tier:plan.tier||0,program};
 }
 function advance(plan,prior){
- if(plan.format!==version||!plan.facts.focus)return plan;
+ if(![version,'growth-1'].includes(plan.format)||!plan.facts.focus)return plan;
  const c=plan.coach,a=plan.facts,previous=prior?.training;
  const {level}=workload(a,c);
+ const priorCoach={...c,week:c.week-1};
+ const expected=planned(a,priorCoach,plan.format);
  const eligible=level>0&&a.reserve==='easy'&&minutes[a.time]>=10&&c.week>1&&
-    ['grow','keep'].includes(c.feedback)&&c.done>=Math.max(2,activityDays[a.days].length);
+    ['grow','keep'].includes(c.feedback)&&c.done>=Math.max(2,expected);
  let tier=0;
  if(eligible&&prior&&previous?.level===level&&previous.program===variant(a)&&previous.expected===c.done&&
-    previous.expected===activityDays[a.days].length&&c.done===prior.done){
+    previous.expected===expected&&c.done===prior.done){
   tier=Math.min(2,previous.tier+(c.feedback==='grow'?1:0));
  }else if(eligible&&!prior&&[1,2].includes(plan.tier)){
   // Reload re-applies the stored tier to clean reconstructed slots exactly once.
@@ -264,7 +271,7 @@ function advance(plan,prior){
   const extra=Math.min(tier,target.sets,Math.floor((t.ceiling*60-t.seconds)/4));
   if(extra<=0)return t;
   const seconds=t.seconds+extra*4;
-  const note='上周完成了计划。只在动作熟悉、恢复好且有余力时，'+target.name+
+  const note='上次完成了计划。只在动作熟悉、恢复好且有余力时，'+target.name+
     (extra===1?'最后一组可多做 1 次。':'最后两组每组可多做 1 次。')+'吃力就按原次数或停下，不加重量。';
   return {...t,lifts:t.lifts.map(l=>l===target?{...l,bump:extra}:l),note,seconds,duration:Math.ceil(seconds/60)};
  });
@@ -366,8 +373,8 @@ function strength(a,idx,when,coach,pick){
  const why=(level===0?'用轻松幅度熟悉动作，每组保留至少 3 次余力。':
    '每组结束时应还能稳稳做 2 至 3 次。'+(lifts.some(l=>l.unit==='秒')?'支撑时腰背一旦不稳就停。':'动作变形就提前结束。'))+
   (a.noise==='quiet'?'落脚轻，不跳跃。':'')+(short?'时间短，只熟悉动作，不做高强度组。':'');
- const note=softer?'本周先减量，没做完的组不补。':
-  ['休息不够就延长，时间到了少做一组，不赶速度。','左右分开计次。两边不一样稳时，按较吃力那侧能做好的次数练。','回看最后一组是否和第一组一样稳。动作已经吃力，下周先减量。'][idx];
+ const note=softer?'这次先减量，没做完的组不补。':
+  ['休息不够就延长，时间到了少做一组，不赶速度。','左右分开计次。两边不一样稳时，按较吃力那侧能做好的次数练。','回看最后一组是否和第一组一样稳。动作已经吃力，下次先减量。'][idx];
  const tempo=!softer&&idx===1&&!lifts.some(l=>l.unit==='侧')?'动作还原时放慢速度，保持自然呼吸。不要为了完成次数而加快动作。':note;
  const brief=lifts.map(t=>t.name+' '+t.sets+'组×'+t.reps+(t.unit==='侧'?'次/侧':t.unit)).join('、');
  return {kind:'strength',when,title,caption,pic:lifts[0].pic,lifts,warm,warmCue,cool,restSeconds:rest,walk,seconds:total,ceiling,
@@ -396,8 +403,8 @@ function train(a,d,coach,pick){
  if(kind==='strength')return strength(a,idx,when,coach,pick);
  if(kind==='pace')return cardio(a,idx,when,coach);
  const next=activityDays[a.days].find(n=>n>d);
- const follow=next===undefined?'这周训练已排完，恢复好再开始下一周。':(next===d+1?'明天':(next-d)+' 天后')+'是下一次计划。';
- const notes=['','留意昨天用力的部位。如果走路或上下楼仍受影响，下一次先延后。','看看睡醒后是否还感觉疲惫。没有恢复好就多休息。','回想上一回结束时的余力，记下哪个动作最先变得不稳。','今天不补做落下的组数。按平时作息休息。','为下次留足准备时间。如果仍有明显不适就暂停。','回顾本周实际完成的训练，记录最后一组是否从容。'];
+ const follow=next===undefined?'今天留给恢复，下一次按安排开始。':(next===d+1?'明天':(next-d)+' 天后')+'是下一次计划。';
+ const notes=['','留意昨天用力的部位。如果走路或上下楼仍受影响，下一次先延后。','看看睡醒后是否还感觉疲惫。没有恢复好就多休息。','回想上一回结束时的余力，记下哪个动作最先变得不稳。','今天不补做落下的组数。按平时作息休息。','为下次留足准备时间。如果仍有明显不适就暂停。','回顾近期实际完成的训练，记录最后一组是否从容。'];
  return {kind:'rest',when:'恢复日',rest:true,pic:[2,9,10,11,2,9,10][d],title:'休息',why:notes[d],note:follow,brief:'恢复日，不安排动作。'};
 }
 

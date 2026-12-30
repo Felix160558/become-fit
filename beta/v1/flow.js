@@ -239,9 +239,9 @@ const firstCamera=['v1/M.webp','v1/C.webp','v1/B.webp'];
 const examples=[...firstCamera,'v1/F.webp'],afterFace=['v1/B.webp','v1/full0.webp','v1/full1.webp'];
 const diaryArt=['../assets/alpine.webp','../daily/art/morning.webp'];
 const diaryFiles=[
- '../daily/choose/surface.css?v=choice1','../daily/goal.js?v=28',
- ...['questions.js?v=choice1','plan.js?v=choice1','contract.js?v=choice1','advisor.js?v=choice1','program.js?v=choice1',
-     'stream.js?v=week75','places.js','book.js','session.js?v=choice1','view.js?v=choice1']
+ '../daily/choose/surface.css?v=growth88','../daily/goal.js?v=28',
+ ...['questions.js?v=growth88','plan.js?v=growth88','contract.js?v=growth88','advisor.js?v=growth88','program.js?v=growth88',
+     'growth.js?v=growth88','stream.js?v=growth88','places.js','book.js','session.js?v=growth88','view.js?v=growth88']
     .map(file=>'../daily/choose/'+file),
  '../invite.js?v=20','../daily/song.woff2?v=28'
 ];
@@ -810,7 +810,7 @@ function privacy(){
  weekToDelete=null;
  dialog('隐私与数据',local?'仅使用测试素材，不发送给 OpenAI。':
  '仅限成年本人。「今日拍照」和「只保存」仅存本机。身材照只在当前页预览。\n\n点「OpenAI 评分」或「保存并评分 · OpenAI」，仅对这张照片评六项。点「OpenAI 生成理想照」才会生成一张理想照，并对原照和理想照评分。\n\n提交前先测试两条线路，不带照片。照片在手机缩小、加密后，只通过选中的一条线路发至 AYDEW 的 Cloudflare 服务，解密后交给 OpenAI 处理，不经过 Mac。备用线路由 Supabase 转发，不解密照片，也不另存副本。运营者可接触照片，OpenAI 可能按安全政策保留数据。\n\n生成中的点云来自本次预览，不存入相册。耗时仅在本页显示。影像结果在云端加密保留 24 小时。起点、理想照和评分会加密保存在当前浏览器的「我的资料」里，可分别删除。清除网站数据或设备回收存储会丢失本机记录。');
- if(!local)$('sheetBody').querySelector('p').textContent+='\n\n七日计划中，点「生成我的定制计划」后，将你选择的偏好、目标及已有的上周反馈加密发至 AYDEW 的 Cloudflare 服务，解密后交给 OpenAI 生成计划，不附照片。只有选择参考时才会附上已有的照片观察文字或另一项计划目标。周计划在本机加密保存，七天后仅保留目标、周次、完成天数和节奏选择作为回顾。备用线路同样由 Supabase 转发加密内容。「本机安排」在手机上完成，不向生成服务提交。';
+ if(!local)$('sheetBody').querySelector('p').textContent+='\n\n成长计划中，点「生成我的定制计划」后，将你选择的偏好、目标及已有的上轮反馈和近期打卡摘要加密发至 AYDEW 的 Cloudflare 服务，解密后交给 OpenAI 生成计划，不附照片。只有选择参考时才会附上已有的照片观察文字或另一项计划目标。每轮三天，需点按才会生成。偏好和打卡明细在本机加密保留七天，保留目标、轮次、近期完成天数和节奏摘要用于回顾。备用线路同样由 Supabase 转发加密内容。「本机安排」在手机上完成，不向生成服务提交。';
  if(!local)$('sheetBody').querySelector('p').textContent+='\n\n选片后单独评分不会替换理想照或写入相册。重选或退出选片后，评分不再保留。分享图只含这张照片、品牌和分数，确认后才交给系统分享。';
  if(!validLink||!vault.weekTicket)return;
  const at=revision;
@@ -875,7 +875,7 @@ function menu(){
   stage==='pair'&&albumCopy?.pair&&b('archive','存入我的资料'),
   pair&&stage==='pair'&&b('save','保存理想照'),
   pair&&stage==='pair'&&clock?.job===ticket?.job&&clock?.result!=null&&b('timing','本次生成耗时'),
-  stage!=='plan'&&b('plan','七日计划'),
+  stage!=='plan'&&b('plan','成长计划'),
   stage==='plan'&&routine.eligible()&&b('visitToday',routine.wasPhoto()?'今日照片':'今日拍照'),
   b('info','隐私与数据'),resetButton(),
   ticket&&!retake&&!isActivity()&&b('delete','删除本次任务')
@@ -935,8 +935,8 @@ function issue(title,copy,btn,action){
 }
 function openCapture(){
  if(ticket&&ticket!==retake)return resume();
- if(!validLink||Date.now()>=until)return issue('暂时无法生成','已生成的影像可在原浏览器中查看。','七日计划',openPlan);
- if(!proof(pass))return issue('请打开原链接','完整链接或原二维码都可以。','七日计划',openPlan);
+ if(!validLink||Date.now()>=until)return issue('暂时无法生成','已生成的影像可在原浏览器中查看。','成长计划',openPlan);
+ if(!proof(pass))return issue('请打开原链接','完整链接或原二维码都可以。','成长计划',openPlan);
  try{sessionStorage.setItem(entry+'-seen','1')}catch{}
  to('capture');
 }
@@ -1442,9 +1442,9 @@ async function send(){
   if(error==='unreachable')return issue('两条线路暂时都没连上','本次未发送照片。请切换 Wi-Fi 或手机流量后再试。','重新连接',send);
   if(['denied','invalid','quota','busy'].includes(error)){
    await vault.drop(t);ticket=await vault.ticket();pending=null;
-   if(ticket)return issue('未能提交照片','原有影像已保留。','七日计划',directPlan);
+   if(ticket)return issue('未能提交照片','原有影像已保留。','成长计划',directPlan);
    if(error==='busy')issue('暂时无法生成','照片未提交，请稍后重试。','返回拍照',openCapture);
-   else issue(error==='quota'?'暂时无法生成':'未能提交照片','照片未提交，请打开最新链接。','七日计划',openPlan);
+   else issue(error==='quota'?'暂时无法生成':'未能提交照片','照片未提交，请打开最新链接。','成长计划',openPlan);
    return;
   }
   if(!error){await confirm(t);running()}
@@ -1623,7 +1623,7 @@ async function resume(){
     await vault.drop(t,false,true);
     if(s!==serial)return;
     ticket=await vault.ticket();pending=null;discard();
-    issue('本次未完成','没有收到完整的理想照和评分。不会自动重试。','七日计划',directPlan);return;
+    issue('本次未完成','没有收到完整的理想照和评分。不会自动重试。','成长计划',directPlan);return;
    }
    await vault.clearFront(t).catch(()=>{});
    if(s===serial)issue('本次未完成','没有收到完整的理想照和评分。不会自动重试。','重新拍照',
@@ -1660,9 +1660,9 @@ async function resume(){
    await vault.drop(t,t.confirmed===true,!!t.batchPending);
    if(s!==serial)return;
    discard();ticket=await vault.ticket();pending=null;
-   if(ticket)return issue('任务已结束','原有影像已保留。','七日计划',directPlan);
-   if(t.confirmed)return issue('任务已结束','影像已过期、已删除或未能提交。','七日计划',directPlan);
-   return issue('任务已结束','影像已过期、已删除或未能提交。',enabled()?'返回拍照':'七日计划',enabled()?openCapture:directPlan);
+   if(ticket)return issue('任务已结束','原有影像已保留。','成长计划',directPlan);
+   if(t.confirmed)return issue('任务已结束','影像已过期、已删除或未能提交。','成长计划',directPlan);
+   return issue('任务已结束','影像已过期、已删除或未能提交。',enabled()?'返回拍照':'成长计划',enabled()?openCapture:directPlan);
   }
   if(report&&Date.now()<expires){ui.hidden=false;schedule(15000);return}
   discard();
@@ -1946,7 +1946,7 @@ window.addEventListener('storage',e=>{
  try{earlier=sessionStorage.getItem(entry+'-seen')==='1'}catch{}
  if(!validLink){
   if(routine.installed||warm){routine.remember();return showDay()}
-  return issue('请打开完整链接','从朋友发来的链接或二维码打开。','七日计划',openPlan);
+  return issue('请打开完整链接','从朋友发来的链接或二维码打开。','成长计划',openPlan);
  }
  try{ticket=await vault.open()}catch{
   if(warm||routine.installed)return showDay();
